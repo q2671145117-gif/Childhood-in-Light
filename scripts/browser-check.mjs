@@ -307,6 +307,19 @@ try {
   await assertGallery(desktop, childPhotos.filter(photo => photo.photographerId === child.id))
   console.log('✓ 个人成长页、人物关联、小愿望及自己的作品入口')
 
+  await desktop.emulateMedia({ reducedMotion: 'no-preference' })
+  for (const route of ['/growth/', ...children.map(child => '/growth/' + child.id + '/')]) {
+    await desktop.goto(sitePath(route))
+    await desktop.locator('.memory-page[data-scroll-profile="full"]').waitFor()
+    for (const viewport of [0, .55, 1.15]) {
+      await desktop.evaluate(offset => scrollTo({ top: innerHeight * offset, behavior: 'instant' }), viewport)
+      await desktop.waitForTimeout(180)
+      const pageWidths = await desktop.evaluate(() => [document.documentElement.scrollWidth, innerWidth])
+      assert.equal(pageWidths[0], pageWidths[1], route + ' 的光影层不应拉宽页面')
+    }
+  }
+  console.log('✓ 桌面成长目录和个人小册的动态侧光不会撑宽页面')
+
   await mobile.goto(sitePath('/'))
   await mobile.getByRole('heading', { name: '童年有光', exact:true }).waitFor()
   await checkLayout(mobile, 'mobile-home')

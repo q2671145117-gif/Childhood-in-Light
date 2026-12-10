@@ -238,3 +238,6 @@
   [data-scroll-profile] [data-memory-opening] .archive-opening-focus {animation:archive-opening-focus .74s var(--motion-ease) both}
   @keyframes archive-opening-focus {from {opacity:.76} to {opacity:0}}
 }
+
+/* The moving light can extend beyond the spread but must not widen the document. */
+.growing-index,.growing-journal {overflow-x:clip}
