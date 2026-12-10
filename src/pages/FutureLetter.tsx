@@ -42,7 +42,7 @@ export function FutureLetter() {
       <div className="horizon-exposure">
         <span className="horizon-surround" aria-hidden="true"/>
         <div className="horizon-panorama">
-          <Link className="horizon-screen" aria-label={'浏览《' + photo.title + '》的拍摄日'} to={'/albums/' + photo.albumId}>
+          <Link className="horizon-screen" data-edge-light={photo.id === 'clouds' || undefined} aria-label={'浏览《' + photo.title + '》的拍摄日'} to={'/albums/' + photo.albumId}>
             <img data-photo-transition={photo.id} src={photo.src} srcSet={photo.srcSet} sizes="(max-width:700px) 100vw, 58vw"
               width={photo.width} height={photo.height} alt={photo.alt} loading="lazy" decoding="async"/>
             {photo.focusSrc && <span className="horizon-soft" aria-hidden="true" style={{ backgroundImage:`url("${photo.focusSrc}")` }}/>}

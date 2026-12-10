@@ -18,6 +18,31 @@
 .horizon-panorama { --open-width:min(86vw, calc(59svh * var(--sky-ratio)), 1090px); position:relative; width:var(--open-width); margin:auto; }
 .horizon-screen { position:relative; display:block; width:100%; aspect-ratio:var(--sky-ratio); }
 .horizon-screen img { display:block; width:100%; height:100%; object-fit:contain }
+/* Short pieces of the surround soften the sample photo's two joins at full exposure. */
+.horizon-screen[data-edge-light]::before,
+.horizon-screen[data-edge-light]::after {
+  content:"";
+  position:absolute;
+  top:0;
+  bottom:0;
+  z-index:1;
+  width:clamp(8px,2.5vw,32px);
+  pointer-events:none;
+  background-image:var(--sky-surround);
+  background-size:100vw 100%;
+  background-repeat:no-repeat;
+}
+.horizon-screen[data-edge-light]::before {
+  left:0;
+  background-position:calc((var(--open-width) - 100vw) / 2) center;
+  mask-image:linear-gradient(to right,#000 5%,transparent);
+}
+.horizon-screen[data-edge-light]::after {
+  right:0;
+  background-position:right calc((var(--open-width) - 100vw) / 2) center;
+  mask-image:linear-gradient(to left,#000 10%,#000d 27%,transparent);
+}
+
 .horizon-surround,.horizon-soft {position:absolute;inset:0;pointer-events:none}
 .horizon-surround {background:var(--sky-surround) center / 100% 100%}
 .horizon-soft {opacity:0;background-position:center;background-size:100% 100%}
