@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
+import { Link } from 'react-router-dom'
+import { useScrollScene } from '../motion/useScrollScene'
 import { changeView, visiblePhoto } from './photoMotion'
-import { ArrowLeft, ArrowRight, Expand, Film, Maximize2, Minimize2, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ArrowUpRight, Expand, Film, Maximize2, Minimize2, X } from 'lucide-react'
 import { getChild, photographerName, type Photo } from '../data'
 import './gallery.css'
 
@@ -36,7 +38,7 @@ export function PhotoViewer({ photos, initialId, onClose }: {
   const index = Math.max(0, photos.findIndex(photo => photo.id === activeId))
   const photo = photos[index]
   const creator = photo.creatorId ? getChild(photo.creatorId) : undefined
-  const subjects = photo.subjectIds.map(id => getChild(id)?.name).filter(Boolean)
+  const subjects = photo.subjectIds.map(getChild).filter(child => child !== undefined)
   const multiple = photos.length > 1
 
   useLayoutEffect(() => {
@@ -137,14 +139,14 @@ export function PhotoViewer({ photos, initialId, onClose }: {
         </div>
         <div className="photo-viewer-details" aria-live="polite">
           <div>
-            <div className="photo-viewer-meta"><time dateTime={photo.takenAt}>{photo.takenAt.replaceAll('-', '.')}</time><span>{photo.theme}</span></div>
+            <div className="photo-viewer-meta"><Link to={'/albums/' + photo.albumId} onClick={() => onClose(photo.id)} aria-label={'查看 ' + photo.takenAt + ' 当天相册'}><time dateTime={photo.takenAt}>{photo.takenAt.replaceAll('-', '.')}</time><ArrowUpRight size={12} aria-hidden="true"/></Link><span>{photo.theme}</span></div>
             <h2>{photo.title}</h2>
             <p>{photo.story}</p>
           </div>
           <dl className="photo-byline">
-            <div><dt>{photo.photographerType === 'child' ? '小摄影师' : '摄影者'}</dt><dd>{photographerName(photo)}</dd></div>
+            <div><dt>{photo.photographerType === 'child' ? '小摄影师' : '摄影者'}</dt><dd><Link to={photo.photographerType === 'child' ? '/young-photographers?photographer=' + photo.photographerId : '/teacher'} onClick={() => onClose(photo.id)}>{photographerName(photo)}</Link></dd></div>
             {creator && <div><dt>作品创作者</dt><dd>{creator.name}</dd></div>}
-            {subjects.length > 0 && <div><dt>镜头里</dt><dd>{subjects.join('、')}</dd></div>}
+            {subjects.length > 0 && <div><dt>镜头里</dt><dd>{subjects.map((child, index) => <span key={child.id}>{index > 0 && '、'}<Link to={'/growth/' + child.id} onClick={() => onClose(photo.id)}>{child.name}</Link></span>)}</dd></div>}
           </dl>
         </div>
       </div>
@@ -161,12 +163,25 @@ function imageSizes(layout: GalleryLayout, index: number) {
   return '(max-width: 640px) 94vw, 50vw'
 }
 
-export function PhotoGallery({ photos, layout = 'collection' }: { photos: Photo[]; layout?: GalleryLayout }) {
+export function PhotoGallery({ photos, viewerPhotos = photos, layout = 'collection' }: {
+  photos: Photo[]; viewerPhotos?: Photo[]; layout?: GalleryLayout
+}) {
+  const wall = useRef<HTMLUListElement>(null)
+  const hanging = photos.map(photo => photo.id).join('/')
+  useScrollScene(wall, (scope, { gsap, compact }) => {
+    if (layout === 'list') return
+    for (const frame of scope.querySelectorAll<HTMLElement>('.wall-focus')) {
+      gsap.fromTo(frame, {opacity: compact ? .52 : .69}, {
+        opacity: 0, ease: 'none',
+        scrollTrigger: {trigger: frame.parentElement, start: 'top 94%', end: 'top 59%', scrub: true},
+      })
+    }
+  }, [hanging, layout])
   const [openId, setOpenId] = useState<string | null>(null)
-  if (!photos.length) return <p className="photo-empty">这一页还没有照片。</p>
+  if (!photos.length) return null
   return (
     <>
-      <ul className={'photo-wall wall-' + layout} aria-label="摄影作品">
+      <ul ref={wall} className={'photo-wall wall-' + layout} aria-label="摄影作品">
         {photos.map((photo, index) => {
           const creator = photo.creatorId ? getChild(photo.creatorId) : undefined
           return <li key={photo.id} className="photo-tile" data-portrait={photo.height > photo.width || undefined}>
@@ -174,6 +189,7 @@ export function PhotoGallery({ photos, layout = 'collection' }: { photos: Photo[
               <button className="photo-tile-button" aria-label={`放大查看《${photo.title}》`} type="button" onClick={event => openPhotoViewer(event.currentTarget, () => setOpenId(photo.id))}>
                 <img data-photo-transition={photo.id} src={photo.src} srcSet={photo.srcSet} sizes={imageSizes(layout, index)} alt={photo.alt} width={photo.width} height={photo.height}
                   loading={index === 0 ? 'eager' : 'lazy'} decoding="async" />
+                {layout !== 'list' && index < 9 && index % 3 !== 1 && photo.focusSrc && <span className="wall-focus" aria-hidden="true" style={{backgroundImage: `url("${photo.focusSrc}")`}}/>}
                 <span className="photo-zoom-mark" aria-hidden="true"><Maximize2 size={16} /></span>
               </button>
               <figcaption className="photo-tile-caption">
@@ -188,7 +204,7 @@ export function PhotoGallery({ photos, layout = 'collection' }: { photos: Photo[
           </li>
         })}
       </ul>
-      {openId && photos.some(photo => photo.id === openId) && <PhotoViewer photos={photos} initialId={openId} onClose={() => setOpenId(null)} />}
+      {openId && photos.some(photo => photo.id === openId) && <PhotoViewer photos={viewerPhotos} initialId={openId} onClose={() => setOpenId(null)} />}
     </>
   )
 }

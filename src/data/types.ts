@@ -14,7 +14,9 @@ export interface Photo {
   originalSrc?: string
   /** 响应式副本使用原生 srcset 格式，展示组件按容器提供 sizes。 */
   srcSet?: string
-  /** 仅供过渡和环境色使用的预处理影像。主照片始终使用 src 或 originalSrc。 */
+  /** 作者为沉浸式开场指定的取景中心（百分比）。未指定时展示完整原幅。 */
+  openingCrop?: { x: number; y: number }
+  /** 仅供环境与对焦过渡使用的派生图层。 */
   ambientSrc?: string
   focusSrc?: string
   video?: DocumentaryVideo

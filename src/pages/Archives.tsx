@@ -1,207 +1,485 @@
-import { useState, type CSSProperties } from 'react'
-import { ArrowLeft, ArrowUpRight } from 'lucide-react'
+import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { openPhotoViewer, PhotoViewer } from '../components/PhotoGallery'
-import { albums, children, getAlbum, getChild, getPhoto, photographerName, photos, photosByChild, photosForAlbum, photosForChild } from '../data'
-import type { Album, Child, Photo } from '../data'
+import {
+  albums,
+  children,
+  getAlbum,
+  getChild,
+  getPhoto,
+  photographerName,
+  photos,
+  photosByChild,
+  photosForAlbum,
+  photosForChild,
+  type Album,
+  type Child,
+  type Photo,
+} from '../data'
+import { useScrollScene } from '../motion/useScrollScene'
 import './archive.css'
-import { InteriorScene } from '../components/InteriorScene'
 
 type Source = 'all' | Photo['photographerType']
-const sources: { value: Source; label: string }[] = [
-  { value: 'all', label: '全部照片' },
-  { value: 'teacher', label: '老师拍摄' },
-  { value: 'child', label: '孩子拍摄' },
+const sources: { id: Source; label: string }[] = [
+  { id: 'all', label: '全部照片' },
+  { id: 'teacher', label: '老师拍摄' },
+  { id: 'child', label: '孩子拍摄' },
 ]
-
+const weekday = new Intl.DateTimeFormat('zh-CN', { weekday: 'long', timeZone: 'UTC' })
+function longDate(date: string) {
+  const [year, month, day] = date.split('-')
+  return `${year}年${Number(month)}月${Number(day)}日`
+}
+function sourceSuffix(source: Source) {
+  return source === 'all' ? '' : '?source=' + source
+}
 function useSource() {
   const [params, setParams] = useSearchParams()
   const value = params.get('source')
   const source: Source = value === 'teacher' || value === 'child' ? value : 'all'
-  function setSource(next: Source) {
-    setParams(current => {
-      const updated = new URLSearchParams(current)
+  return {
+    source,
+    choose(next: Source) {
+      if (next === source) return
+      const updated = new URLSearchParams(params)
       if (next === 'all') updated.delete('source')
       else updated.set('source', next)
-      return updated
-    })
+      setParams(updated)
+    },
   }
-  return { source, setSource }
 }
-
-function albumPath(album: Album, source: Source = 'all') {
-  return '/albums/' + album.id + (source === 'all' ? '' : '?source=' + source)
+function Sources({ source, choose }: ReturnType<typeof useSource>) {
+  return (
+    <div className="memory-sources" role="group" aria-label="拍摄来源">
+      {sources.map((item) => (
+        <button type="button" key={item.id} aria-pressed={item.id === source} onClick={() => choose(item.id)}>
+          {item.label}
+        </button>
+      ))}
+    </div>
+  )
 }
-
-function SourceSwitch({ source, setSource }: ReturnType<typeof useSource>) {
-  return <div className="arc-sources" role="group" aria-label="拍摄来源">
-    {sources.map(item => <button type="button" key={item.value} onClick={() => setSource(item.value)} aria-pressed={source === item.value}>{item.label}</button>)}
-  </div>
+function Back({ to, children: label }: { to: string; children: ReactNode }) {
+  return (
+    <Link className="memory-back" to={to}>
+      <ArrowLeft size={16} aria-hidden="true" />
+      {label}
+    </Link>
+  )
 }
-
-function dateText(date: string) {
-  const [year, month, day] = date.split('-')
-  return `${year}年${Number(month)}月${Number(day)}日`
+function Missing({ album }: { album: boolean }) {
+  return (
+    <section className="memory-missing archive-frame">
+      <h1>{album ? '找不到这本相册' : '找不到这本成长小册'}</h1>
+      <Back to={album ? '/albums' : '/growth'}>{album ? '回到时光相册' : '回到成长小册'}</Back>
+    </section>
+  )
 }
-const weekday = new Intl.DateTimeFormat('zh-CN', { weekday: 'long', timeZone: 'UTC' })
-
-function Photograph({ photo, eager = false, sizes = '(max-width: 740px) 89vw, (max-width: 1600px) 54vw, 800px' }: {
-  photo: Photo; eager?: boolean; sizes?: string
+function Print({ photo, eager, soft = false }: { photo: Photo; eager?: boolean; soft?: boolean }) {
+  return (
+    <span className="memory-print" style={imageRatio(photo)}>
+      <img
+        src={photo.src}
+        srcSet={photo.srcSet}
+        sizes="(max-width: 700px) 92vw, 54vw"
+        alt={photo.alt}
+        width={photo.width}
+        height={photo.height}
+        decoding="async"
+        loading={eager ? 'eager' : 'lazy'}
+        data-photo-transition={photo.id}
+      />
+      {soft && photo.focusSrc && (
+        <span className="archive-soft" aria-hidden="true" style={{ backgroundImage: `url("${photo.focusSrc}")` }} />
+      )}
+    </span>
+  )
+}
+function imageRatio(photo: Photo) {
+  return { '--ratio': photo.width / photo.height } as CSSProperties
+}
+function reflectedLight(photo?: Photo) {
+  return photo?.ambientSrc ? ({ '--reflected-light': `url("${photo.ambientSrc}")` } as CSSProperties) : undefined
+}
+function Air({ photo }: { photo?: Photo }) {
+  return photo?.ambientSrc ? (
+    <div
+      className="archive-air"
+      aria-hidden="true"
+      key={photo.id}
+      style={{ backgroundImage: `url("${photo.ambientSrc}")` }}
+    />
+  ) : null
+}
+function OpenPrint({
+  photo,
+  open,
+  eager,
+  soft,
+}: {
+  photo: Photo
+  open: (id: string) => void
+  eager?: boolean
+  soft?: boolean
 }) {
-  const printSize = { '--print-width': `${photo.width}px`, '--print-ratio': photo.width / photo.height } as CSSProperties
-  return <img className="arc-print" style={printSize} src={photo.src} srcSet={photo.srcSet} sizes={photo.srcSet ? sizes : undefined}
-    alt={photo.alt} width={photo.width} height={photo.height} data-photo-transition={photo.id}
-    decoding="async" loading={eager ? 'eager' : 'lazy'}/>
+  return (
+    <button
+      type="button"
+      className="memory-enlarge"
+      style={imageRatio(photo)}
+      aria-label={'放大查看《' + photo.title + '》'}
+      onClick={(event) => openPhotoViewer(event.currentTarget, () => open(photo.id))}
+    >
+      <Print photo={photo} eager={eager} soft={soft} />
+    </button>
+  )
+}
+function ArchiveScene({
+  className,
+  children: contents,
+  sceneKey,
+}: {
+  className: string
+  children: ReactNode
+  sceneKey?: string
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  useScrollScene(
+    ref,
+    (scope, { gsap, compact }) => {
+      const opening = scope.querySelector<HTMLElement>('[data-memory-opening]')
+      const ambient = opening?.querySelector('.archive-air')
+      if (opening && ambient) {
+        const exposure = gsap.timeline({
+          defaults: { ease: 'none' },
+          scrollTrigger: { trigger: opening, start: 'top top', end: 'bottom 8%', scrub: true },
+        })
+        exposure.fromTo(ambient, { yPercent: 0 }, { yPercent: compact ? 3 : 8, duration: 1 }, 0)
+        const print = opening.querySelector('.memory-screen, .memory-day-cover, .growing-cover-layout > figure')
+        if (print) exposure.fromTo(print, { y: 0 }, { y: compact ? -7 : -28, duration: 1 }, 0)
+      }
+      for (const observation of Array.from(scope.querySelectorAll('.growing-observation')).slice(0, 4)) {
+        gsap.fromTo(
+          observation,
+          { y: compact ? 4 : 18 },
+          {
+            y: compact ? -3 : -11,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: observation.closest('article'),
+              start: 'top 85%',
+              end: 'bottom 30%',
+              scrub: true,
+            },
+          },
+        )
+      }
+      for (const layer of scope.querySelectorAll<HTMLElement>('.archive-soft')) {
+        const surface = layer.closest('figure, article') ?? layer.parentElement
+        gsap.fromTo(
+          layer,
+          { opacity: compact ? 0.44 : 0.64 },
+          {
+            opacity: 0,
+            ease: 'none',
+            scrollTrigger: { trigger: surface, start: 'top 97%', end: 'top 65%', scrub: true },
+          },
+        )
+      }
+    },
+    [className, sceneKey],
+  )
+  return (
+    <div ref={ref} className={'memory-page ' + className}>
+      {contents}
+    </div>
+  )
 }
 
-function PhotoButton({ photo, open, eager = false }: { photo: Photo; open: (id: string) => void; eager?: boolean }) {
-  return <button type="button" className="arc-open-photo" aria-label={'放大查看《' + photo.title + '》'}
-    onClick={event => openPhotoViewer(event.currentTarget, () => open(photo.id))}>
-    <Photograph photo={photo} eager={eager}/>
-  </button>
+type DateRow = { album: Album; cover?: Photo; count: number }
+type YearIndex = Map<string, Map<string, DateRow[]>>
+function JumpDates({ years }: { years: YearIndex }) {
+  return (
+    <nav className="memory-jumps" aria-label="按年月跳转">
+      <label>
+        跳至年月
+        <select
+          value=""
+          aria-label="按年月跳转"
+          onChange={(event) => {
+            if (event.target.value) window.location.hash = event.target.value
+          }}
+        >
+          <option value="" disabled>
+            选择年月
+          </option>
+          {[...years].map(([year, months]) => (
+            <optgroup key={year} label={year + '年'}>
+              <option value={'year-' + year}>{year} 年</option>
+              {[...months.keys()].map((month) => (
+                <option value={'month-' + year + '-' + month} key={month}>
+                  {year} 年 {Number(month)} 月
+                </option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
+      </label>
+      {[...years].map(([year, months]) => (
+        <div key={year}>
+          <a href={'#year-' + year}>{year}</a>
+          {[...months.keys()].map((month) => (
+            <a key={month} href={'#month-' + year + '-' + month}>
+              {Number(month)}月
+            </a>
+          ))}
+        </div>
+      ))}
+    </nav>
+  )
 }
-
-function ArchiveBack({ to, children: label }: { to: string; children: string }) {
-  return <Link className="arc-back" to={to}><ArrowLeft size={15} aria-hidden="true"/>{label}</Link>
-}
-
-function MissingPage({ album }: { album: boolean }) {
-  return <div className="arc-surface"><section className="arc-shell arc-missing">
-    <h1>{album ? '找不到这本相册' : '找不到这本成长小册'}</h1>
-    <p>这一页可能已经搬走了，可以回到目录再翻一翻。</p>
-    <ArchiveBack to={album ? '/albums' : '/growth'}>{album ? '回到时光相册' : '回到成长小册'}</ArchiveBack>
-  </section></div>
-}
-
-type AlbumRow = { album: Album; cover?: Photo; count: number }
-type YearIndex = Map<string, Map<string, AlbumRow[]>>
-
-function YearNavigation({ years }: { years: YearIndex }) {
-  return <nav className="arc-jumps" aria-label="按年月跳转">
-    <label className="arc-compact-jump">跳至年月
-      <select aria-label="按年月跳转" value="" onChange={event => { if (event.target.value) window.location.hash = event.target.value }}>
-        <option value="" disabled>选择年月</option>
-        {[...years].map(([year, months]) => <optgroup key={year} label={year + ' 年'}>
-          <option value={'year-' + year}>{year} 年</option>
-          {[...months.keys()].map(month => <option key={month} value={'month-' + year + '-' + month}>{year} 年 {Number(month)} 月</option>)}
-        </optgroup>)}
-      </select>
-    </label>
-    {[...years].map(([year, months]) => <div key={year} className="arc-jump-set">
-      <a href={'#year-' + year}>{year}</a>
-      {[...months.keys()].map(month => <a key={month} href={'#month-' + year + '-' + month}>{Number(month)}月</a>)}
-    </div>)}
-  </nav>
-}
-
 export function AlbumsPage() {
-  const controls = useSource()
-  const [activeId, setActiveId] = useState('')
+  const filters = useSource()
+  const [selectedId, setSelectedId] = useState('')
+  const dates: DateRow[] = []
   const years: YearIndex = new Map()
-  const dates: AlbumRow[] = []
-  for (const album of albums) {
-    const selected = photosForAlbum(album.id, controls.source === 'all' ? undefined : controls.source)
-    if (!selected.length && controls.source !== 'all') continue
-    const cover = selected.find(photo => photo.id === album.coverId) ?? selected[0]
-    const row = { album, cover, count: selected.length }
+  albums.forEach((album) => {
+    const selected = photosForAlbum(album.id, filters.source === 'all' ? undefined : filters.source)
+    if (!selected.length && filters.source !== 'all') return
+    const row = {
+      album,
+      count: selected.length,
+      cover: selected.find((photo) => photo.id === album.coverId) ?? selected[0],
+    }
     dates.push(row)
     const [year, month] = album.date.split('-')
-    if (!years.has(year)) years.set(year, new Map())
-    const months = years.get(year)!
-    if (!months.has(month)) months.set(month, [])
-    months.get(month)!.push(row)
+    const months = years.get(year) ?? new Map<string, DateRow[]>()
+    years.set(year, months)
+    const days = months.get(month) ?? []
+    months.set(month, days)
+    days.push(row)
+  })
+  const index = Math.max(
+    0,
+    dates.findIndex((row) => row.album.id === selectedId),
+  )
+  const current = dates[index]
+  const path = (album: Album) => '/albums/' + album.id + sourceSuffix(filters.source)
+  function step(delta: number) {
+    setSelectedId(dates[(index + delta + dates.length) % dates.length].album.id)
   }
-  const current = dates.find(row => row.album.id === activeId) ?? dates[0]
-  return <InteriorScene className="arc-surface" room="dates" lead={current?.cover}>
-    <div className="arc-shell arc-catalogue">
-    <header className="arc-heading">
-      <h1>时光相册</h1>
-      <p>沿着拍下照片的日子，翻回那一天。</p>
-    </header>
-    <div className="arc-toolbar"><SourceSwitch {...controls}/><span aria-live="polite">{dates.length} 个拍摄日</span></div>
-    {current ? <div className="arc-reading-room">
-      <div className="arc-directory">
-        <YearNavigation years={years}/>
-        {[...years].map(([year, months]) => <section className="arc-year" key={year} id={'year-' + year} aria-label={year + '年'}>
-          <h2>{year}<span>年</span></h2>
-          {[...months].map(([month, rows]) => <section className="arc-month" key={month} id={'month-' + year + '-' + month} aria-label={Number(month) + '月'}>
-            {rows.map(({album, cover, count}) => <Link key={album.id} className="arc-album-link" to={albumPath(album, controls.source)}
-              data-active={album.id === current.album.id} onFocus={() => setActiveId(album.id)}
-              onPointerEnter={event => { if (event.pointerType === 'mouse') setActiveId(album.id) }}>
-              <time dateTime={album.date} aria-label={dateText(album.date)}>{month}<span>/</span>{album.date.slice(-2)}</time>
-              <div className="arc-row-label"><h3>{album.title}</h3><span>{count} 张照片</span></div>
-              {cover && <span className="arc-thumbnail"><Photograph photo={cover} sizes="(max-width: 740px) 48vw, 80px"/></span>}
-              <ArrowUpRight className="arc-row-arrow" size={16} aria-hidden="true"/>
-            </Link>)}
-          </section>)}
-        </section>)}
+  return (
+    <ArchiveScene className="memory-index" sceneKey={current?.cover?.id}>
+      <section className="memory-projector" data-memory-opening aria-label="日期相册预览">
+        <Air photo={current?.cover} />
+        <div className="archive-frame memory-projector-inner">
+          <h1>时光相册</h1>
+          {current && (
+            <>
+              <Link
+                className="memory-screen"
+                to={path(current.album)}
+                aria-label={'打开' + longDate(current.album.date) + '相册'}
+              >
+                {current.cover && <Print key={current.cover.id} photo={current.cover} eager />}
+              </Link>
+              <div className="memory-projection-type" aria-live="polite">
+                <time dateTime={current.album.date}>
+                  <span>{current.album.date.slice(0, 4)}</span>
+                  <b>{current.album.date.slice(5).replace('-', '.')}</b>
+                </time>
+                <Link to={path(current.album)}>
+                  {current.album.title}
+                  <ArrowUpRight aria-hidden="true" size={19} />
+                </Link>
+              </div>
+              <div className="memory-projector-footer">
+                <a href="#memory-calendar">
+                  按拍摄日浏览 <ArrowDown size={15} aria-hidden="true" />
+                </a>
+                {dates.length > 1 && (
+                  <div className="memory-step">
+                    <button type="button" aria-label="上一个拍摄日" onClick={() => step(-1)}>
+                      <ChevronLeft />
+                    </button>
+                    <button type="button" aria-label="下一个拍摄日" onClick={() => step(1)}>
+                      <ChevronRight />
+                    </button>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      </section>
+      <div className="archive-frame memory-calendar" id="memory-calendar">
+        <div className="memory-calendar-tools">
+          <Sources {...filters} />
+          <JumpDates years={years} />
+        </div>
+        {[...years].map(([year, months]) => (
+          <section className="memory-year" id={'year-' + year} key={year} aria-label={year + '年'}>
+            <h2>{year}</h2>
+            <div>
+              {[...months].map(([month, rows]) => (
+                <section
+                  key={month}
+                  className="memory-month"
+                  id={'month-' + year + '-' + month}
+                  aria-label={Number(month) + '月'}
+                >
+                  {rows.map(({ album, cover, count }) => (
+                    <Link
+                      className="memory-date-link"
+                      key={album.id}
+                      to={path(album)}
+                      onFocus={() => setSelectedId(album.id)}
+                      onPointerEnter={(event) => {
+                        if (event.pointerType === 'mouse') setSelectedId(album.id)
+                      }}
+                    >
+                      <time dateTime={album.date} aria-label={longDate(album.date)}>
+                        {month}
+                        <span>/</span>
+                        {album.date.slice(-2)}
+                      </time>
+                      <div>
+                        <h3>{album.title}</h3>
+                        <small>{count} 张照片</small>
+                      </div>
+                      {cover && <Print photo={cover} />}
+                      <ArrowUpRight size={18} aria-hidden="true" />
+                    </Link>
+                  ))}
+                </section>
+              ))}
+            </div>
+          </section>
+        ))}
+        {!dates.length && (
+          <p className="memory-empty">
+            还没有这个来源的拍摄日。<button onClick={() => filters.choose('all')}>查看全部</button>
+          </p>
+        )}
       </div>
-      <aside className="arc-projection" aria-label="日期相册预览">
-        <Link key={current.album.id + controls.source} to={albumPath(current.album, controls.source)} className="arc-projection-link">
-          <figure>{current.cover && <Photograph photo={current.cover} eager/>}
-            <figcaption className="arc-projection-caption"><time dateTime={current.album.date}>{dateText(current.album.date)}</time><span>{current.cover?.title ?? current.album.title}</span></figcaption>
-          </figure>
-          <p>{current.album.story}</p>
-        </Link>
-      </aside>
-    </div> : <p className="arc-empty">{controls.source === 'all' ? '相册里还没有拍摄日。' : <>这个来源还没有日期相册。<button onClick={() => controls.setSource('all')}>查看全部</button></>}</p>}
-  </div></InteriorScene>
+    </ArchiveScene>
+  )
 }
-
 export function AlbumPage() {
   const album = getAlbum(useParams().id ?? '')
-  const controls = useSource()
+  const filters = useSource()
   const [openId, setOpenId] = useState<string | null>(null)
-  if (!album) return <MissingPage album/>
-  const selected = photosForAlbum(album.id, controls.source === 'all' ? undefined : controls.source)
-  const cover = selected.find(photo => photo.id === album.coverId) ?? selected[0]
-  const rest = selected.filter(photo => photo !== cover)
-  const albumIndex = '/albums' + (controls.source === 'all' ? '' : '?source=' + controls.source)
-  return <InteriorScene className="arc-surface" room="day" lead={cover} echo={rest.at(-1)} contentKey={album.id + controls.source}>
-    <article className="arc-shell arc-day-page">
-    <ArchiveBack to={albumIndex}>时光相册</ArchiveBack>
-    <header className="arc-day-head">
-      <div className="arc-day-heading">
-        <time className="arc-dateline" dateTime={album.date}>{dateText(album.date)} <span>{weekday.format(new Date(album.date + 'T12:00:00Z'))}</span></time>
-        <h1>{album.title}</h1>
-      </div>
-      <div className="arc-day-intro"><p>{album.story}</p>
-        <div className="arc-day-sources"><SourceSwitch {...controls}/><span aria-live="polite">{selected.length} 张照片</span></div>
-      </div>
-      {cover && <figure className="arc-day-cover"><PhotoButton photo={cover} open={setOpenId} eager/>
-        <figcaption><span>{cover.title}</span><span>摄影 / {photographerName(cover)}</span></figcaption>
-      </figure>}
-    </header>
-    {rest.length > 0 && <ul className="arc-day-works">{rest.map(photo => <li key={photo.id}>
-      <PhotoButton photo={photo} open={setOpenId}/><div className="arc-work-credit"><span>{photo.title}</span><span>摄影 / {photographerName(photo)}</span></div>
-    </li>)}</ul>}
-    {!cover && <p className="arc-empty">{controls.source === 'all' ? '当天的照片仍待收录。' : <>当天还没有这个来源的照片。<button onClick={() => controls.setSource('all')}>查看当天全部照片</button></>}</p>}
-    {openId && cover && selected.some(photo => photo.id === openId) && <PhotoViewer photos={[cover, ...rest]} initialId={openId} onClose={() => setOpenId(null)}/>}
-  </article></InteriorScene>
+  if (!album) return <Missing album />
+  const selected = photosForAlbum(album.id, filters.source === 'all' ? undefined : filters.source)
+  const cover = selected.find((photo) => photo.id === album.coverId) ?? selected[0]
+  const rest = selected.filter((photo) => photo !== cover)
+  return (
+    <ArchiveScene className="memory-day" sceneKey={album.id + filters.source}>
+      <header className="memory-day-head" data-memory-opening>
+        <Air photo={cover} />
+        <div className="archive-frame memory-day-layout">
+          <Back to={'/albums' + sourceSuffix(filters.source)}>时光相册</Back>
+          <div className="memory-day-type">
+            <time dateTime={album.date}>
+              {album.date.replaceAll('-', '.') + '　' + weekday.format(new Date(album.date + 'T12:00:00Z'))}
+            </time>
+            <h1>{album.title}</h1>
+            <p>{album.story}</p>
+          </div>
+          {cover && (
+            <figure className="memory-day-cover" style={imageRatio(cover)}>
+              <OpenPrint photo={cover} open={setOpenId} eager />
+              <figcaption>
+                <span>{cover.title}</span>
+                <span>{photographerName(cover)} 摄</span>
+              </figcaption>
+            </figure>
+          )}
+        </div>
+      </header>
+      <article className="archive-frame memory-day-body">
+        <div className="memory-day-tools">
+          <Sources {...filters} />
+          <span aria-live="polite">{selected.length} 张照片</span>
+        </div>
+        <div className="memory-day-film">
+          {rest.map((photo, i) => (
+            <figure key={photo.id} className={'memory-still still-' + (i % 4)} style={imageRatio(photo)}>
+              <OpenPrint photo={photo} open={setOpenId} soft={i < 15 && i % 3 === 0} />
+              <figcaption>
+                <h2>{photo.title}</h2>
+                <p>
+                  摄影 / {photographerName(photo)}
+                  {photo.creatorId && getChild(photo.creatorId) ? '　作品 / ' + getChild(photo.creatorId)?.name : ''}
+                </p>
+              </figcaption>
+            </figure>
+          ))}
+        </div>
+        {!cover && (
+          <p className="memory-empty">
+            当天还没有这个来源的照片。<button onClick={() => filters.choose('all')}>查看当天全部照片</button>
+          </p>
+        )}
+        {openId && selected.some((photo) => photo.id === openId) && (
+          <PhotoViewer
+            photos={cover ? [cover, ...rest] : selected}
+            initialId={openId}
+            onClose={() => setOpenId(null)}
+          />
+        )}
+      </article>
+    </ArchiveScene>
+  )
 }
-
-function portraitOf(child: Child, related: Photo[]) {
+function portraitFor(child: Child, related: Photo[]) {
   return getPhoto(child.coverId) ?? related.at(-1)
 }
-
 export function GrowthPage() {
-  const people = children.map(child => ({ child, portrait: portraitOf(child, photosForChild(child.id)) }))
-  return <InteriorScene className="arc-surface" room="library" lead={people[0]?.portrait} echo={people.at(-1)?.portrait}>
-    <div className="arc-shell growth-index">
-    <header className="growth-heading"><h1>成长小册</h1><p>一人一本，记下那些慢慢长大的日子。</p></header>
-    {people.map(({ child, portrait }, i) => {
-      return <article className="growth-person" key={child.id}>
-        <Link className="growth-person-link" to={'/growth/' + child.id} aria-label={child.name + '的成长小册'}>
-          {portrait && <Photograph photo={portrait} eager={i < 2}/>}
-          <div className="growth-person-caption"><h2>{child.name}</h2><ArrowUpRight size={21} aria-hidden="true"/></div>
-        </Link>
-        {child.wish && <p>{child.wish}</p>}
-      </article>
-    })}
-    {!children.length && <p className="arc-empty">第一本成长小册正在等待它的主人。</p>}
-  </div></InteriorScene>
+  return (
+    <ArchiveScene className="growing-index">
+      <div className="growing-portal" data-memory-opening>
+        <Air photo={children.length ? portraitFor(children[0], photosForChild(children[0].id)) : undefined} />
+        <div className="archive-frame">
+          <h1>成长小册</h1>
+        </div>
+      </div>
+      <div className="archive-frame growing-voices">
+        {children.map((child, i) => {
+          const portrait = portraitFor(child, photosForChild(child.id))
+          const own = photosByChild(child.id)[0]
+          return (
+            <article className="growing-voice" key={child.id} style={reflectedLight(own ?? portrait)}>
+              <Link to={'/growth/' + child.id} aria-label={child.name + '的成长小册'}>
+                <div className="growing-voice-copy">
+                  <h2>{child.name}</h2>
+                  {child.wish && <blockquote>{child.wish}</blockquote>}
+                  <span>
+                    翻开小册 <ArrowRight aria-hidden="true" size={17} />
+                  </span>
+                </div>
+                {portrait && (
+                  <figure className="growing-portrait">
+                    <Print photo={portrait} eager={i === 0} soft={i > 0 && i < 5} />
+                    <figcaption>{portrait.title}</figcaption>
+                  </figure>
+                )}
+                {own && (
+                  <figure className="growing-observation">
+                    <Print photo={own} />
+                    <figcaption>{`${child.name}拍的《${own.title}》`}</figcaption>
+                  </figure>
+                )}
+              </Link>
+            </article>
+          )
+        })}
+        {!children.length && <p className="memory-empty">第一本小册正在等待它的主人。</p>}
+      </div>
+    </ArchiveScene>
+  )
 }
-
 type Moment = { notes: string[]; pictures: Photo[] }
 function momentsFor(child: Child, related: Photo[]) {
   const days = new Map<string, Moment>()
@@ -209,58 +487,109 @@ function momentsFor(child: Child, related: Photo[]) {
     if (!days.has(date)) days.set(date, { notes: [], pictures: [] })
     return days.get(date)!
   }
-  child.entries.forEach(entry => day(entry.date).notes.push(entry.text))
-  related.forEach(photo => day(photo.takenAt).pictures.push(photo))
+  child.entries.forEach((entry) => day(entry.date).notes.push(entry.text))
+  related.forEach((photo) => day(photo.takenAt).pictures.push(photo))
   return [...days].sort(([a], [b]) => a.localeCompare(b))
 }
-
 export function ChildPage() {
   const child = getChild(useParams().id ?? '')
   const [openId, setOpenId] = useState<string | null>(null)
-  if (!child) return <MissingPage album={false}/>
+  if (!child) return <Missing album={false} />
   const related = photosForChild(child.id)
-  const portrait = portraitOf(child, related)
-  const ownWorks = photosByChild(child.id)
-  const firstLook = ownWorks.length > 1 ? ownWorks[0] : undefined
-  const ownWork = firstLook ? ownWorks[1] : ownWorks[0]
-  const handmade = photos.filter(photo => photo.creatorId === child.id && !related.includes(photo) && photo.photographerId !== child.id)
+  const own = photosByChild(child.id)[0]
+  const portrait = portraitFor(child, related)
+  const handmade = photos.filter((photo) => photo.creatorId === child.id && photo.photographerId !== child.id)
   const moments = momentsFor(child, related)
-  return <InteriorScene className="arc-surface" room="journal" lead={portrait} echo={ownWork} contentKey={child.id}>
-    <article className="arc-shell growth-record">
-    <ArchiveBack to="/growth">成长小册</ArchiveBack>
-    <header className="growth-intro">
-      {portrait && <figure><Photograph photo={portrait} eager/><figcaption>{portrait.title}</figcaption></figure>}
-      <div className="growth-voice"><h1>{child.name}<span>的成长小册</span></h1>
-        {child.wish && <><p className="growth-label">今天的小愿望</p><p className="growth-wish">{child.wish}</p></>}
-        {firstLook && <figure className="growth-first-look"><Photograph photo={firstLook} sizes="(max-width: 740px) 44vw, 220px" eager/>
-          <figcaption>{child.name}的镜头 · {firstLook.title}</figcaption>
-        </figure>}
-      </div>
-    </header>
-    <section className="growth-moments" aria-labelledby="growth-moments-title"><h2 id="growth-moments-title">成长手记</h2>
-      {moments.length ? moments.map(([date, moment]) => {
-        const album = albums.find(item => item.date === date)
-        const stamp = <time dateTime={date}>{dateText(date)}</time>
-        return <section className="growth-moment" key={date} aria-label={dateText(date)}>
-          <div className="growth-moment-copy">{album ? <Link to={albumPath(album)} aria-label={'翻开' + dateText(date) + '的相册'}>{stamp} <ArrowUpRight size={13} aria-hidden="true"/></Link> : stamp}
-            {moment.notes.map((note, index) => <p key={index}>{note}</p>)}
+  return (
+    <ArchiveScene className="growing-journal" sceneKey={child.id}>
+      <header className="growing-cover" data-memory-opening>
+        <Air photo={portrait} />
+        <div className="archive-frame growing-cover-layout">
+          <Back to="/growth">成长小册</Back>
+          <div className="growing-title">
+            <h1>
+              {child.name}
+              <small>的成长小册</small>
+            </h1>
+            {child.wish && (
+              <div className="growing-wish">
+                <span>今天的小愿望</span>
+                <p>{child.wish}</p>
+              </div>
+            )}
           </div>
-          {moment.pictures.length > 0 && <div className="growth-moment-pictures">{moment.pictures.map(photo => <figure key={photo.id}>
-            <PhotoButton photo={photo} open={setOpenId}/><figcaption>{photo.title}</figcaption>
-          </figure>)}</div>}
-        </section>
-      }) : <p className="arc-empty">还没有记下第一个日子。</p>}
-    </section>
-    <section className="growth-letter">
-      <div className="growth-letter-copy"><h2>写给未来的一句话</h2><p>{child.letter || '这封信，留给以后慢慢写。'}</p></div>
-      <div className="growth-own"><Link to={'/young-photographers?photographer=' + encodeURIComponent(child.id)}>
-        {ownWork && <Photograph photo={ownWork}/>}<span>看{child.name}拍的照片 <ArrowUpRight size={16} aria-hidden="true"/></span>
-      </Link>
-        {handmade.map(photo => <Link key={photo.id} className="growth-handmade" to={'/albums/' + photo.albumId}>
-          {child.name}的作品《{photo.title}》<small>摄影 / {photographerName(photo)}</small>
-        </Link>)}
+          {portrait && (
+            <figure>
+              <Print photo={portrait} eager />
+              <figcaption>
+                {portrait.title}　·　{photographerName(portrait)} 摄
+              </figcaption>
+            </figure>
+          )}
+        </div>
+      </header>
+      <div className="archive-frame growing-life">
+        <h2>成长手记</h2>
+        {moments.map(([date, moment], index) => {
+          const album = albums.find((item) => item.date === date)
+          return (
+            <section
+              className="growing-moment"
+              key={date}
+              style={reflectedLight(moment.pictures[0])}
+              aria-label={longDate(date)}
+            >
+              <div className="growing-entry">
+                {album ? (
+                  <Link to={'/albums/' + album.id} aria-label={'翻开' + longDate(date) + '的相册'}>
+                    <time dateTime={date}>{date.replaceAll('-', '.')}</time>{' '}
+                    <ArrowUpRight size={14} aria-hidden="true" />
+                  </Link>
+                ) : (
+                  <time dateTime={date}>{date.replaceAll('-', '.')}</time>
+                )}
+                {moment.notes.map((note, i) => (
+                  <p key={i}>{note}</p>
+                ))}
+              </div>
+              <div className="growing-pictures">
+                {moment.pictures.map((photo, i) => (
+                  <figure key={photo.id}>
+                    <OpenPrint photo={photo} open={setOpenId} soft={index < 5 && i === 0} />
+                    <figcaption>{photo.title}</figcaption>
+                  </figure>
+                ))}
+              </div>
+            </section>
+          )
+        })}
+        {!moments.length && <p className="memory-empty">还没有记下第一个日子。</p>}
       </div>
-    </section>
-    {openId && related.some(photo => photo.id === openId) && <PhotoViewer photos={related} initialId={openId} onClose={() => setOpenId(null)}/>}
-  </article></InteriorScene>
+      <section className="growing-postscript">
+        <Air photo={own} />
+        <div className="archive-frame growing-postscript-layout">
+          <div>
+            <h2>写给未来的一句话</h2>
+            <p>{child.letter || '这封信，留给以后慢慢写。'}</p>
+          </div>
+          <div className="growing-authorship">
+            <Link to={'/young-photographers?photographer=' + encodeURIComponent(child.id)}>
+              {own && <Print photo={own} />}
+              <span>
+                看{child.name}拍的照片 <ArrowUpRight size={17} aria-hidden="true" />
+              </span>
+            </Link>
+            {handmade.map((photo) => (
+              <Link key={photo.id} to={'/albums/' + photo.albumId}>
+                {child.name}的作品《{photo.title}》<small>摄影 / {photographerName(photo)}</small>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+      {openId && related.some((photo) => photo.id === openId) && (
+        <PhotoViewer photos={related} initialId={openId} onClose={() => setOpenId(null)} />
+      )}
+    </ArchiveScene>
+  )
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { ArrowDown, ArrowUpRight, ChevronLeft, ChevronRight, Maximize2, Pause, Play } from 'lucide-react'
+import { ArrowDown, ArrowUpRight, ChevronLeft, ChevronRight, Expand, Pause, Play } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { homeExhibits, photographerName, type Photo } from '../data'
 import { openPhotoViewer, PhotoViewer } from '../components/PhotoGallery'
@@ -7,160 +7,141 @@ import { useScrollScene } from '../motion/useScrollScene'
 import { HomeChapters } from './HomeChapters'
 import './home.css'
 
-const frameTime = 6800
-const twoDigits = (n: number) => String(n).padStart(2, '0')
+const number = (value: number) => String(value).padStart(2, '0')
 
-function sizeFor(photo: Photo) {
-  return { '--ratio': photo.width / photo.height, '--native-width': photo.width + 'px' } as CSSProperties
-}
-
-function initialProgramme() {
-  const works = homeExhibits(4)
-  if (!works.length || !matchMedia('(max-width: 600px)').matches || works[0].width / works[0].height < 1.8) return works
-  const near = works.findIndex(work => work.width / work.height <= 1.65 && work.width >= work.height)
-  if (near <= 0) return works
-  return [works[near], ...works.slice(1, near), works[0], ...works.slice(near + 1)]
-}
-
-function LightLayer({ src, previous }: { src?: string; previous?: string }) {
-  return <>
-    {previous && previous !== src && <img key={previous} src={previous} alt="" decoding="async" fetchPriority="low"/>}
-    {src && <img key={src} className={previous && previous !== src ? 'incoming-light' : undefined}
-      src={src} alt="" decoding="async" fetchPriority="low"/>}
-  </>
-}
-
-function Atmosphere({ photo, previous }: { photo: Photo; previous: Photo | null }) {
-  return <div className="screening-atmosphere" data-opening-canvas aria-hidden="true">
-    <div className="screening-far"><LightLayer src={photo.ambientSrc} previous={previous?.ambientSrc}/></div>
-    <div className="screening-middle"><LightLayer src={photo.focusSrc} previous={previous?.focusSrc}/></div>
+function Projection({ photo, active, high, onReady }: {
+  photo: Photo; active: boolean; high: boolean; onReady?: () => void
+}) {
+  const crop = photo.openingCrop
+  const format = { '--work-ratio': photo.width / photo.height,
+    '--subject-position': crop ? crop.x + '% ' + crop.y + '%' : undefined } as CSSProperties
+  return <div className="projection" data-composed={Boolean(crop)} style={format}>
+    {!crop && photo.ambientSrc && <img className="projection-air" src={photo.ambientSrc} alt="" aria-hidden="true"/>}
+    <img className="projection-image" src={photo.src} srcSet={photo.srcSet}
+      sizes={crop ? 'max(100vw, ' + (100 * photo.width / photo.height).toFixed(2) + 'svh)' : '(max-width: 700px) 91vw, 60vw'}
+      width={photo.width} height={photo.height} alt={active ? photo.alt : ''}
+      data-cover-photo={active || undefined} data-photo-transition={active ? photo.id : undefined}
+      fetchPriority={high ? 'high' : 'auto'} onLoad={onReady}/>
+    {crop && photo.focusSrc && <span className="projection-first-light" aria-hidden="true"
+      style={{ backgroundImage: 'url("' + photo.focusSrc + '")' }}/>}
   </div>
 }
 
-function Screening({ works }: { works: Photo[] }) {
-  const [index, setIndex] = useState(0)
-  const [previous, setPrevious] = useState<Photo | null>(null)
-  const [loadedId, setLoadedId] = useState('')
-  const [playing, setPlaying] = useState(false)
-  const [openId, setOpenId] = useState<string | null>(null)
-  const room = useRef<HTMLElement>(null)
-  const photo = works[index]
-  const multiple = works.length > 1
+function ReelStory({shot, className}: {shot: Photo; className: string}) {
+  return <div className={className}><p>{shot.story}</p>
+    <Link to={'/albums/' + shot.albumId}>翻开这一天<ArrowUpRight size={13} aria-hidden="true"/></Link>
+  </div>
+}
 
-  useScrollScene(room, (scope, { gsap, compact }) => {
-    const reveal = gsap.timeline({
-      defaults: { ease: 'none' },
-      scrollTrigger: { trigger: scope, start: 'top top', end: 'bottom top', scrub: true, invalidateOnRefresh: true },
-    })
-    reveal.to('.screening-far', { yPercent: compact ? 5 : 15, duration: 1 }, 0)
-    if (!compact) reveal.to('.screening-middle', { xPercent: 3.8, yPercent: 9, opacity: .29, duration: 1 }, 0)
-    reveal.to('.screening-negative', { y: compact ? 8 : 34, scale: compact ? .988 : .948, duration: 1 }, 0)
-    // Only the receding edges lose focus. The original print remains sharp underneath.
-    reveal.to('.screening-rack', { opacity: compact ? .37 : .78, duration: .65 }, .35)
-  })
+function OpeningReel({ works }: { works: Photo[] }) {
+  const [index, setIndex] = useState(0)
+  const [last, setLast] = useState<Photo | null>(null)
+  const [ready, setReady] = useState('')
+  const [playing, setPlaying] = useState(false)
+  const [opened, setOpened] = useState<string | null>(null)
+  const reel = useRef<HTMLElement>(null)
+  const opener = useRef<HTMLButtonElement>(null)
+  const shot = works[index]
+  const onCover = Boolean(shot.openingCrop)
+
+  useScrollScene(reel, (stage, { gsap, compact }) => {
+    const exit = gsap.timeline({ defaults: { ease: 'none' },
+      scrollTrigger: { trigger: stage, start: 'top top', end: 'bottom bottom', scrub: true, invalidateOnRefresh: true } })
+    exit.to('.film-carrier', { scale: onCover ? (compact ? .69 : .57) : (compact ? .87 : .82),
+      xPercent: compact ? (onCover ? 10 : 0) : (onCover ? 18 : 7), yPercent: compact ? -6 : -1, ease: 'sine.inOut', duration: 1 }, 0)
+      .to('.reel-titling', { y: compact ? -14 : -38, autoAlpha: 0, duration: .34 }, .02)
+      .fromTo('.reel-story',{autoAlpha:0, y:compact ? 4 : 9},{autoAlpha:1, y:0, duration:.38}, .36)
+    gsap.to('.reel-controls', { autoAlpha:0, ease:'none',
+      scrollTrigger:{ trigger:stage, start:'bottom 30%', end:'bottom 12%', scrub:true } })
+    // Uncover the edges that were outside the portrait opening. The two images use the same source.
+    const wide = stage.querySelector('.reel-wide-memory')
+    if (compact && wide) {
+      exit.to('.film-carrier', { autoAlpha: 0, duration: .4 }, .3)
+        .fromTo(wide, { autoAlpha: 0, y: 13 }, { autoAlpha: 1, y: 0, duration: .43 }, .36)
+    }
+  }, [shot.id])
 
   useEffect(() => {
     const stop = () => { if (document.hidden) setPlaying(false) }
-    const observer = 'IntersectionObserver' in window
-      ? new IntersectionObserver(([entry]) => { if (!entry.isIntersecting) setPlaying(false) })
-      : null
-    if (room.current) observer?.observe(room.current)
+    const observer = new IntersectionObserver(([entry]) => { if (!entry.isIntersecting) setPlaying(false) })
+    if (reel.current) observer.observe(reel.current)
     document.addEventListener('visibilitychange', stop)
-    return () => { observer?.disconnect(); document.removeEventListener('visibilitychange', stop) }
+    return () => { observer.disconnect(); document.removeEventListener('visibilitychange', stop) }
   }, [])
-
   useEffect(() => {
-    if (!playing || openId || loadedId !== photo.id) return
-    const timer = window.setTimeout(() => {
-      setPrevious(photo)
-      setIndex((index + 1) % works.length)
-    }, frameTime)
-    return () => clearTimeout(timer)
-  }, [photo, index, works.length, playing, openId, loadedId])
-
+    if (!last || ready !== shot.id) return
+    const id = window.setTimeout(() => setLast(null), 480)
+    return () => clearTimeout(id)
+  }, [last, ready, shot.id])
   useEffect(() => {
-    if (!previous || loadedId !== photo.id) return
-    const timer = window.setTimeout(() => setPrevious(null), 620)
-    return () => clearTimeout(timer)
-  }, [previous, loadedId, photo.id])
+    if (!playing || opened || ready !== shot.id) return
+    const id = window.setTimeout(() => { setLast(shot); setIndex((index + 1) % works.length) }, 6500)
+    return () => clearTimeout(id)
+  }, [playing, opened, index, works, shot, ready])
 
   function select(next: number) {
     setPlaying(false)
     if (next === index) return
-    if (loadedId === photo.id) setPrevious(photo)
+    if (ready === shot.id) setLast(shot)
     setIndex(next)
   }
-
-  function closeViewer(id: string) {
-    setIndex(works.findIndex(work => work.id === id))
-    setPrevious(null)
-    setLoadedId(id)
-    setOpenId(null)
+  function open(source: HTMLButtonElement | null = opener.current) {
+    if (!source) return
+    setPlaying(false)
+    openPhotoViewer(source, () => setOpened(shot.id))
   }
 
-  return <section ref={room} className="screening" aria-label="封面摄影作品">
-    <h1 className="screening-title">童年有光</h1>
-    <div className="screening-chamber">
-      <Atmosphere photo={photo} previous={previous}/>
-      <div className="screening-inscription">
-        <p>把今天，寄给长大的你。</p>
-        <span aria-label={`第 ${index + 1} 幅，共 ${works.length} 幅`}><b>{twoDigits(index + 1)}</b> / {twoDigits(works.length)}</span>
-      </div>
-      <div className="screening-negative">
-        {previous && <div className="screening-previous" aria-hidden="true" data-leaving={loadedId === photo.id} style={sizeFor(previous)}>
-          <img src={previous.src} srcSet={previous.srcSet} sizes="(max-width: 600px) 91vw, 72vw" alt="" width={previous.width} height={previous.height}/>
-        </div>}
-        <button type="button" key={photo.id} className="screening-frame" aria-label={'放大查看《' + photo.title + '》'}
-          style={sizeFor(photo)} data-waiting={Boolean(previous && loadedId !== photo.id)} data-developing={Boolean(previous && loadedId === photo.id)}
-          onClick={event => { setPlaying(false); openPhotoViewer(event.currentTarget, () => setOpenId(photo.id)) }}>
-          <img data-cover-photo data-photo-transition={photo.id} src={photo.src} srcSet={photo.srcSet}
-            sizes="(max-width: 600px) 91vw, 72vw" width={photo.width} height={photo.height} alt={photo.alt} fetchPriority="high"
-            onLoad={() => setLoadedId(photo.id)}/>
-          {previous && photo.focusSrc && <span className="screening-incoming-focus" aria-hidden="true"
-            style={{ backgroundImage: 'url("' + photo.focusSrc + '")' }}/>}
-          <span className="screening-expand" aria-hidden="true"><Maximize2 size={16}/></span>
-        </button>
-        <span className="screening-rack" aria-hidden="true" style={{
-          ...sizeFor(photo), backgroundImage: photo.focusSrc ? 'url("' + photo.focusSrc + '")' : undefined,
-        }}/>
-      </div>
-    </div>
-
-    <div className="screening-foot">
-      <div className="screening-label" aria-live={playing ? 'off' : 'polite'} aria-atomic="true">
-        <div className="screening-credit"><span>{photographerName(photo)} 摄</span><time dateTime={photo.takenAt}>{photo.takenAt.replaceAll('-', '.')}</time></div>
-        <h2><Link to={'/albums/' + photo.albumId} aria-label={'翻开日期相册：' + photo.title}>{photo.title}<ArrowUpRight size={17} aria-hidden="true"/></Link></h2>
-        <p>{photo.story}</p>
-      </div>
-      <div className="screening-index" role="group" aria-label="放映目录">
-        <div className="screening-selections">
-          {works.map((work, i) => <button type="button" key={work.id} aria-pressed={i === index} title={work.title}
-            aria-label={twoDigits(i + 1) + ' ' + work.title} data-select-photo={work.id} onClick={() => select(i)}>
-            {work.srcSet || work.focusSrc
-              ? <img src={work.focusSrc || work.src} srcSet={work.srcSet} sizes="50px" alt="" width={work.width} height={work.height} loading="lazy"/>
-              : <span>{twoDigits(i + 1)}</span>}
-          </button>)}
-        </div>
-        {multiple && <div className="screening-controls">
-          <button type="button" className="screening-play" data-playing={playing} onClick={() => setPlaying(value => !value)}>
-            {playing ? <Pause size={13} aria-hidden="true"/> : <Play size={13} aria-hidden="true"/>}{playing ? '暂停放映' : '连续放映'}
-          </button>
-          <div className="screening-pager">
-            <button type="button" onClick={() => select((index + works.length - 1) % works.length)} aria-label="上一张封面"><ChevronLeft size={17}/></button>
-            <button type="button" onClick={() => select((index + 1) % works.length)} aria-label="下一张封面"><ChevronRight size={17}/></button>
+  return <section className="opening-reel" ref={reel} aria-label="封面摄影作品">
+    <h1 className="sr-only">童年有光</h1>
+    <div className="reel-screen" data-composed={onCover}>
+      <div className="film-carrier">
+        <button ref={opener} className="reel-enlarge" type="button" onClick={() => open()} aria-label={'放大查看《' + shot.title + '》'}>
+          {last && <div className="former-projection" aria-hidden="true"><Projection photo={last} active={false} high={false}/></div>}
+          <div key={shot.id} className="current-projection" data-appearing={Boolean(last)} data-ready={ready === shot.id}>
+            <Projection photo={shot} active high={index === 0} onReady={() => setReady(shot.id)}/>
           </div>
-        </div>}
+        </button>
       </div>
-      <a href="#perspectives" className="screening-enter">走进展览<ArrowDown size={14} aria-hidden="true"/></a>
+      {onCover && <button className="reel-wide-memory" type="button" aria-label="观看开场全幅" onClick={event => open(event.currentTarget)}>
+        <img data-photo-transition={shot.id} alt={shot.alt} src={shot.src} srcSet={shot.srcSet} sizes="90vw" width={shot.width} height={shot.height}/>
+      </button>}
+      <header className="reel-titling" key={shot.id} aria-live={playing ? 'off' : 'polite'}>
+        <p className="reel-date"><i aria-hidden="true"/><time dateTime={shot.takenAt}>{shot.takenAt.replaceAll('-', '.')}</time></p>
+        <h2 className="reel-name">{shot.id === 'pinwheel' ? <><span>追风</span><span>的下午</span></> : shot.title}</h2>
+        <Link className="reel-byline" to={'/albums/' + shot.albumId} aria-label={'翻开日期相册：' + shot.title}>
+          {photographerName(shot)} 摄<ArrowUpRight size={13} aria-hidden="true"/>
+        </Link>
+      </header>
+      <ReelStory shot={shot} className="reel-story"/>
+      <div className="reel-controls">
+        <div className="reel-program" role="group" aria-label="放映目录">
+          <div className="reel-counter" aria-label={'第 ' + (index + 1) + ' 幅，共 ' + works.length + ' 幅'}>{number(index + 1)}<i>/</i>{number(works.length)}</div>
+          <div className="reel-cues">{works.map((work, i) => <button type="button" key={work.id} data-select-photo={work.id}
+            aria-label={'选片：' + work.title} title={work.title} aria-pressed={i === index} onClick={() => select(i)}><i/></button>)}</div>
+          {works.length > 1 && <button type="button" className="reel-play" aria-label={playing ? '暂停放映' : '连续放映'} title={playing ? '暂停放映' : '连续放映'}
+            aria-pressed={playing} onClick={() => setPlaying(p => !p)}>{playing ? <Pause size={14}/> : <Play size={14}/>}</button>}
+        </div>
+        <a className="reel-descend" href="#perspectives">沿着风走<ArrowDown size={14} aria-hidden="true"/></a>
+        <div className="reel-tools">
+          <button className="see-whole" type="button" onClick={event => open(event.currentTarget)} aria-label="欣赏原幅照片"><Expand size={15}/><span>原幅</span></button>
+          {works.length > 1 && <><button type="button" onClick={() => select((index - 1 + works.length) % works.length)} aria-label="上一张封面"><ChevronLeft size={19}/></button>
+            <button type="button" onClick={() => select((index + 1) % works.length)} aria-label="下一张封面"><ChevronRight size={19}/></button></>}
+        </div>
+      </div>
     </div>
-    {openId && <PhotoViewer photos={works} initialId={openId} onClose={closeViewer}/>}
+    <ReelStory shot={shot} className="static-reel-note"/>
+    {opened && <PhotoViewer photos={works} initialId={opened} onClose={id => {
+      const next = works.findIndex(work => work.id === id)
+      if (next >= 0) setIndex(next)
+      setLast(null); setOpened(null)
+    }}/>}
   </section>
 }
 
 export function HomePage() {
-  const [works] = useState(initialProgramme)
+  const [works] = useState(() => homeExhibits(5))
   return <div className="light-exhibition">
-    {works.length > 0 ? <Screening works={works}/> : <h1 className="empty-exhibition">童年有光</h1>}
+    {works.length ? <OpeningReel works={works}/> : <h1>童年有光</h1>}
     <HomeChapters/>
   </div>
 }

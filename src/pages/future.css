@@ -1,148 +1,42 @@
-.essay-future {
-  position: relative;
-  isolation: isolate;
-  margin-top: clamp(70px, 8vw, 150px);
-  padding-block: clamp(82px, 8vw, 155px) clamp(80px, 8vw, 145px);
-  background: #fff;
-}
-
-.essay-future-atmosphere {
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.essay-future-air,
-.essay-future-sunlight {
-  position: absolute;
-  inset: -10%;
-}
-
-.essay-future-air {
-  background: radial-gradient(ellipse at 65% 56%, #e2eff4aa, #f0f8fa88 36%, transparent 67%);
-  opacity: .8;
-}
-
-.essay-future-color {
-  position: absolute;
-  inset: 6% 0 2% 29%;
-  background-position: center;
-  background-size: cover;
-  mask-image: radial-gradient(ellipse at 57% 51%, #000, #0009 27%, transparent 65%);
-  opacity: .14;
-}
-
-.essay-future-sunlight {
-  background: radial-gradient(ellipse at 37% 72%, #fff0db85, #fffcf379 28%, transparent 51%);
-  opacity: .72;
-}
-
-.essay-future-field {
-  width: min(84%, 1460px);
-  margin-inline: auto;
-  min-height: clamp(420px, 32vw, 620px);
-  display: grid;
-  grid-template-columns: minmax(0, .92fr) minmax(0, 1.12fr);
-  gap: 2%;
-  align-items: end;
-}
-
-.essay-future:focus { outline: none }
-
-.essay-future-copy {
-  position: relative;
-  align-self: end;
-  padding-bottom: 2.7%;
-}
-
-.essay-future .essay-future-copy h2 {
-  color: #50615c;
-  font-size: clamp(14px, 1vw, 18px);
-  font-weight: 500;
-  letter-spacing: .1em;
-}
-
-.essay-letter-opening {
-  margin-top: clamp(13px, 1.5vw, 25px);
-  font-size: clamp(35px, 3.9vw, 72px);
-  font-weight: 450;
-  line-height: 1.28;
-  letter-spacing: -.065em;
-}
-
-.essay-letter-closing {
-  max-width: 20em;
-  color: #4c5d57;
-  margin-top: clamp(20px, 2vw, 36px);
-  font-size: clamp(16px, 1.22vw, 22px);
-  line-height: 1.85;
-}
-
-.essay-future .essay-cloud {
-  position: relative;
-  width: 100%;
-  align-self: center;
-}
-
-.essay-cloud-image { position: relative; width: 100% }
-.essay-sky-plane { position: relative }
-.essay-sky-print { display: block; width: 100%; height: auto }
-.essay-sky-focus {
-  position: absolute;
-  inset: 0;
-  background-position: center;
-  background-size: 100% 100%;
-  mask-image: radial-gradient(ellipse at center, #000 24%, #000d 55%, transparent 84%);
-  opacity: 0;
-  pointer-events: none;
-}
-
-.essay-future .essay-cloud figcaption {
-  margin-top: 16px;
-  color: #53615d;
-  font-size: 12px;
-  line-height: 1.7;
-  text-align: end;
-}
-
-.essay-glider-flight {
-  position: absolute;
-  z-index: 1;
-  top: -18%;
-  left: -29%;
-  width: 61%;
-  aspect-ratio: 720 / 467;
-  pointer-events: none;
-}
-
-.essay-glider-flight img {
-  width: 100%;
-  height: auto;
-  object-fit: contain;
-  filter: drop-shadow(4px 12px 9px #2e4d5420);
-}
-
-@media (max-width: 800px) {
-  .essay-future-field { width: 90%; min-height: 330px }
-}
-
-@media (max-width: 600px) {
-  .essay-future { margin-top: 48px; padding: 55px 0 64px }
-  .essay-future-field { display: block; min-height: 0 }
-  .essay-future-copy { padding: 0 0 0 4% }
-  .essay-letter-opening { font-size: clamp(37px, 10vw, 52px) }
-  .essay-letter-closing { margin-top: 15px; font-size: 16px }
-  .essay-future .essay-cloud { width: 80%; margin: 63px 0 0 auto }
-  .essay-future .essay-cloud figcaption { font-size: 11px }
-  .essay-glider-flight { top: -23%; left: -18%; width: 65% }
-}
-
-@media (pointer: coarse), (update: slow) {
-  .essay-glider-flight img { filter: none }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .essay-sky-focus { display: none }
+.horizon-room { --horizon-floor:#e4ebe8; position:relative; isolation:isolate; overflow:clip; padding:clamp(100px,12vw,196px) 0 clamp(92px,11vw,190px); color:#1f3032; background:var(--horizon-floor); scroll-margin-top:0 }
+.horizon-air,.horizon-room::before { position:absolute; pointer-events:none; z-index:-1; inset:0 }
+.horizon-air { background-position:center 42%; background-size:cover; opacity:.58; mask-image:linear-gradient(to bottom,#000 18%,#000 48%,#0007 70%,transparent 97%) }
+.horizon-room::before { content:""; z-index:0; background:linear-gradient(180deg,#151715 0%,#151715f8 2%,#162225cf 7%,#243a44a6 12%,#55778040 23%,transparent 40%); }
+.horizon-room header { position:relative; z-index:1; width:min(84%,1540px); margin:auto }
+.horizon-room header h2 { font-size:clamp(17px,1.46vw,26px); color:#fcfcf3; text-shadow:0 1px 7px #10272a; font-weight:450; letter-spacing:.14em; text-align:center }
+.horizon-room .horizon-projection { width:100%; margin:clamp(30px,3vw,60px) auto 0; position:relative }
+.horizon-exposure { position:relative; width:100%; isolation:isolate; overflow:hidden; }
+.horizon-panorama { --open-width:min(86vw, calc(59svh * var(--sky-ratio)), 1090px); position:relative; width:var(--open-width); margin:auto; }
+.horizon-screen { position:relative; display:block; width:100%; aspect-ratio:var(--sky-ratio); }
+.horizon-screen img { display:block; width:100%; height:100%; object-fit:contain }
+.horizon-soft,.horizon-wing,.horizon-wing::after { position:absolute; inset:0; pointer-events:none }
+.horizon-soft { opacity:0; background-position:center; background-size:100% 100% }
+/* Reflect a short, naturally proportioned fringe alongside the complete print.
+   Dissolve it into the preprocessed light field before another subject appears. */
+.horizon-wing { width:50vw; background-image:var(--sky-fringe); background-size:245% 100%; }
+.horizon-wing-left { left:auto; right:100%; background-position:left center; }
+.horizon-wing-right { left:calc(100% - var(--open-width) * .005); right:auto; background-position:right center; }
+.horizon-wing::after { content:""; background-image:var(--sky-edge); background-repeat:no-repeat; background-size:var(--open-width) 100%; transform:scaleX(-1) }
+.horizon-wing-left::after { background-position:left center; mask-image:linear-gradient(to right,#000 0%,#000d 1%,#0008 4%,transparent 11%) }
+.horizon-wing-right::after { background-position:calc(100% + var(--open-width) * .006) center; mask-image:linear-gradient(to left,#000 0%,#000d 1%,#0008 4%,transparent 11%) }
+.horizon-shutters { position:absolute; inset:0; pointer-events:none; overflow:hidden; }
+.horizon-door { position:absolute; inset-block:-1px; width:calc(50% + 1px); transform:scaleX(0) }
+.horizon-left { left:-1px; transform-origin:0 50%; background:linear-gradient(115deg,#172321,#41575b) }
+.horizon-right { right:-1px; transform-origin:100% 50%; background:linear-gradient(230deg,#172321,#455c60) }
+.horizon-room .horizon-projection figcaption { width:min(84%,1540px); margin:0 auto; display:flex; justify-content:space-between; align-items:center; gap:18px; color:#253d41; font-size:12px; line-height:1.5; min-height:48px }
+.horizon-projection figcaption a { display:inline-flex; align-items:center; gap:4px; min-height:44px }
+.horizon-room :is(a,button):focus-visible { outline-color:#144b56 }
+.horizon-letter { position:relative; width:min(78%,1360px); margin:clamp(30px,4.2vw,78px) auto 0; display:flex; align-items:end; justify-content:space-between; gap:30px }
+.horizon-salute { font-size:clamp(17px,1.56vw,30px); line-height:1.5; letter-spacing:.03em }
+.horizon-salute strong { display:inline-block; font-size:clamp(35px,4.6vw,90px); line-height:1.35; font-weight:450; letter-spacing:-.065em }
+.horizon-postscript { font-size:clamp(14px,1.2vw,22px); color:#334d4e; line-height:1.85; padding-bottom:.26em }
+@media(max-width:700px) {
+  .horizon-room { padding:77px 0 88px }
+  .horizon-room .horizon-projection { margin-top:27px }
+  .horizon-panorama { --open-width:min(100vw,calc(63svh * var(--sky-ratio))) }
+  .horizon-room header h2 { font-size:17px }
+  .horizon-projection figcaption { width:88%; font-size:11px }
+  .horizon-letter { display:block; width:83%; margin-top:26px }
+  .horizon-salute strong { font-size:clamp(35px,9vw,58px) }
+  .horizon-letter .horizon-postscript { margin:19px 0 0 auto; width:fit-content; font-size:14px }
 }

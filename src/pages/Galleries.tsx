@@ -1,8 +1,10 @@
-import { ChevronDown, LayoutGrid, List, RotateCcw } from 'lucide-react'
+import { useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
+import { ArrowDown, ChevronDown, Focus, LayoutGrid, List, Maximize2 } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
-import { children, homeExhibits, photos, teacherGroups, teacherPhotos, themes, type Photo } from '../data'
-import { PhotoGallery } from '../components/PhotoGallery'
-import { InteriorScene } from '../components/InteriorScene'
+import { children, getChild, photographerName, photos, teacherGroups, teacherPhotos, themes, type Photo } from '../data'
+import { openPhotoViewer, PhotoGallery, PhotoViewer } from '../components/PhotoGallery'
+import { useScrollScene } from '../motion/useScrollScene'
+import './exhibition.css'
 
 function useCollectionFilters() {
   const [params, setParams] = useSearchParams()
@@ -21,41 +23,102 @@ function useCollectionFilters() {
 }
 
 function FilterSelect({ label, allLabel, value, options, change }: {
-  label: string
-  allLabel: string
-  value: string
+  label: string; allLabel: string; value: string
   options: { value: string; label: string }[]
   change: (value: string) => void
 }) {
-  return <label className="collection-select">
-    <span className="collection-select-label">{label}</span>
-    <span className="collection-select-box">
+  return <label className="exhibit-select">
+    <span>{label}</span>
+    <span className="exhibit-select-input">
       <select value={value} onChange={event => change(event.target.value)}>
         <option value="">{allLabel}</option>
         {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
       </select>
-      <ChevronDown size={13} aria-hidden="true"/>
+      <ChevronDown size={14} aria-hidden="true"/>
     </span>
   </label>
 }
 
-function Count({ total }: { total: number }) {
-  return <span className="collection-count" role="status">{total} 幅作品</span>
+function Exposure({ photo, young, works }: { photo: Photo; young: boolean; works: Photo[] }) {
+  const [open, setOpen] = useState(false)
+  const [detail, setDetail] = useState(true)
+  const lens = useRef<HTMLDivElement>(null)
+  const creator = photo.creatorId && getChild(photo.creatorId)
+  // The detail is a second, enlarged exposure. The entire original remains visible beside it.
+  function aim(event: PointerEvent<HTMLButtonElement>) {
+    if (!young || !detail || !lens.current || event.pointerType !== 'mouse') return
+    const rect = event.currentTarget.getBoundingClientRect()
+    lens.current.style.backgroundPosition = `${100 * (event.clientX - rect.left) / rect.width}% ${100 * (event.clientY - rect.top) / rect.height}%`
+  }
+  return <figure className="exhibit-exposure" style={{'--print-ratio': photo.width / photo.height} as CSSProperties} data-portrait={photo.height > photo.width || undefined}>
+    <div className="exhibit-image-plane">
+      <button className="exhibit-original" type="button" aria-label={`放大查看《${photo.title}》`}
+        onClick={event => openPhotoViewer(event.currentTarget, () => setOpen(true))}
+        onPointerMove={aim} onPointerLeave={() => lens.current?.style.removeProperty('background-position')}>
+        <img data-photo-transition={photo.id} src={photo.src} srcSet={photo.srcSet}
+          sizes="(max-width:720px) 94vw, 59vw" width={photo.width} height={photo.height} alt={photo.alt} fetchPriority="high"/>
+        <span className="exhibit-expand" aria-hidden="true"><Maximize2 size={16}/></span>
+      </button>
+      {young && <div className="exhibit-lens-carriage" data-open={detail} aria-hidden="true">
+        <div className="exhibit-lens" ref={lens} style={{backgroundImage: `url("${photo.src}")`}}/>
+      </div>}
+    </div>
+    <figcaption>
+      <div><strong>{photo.title}</strong><span>{photographerName(photo)} 摄{creator && ` · 作品创作 ${creator.name}`}</span></div>
+      {young && <button className="exhibit-inspect" type="button" aria-pressed={detail} onClick={() => setDetail(value => !value)}>
+        <Focus size={15} aria-hidden="true"/>观察细节
+      </button>}
+      <time dateTime={photo.takenAt}>{photo.takenAt.replaceAll('-', '.')}</time>
+    </figcaption>
+    {open && <PhotoViewer photos={works} initialId={photo.id} onClose={() => setOpen(false)}/>}
+  </figure>
 }
 
-function ClearFilters({ clear }: { clear: () => void }) {
-  return <button type="button" className="collection-reset" onClick={clear}><RotateCcw size={13} aria-hidden="true" />清除筛选</button>
-}
+function Exhibition({ young = false, list = false, works, filters, filtered, clear }: {
+  young?: boolean; list?: boolean; works: Photo[]; filters: ReactNode; filtered: boolean; clear: () => void
+}) {
+  const section = useRef<HTMLElement>(null)
+  const cover = list || filtered ? undefined : works[0]
+  const ambient = works[0]?.ambientSrc
+  const title = young ? '小小摄影师' : '周老师的镜头'
+  useScrollScene(section, (scope, {gsap, compact}) => {
+    if (!cover) return
+    const scene = gsap.timeline({
+      defaults: {ease: 'none'},
+      scrollTrigger: {trigger: scope, start: 'top top', end: 'bottom top', scrub: true},
+    })
+    scene.fromTo('.exhibit-air', {y: 0}, {y: compact ? 15 : 52}, 0)
+    scene.fromTo('.exhibit-intro', {y: 0}, {y: compact ? 0 : 26}, 0)
+    scene.fromTo('.exhibit-image-plane', {y: 0}, {y: compact ? -6 : -26}, 0)
+    if (young) scene.fromTo('.exhibit-lens-carriage', {x: 0}, {x: compact ? -8 : -30}, 0)
+  }, [cover?.id, young])
+  return <article className={`exhibit ${young ? 'exhibit-young' : 'exhibit-teacher'}`} style={{
+    '--exhibit-light': ambient ? `url("${ambient}")` : 'none',
+  } as CSSProperties}>
+    <section className="exhibit-prologue" ref={section} data-compact={!cover || undefined}>
+      <div className="exhibit-air" aria-hidden="true"/>
+      <div className="exhibit-stage">
+        <header className="exhibit-intro">
+          <h1>{title}</h1>
+          {cover && <p>{young ? '“' + cover.story + '”' : '放慢脚步，和他们一起看。'}</p>}
+        </header>
+        {cover && <Exposure key={cover.id} photo={cover} works={works} young={young}/>}
+        {cover && <a className="exhibit-continue" href="#works"><ArrowDown aria-hidden="true" size={16}/>作品索引</a>}
+      </div>
+    </section>
+    <section id="works" tabIndex={-1} className="exhibit-index" aria-label={young ? '孩子拍摄的作品' : '教师摄影作品'}>
+      <div className="exhibit-tools">
+        {filters}
+        <div className="exhibit-result"><span role="status">{works.length} 幅作品</span>
+          {filtered && <button type="button" onClick={clear}>清除筛选</button>}
+        </div>
+      </div>
+      {works.length ? <PhotoGallery photos={cover ? works.slice(1) : works} viewerPhotos={works}
+        layout={list ? 'list' : young ? 'observations' : 'portfolio'}/>
+        : <p className="photo-empty">这个筛选组合还没有作品。可以更换条件，或清除筛选查看全部照片。</p>}
 
-// Open the portfolio with a recent work outside the home programme and a different perspective.
-// The list and the remainder of the wall retain the archive's capture-date ordering.
-function hangingOrder(works: Photo[]) {
-  const homeIds = new Set(homeExhibits(4).map(work => work.id))
-  const lead = works.find(work => !homeIds.has(work.id)) ?? works[0]
-  if (!lead) return []
-  const companion = works.find(work => work.teacherGroup !== lead.teacherGroup && work.takenAt === lead.takenAt)
-  const opening = companion ? [lead, companion] : [lead]
-  return [...opening, ...works.filter(work => !opening.includes(work))]
+    </section>
+  </article>
 }
 
 export function TeacherPage() {
@@ -66,33 +129,19 @@ export function TeacherPage() {
   const selectedGroup = teacherGroups.find(item => item.id === group)
   const works = group && !selectedGroup ? [] : teacherPhotos(selectedGroup?.id)
   const visible = works.filter(photo => !theme || photo.theme === theme)
-  const ordered = list ? visible : hangingOrder(visible)
-  return <InteriorScene className="exhibition teacher-exhibition" room={list ? 'list' : 'portfolio'}
-    lead={ordered[0]} echo={ordered.at(-1)} contentKey={params.toString()}><div className="collection-page teacher-page">
-    <aside className="teacher-index" aria-label="教师作品索引">
-      <h1>周老师的镜头</h1>
-      <p className="teacher-intro">放慢脚步，和他们一起看。</p>
-      <div className="teacher-groups" role="group" aria-label="按作品类别筛选">
-        {[{ id: '', label: '全部作品' }, ...teacherGroups].map(item =>
-          <button key={item.id} type="button" aria-pressed={item.id === group} onClick={() => setFilter('group', item.id)}>{item.label}</button>
-        )}
-      </div>
-      <div className="teacher-theme">
-        <FilterSelect label="作品主题" allLabel="全部主题" value={theme} options={themes.map(value => ({value, label:value}))} change={value => setFilter('theme', value)} />
-        {(group || theme) && <ClearFilters clear={clearFilters} />}
-      </div>
-    </aside>
-    <section className="teacher-works" aria-label="教师摄影作品">
-      <div className="collection-view-bar">
-        <Count total={visible.length} />
-        <div className="collection-view-switch" role="group" aria-label="浏览方式">
-          <button type="button" aria-label="网格视图" aria-pressed={!list} onClick={() => setFilter('view', '')}><LayoutGrid size={15} /><span>网格</span></button>
-          <button type="button" aria-label="列表视图" aria-pressed={list} onClick={() => setFilter('view','list')}><List size={17} /><span>列表</span></button>
-        </div>
-      </div>
-      {visible.length ? <PhotoGallery photos={ordered} layout={list ? 'list' : 'portfolio'} /> : <p className="photo-empty">这组条件下还没有作品。可以更换类别，或清除筛选查看全部照片。</p>}
-    </section>
-  </div></InteriorScene>
+  const opening = visible.find(photo => photo.id === 'window') ?? visible[0]
+  const ordered = list || !opening ? visible : [opening, ...visible.filter(photo => photo !== opening)]
+  return <Exhibition works={ordered} list={list} filtered={Boolean(group || theme)} clear={clearFilters} filters={<>
+    <div className="exhibit-groups" role="group" aria-label="按作品类别筛选">
+      {[{id:'', label:'全部作品'}, ...teacherGroups].map(item =>
+        <button type="button" key={item.id} aria-pressed={group === item.id} onClick={() => setFilter('group', item.id)}>{item.label}</button>)}
+    </div>
+    <FilterSelect label="作品主题" allLabel="全部主题" value={theme} options={themes.map(value => ({value,label:value}))} change={value => setFilter('theme', value)}/>
+    <div className="exhibit-views" role="group" aria-label="浏览方式">
+      <button type="button" aria-label="网格视图" aria-pressed={!list} onClick={() => setFilter('view','')}><LayoutGrid size={17}/></button>
+      <button type="button" aria-label="列表视图" aria-pressed={list} onClick={() => setFilter('view','list')}><List size={19}/></button>
+    </div>
+  </>}/>
 }
 
 export function YoungPage() {
@@ -104,21 +153,10 @@ export function YoungPage() {
   const dates = [...new Set(childPhotos.map(photo => photo.takenAt))].sort().reverse()
   const childThemes = [...new Set(childPhotos.map(photo => photo.theme))]
   const visible = childPhotos.filter(photo => (!photographer || photo.photographerId === photographer) && (!date || photo.takenAt === date) && (!theme || photo.theme === theme))
-  return <InteriorScene className="exhibition young-exhibition" room="observations" lead={visible[0]}
-    echo={visible.at(-1)} contentKey={params.toString()}><div className="collection-page young-page">
-    <header className="observer-heading">
-      <h1>小小摄影师</h1>
-      <p>蹲下来，世界换了一个角度。</p>
-    </header>
-    <div className="observer-toolbar" role="group" aria-label="筛选孩子的摄影作品">
-      <div className="observer-filters">
-        <FilterSelect label="小摄影师" allLabel="全部孩子" value={photographer} options={children.filter(child => childPhotos.some(photo => photo.photographerId === child.id)).map(child => ({value:child.id,label:child.name}))} change={value => setFilter('photographer', value)} />
-        <FilterSelect label="拍摄日期" allLabel="全部日期" value={date} options={dates.map(value => ({value,label:value.replaceAll('-', '.')}))} change={value => setFilter('date', value)} />
-        <FilterSelect label="作品主题" allLabel="全部主题" value={theme} options={childThemes.map(value => ({value,label:value}))} change={value => setFilter('theme', value)} />
-        {(photographer || date || theme) && <ClearFilters clear={clearFilters} />}
-      </div>
-      <Count total={visible.length} />
-    </div>
-    {visible.length ? <PhotoGallery photos={visible} layout="observations" /> : <p className="photo-empty">这个筛选组合还没有作品。可以更换条件，或清除筛选查看全部照片。</p>}
-  </div></InteriorScene>
+  return <Exhibition young works={visible} filtered={Boolean(photographer || date || theme)} clear={clearFilters} filters={
+    <div className="exhibit-selects" role="group" aria-label="筛选孩子的摄影作品">
+      <FilterSelect label="小摄影师" allLabel="全部孩子" value={photographer} options={children.filter(child => childPhotos.some(photo => photo.photographerId === child.id)).map(child => ({value:child.id,label:child.name}))} change={value => setFilter('photographer', value)}/>
+      <FilterSelect label="拍摄日期" allLabel="全部日期" value={date} options={dates.map(value => ({value,label:value.replaceAll('-', '.')}))} change={value => setFilter('date', value)}/>
+      <FilterSelect label="作品主题" allLabel="全部主题" value={theme} options={childThemes.map(value => ({value,label:value}))} change={value => setFilter('theme', value)}/>
+    </div>}/>
 }

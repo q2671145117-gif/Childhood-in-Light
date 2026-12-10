@@ -1,75 +1,46 @@
 # 童年有光 · Childhood in Light
 
-把今天，寄给长大的你。
+从木廊里跑出去的阿木，到水面上一只刚放下的纸船。这个简体中文影像展把老师拍到的童年和孩子自己看见的世界放在一起。摄影展、日期相册和成长记录共享同一组作品。公开展览使用合成影像，昵称、署名、拍摄日期与故事均为虚构。
 
-《童年有光》是一座简体中文的数字童年摄影美术馆。V1.1 从一张原幅作品开始，沿老师与孩子各自的视角、按拍摄日归档的相册和个人成长小册继续浏览。网站里的影像为项目独立生成的合成示例，昵称、署名、日期和文字记录均为虚构。
+[进入正式展览](https://q2671145117-gif.github.io/Childhood-in-Light/) · [尼康 Z5II 专题现场研究](docs/v2-reference.md) · [本版艺术设计](docs/art-direction.md)
 
-首页把清晰照片放在由同一幅作品生成的散焦光影之前，缩图可手动选片，也可主动开启和暂停连续放映。「同一天，两种目光」借滚动改变两张照片的大小、距离与清晰度，向上滚动可回看交接。「写给未来」保留原有云图与四行文字，纸飞机越出照片边缘，在观众经过时向远处滑行。
+## 浏览展览
 
-全站使用系统无衬线字体，按设备回退到可用的简体中文字库。浏览时无需下载额外字体文件。
+| 入口 | 观看方式 |
+| --- | --- |
+| 首页 `/` | 开场可选片、连续放映或查看原幅。随滚动看同一天的两个机位，为一段成长记忆选择日期，再看「写给未来」。 |
+| 周老师的镜头 `/teacher` | 在暗场中观看人物、活动、生活与小创作。可按类别与主题检索，也可改用列表。 |
+| 小小摄影师 `/young-photographers` | 观察孩子拍到的局部与完整照片，按摄影者、主题或日期组合筛选。 |
+| 时光相册 `/albums` | 从年、月定位拍摄日。日期详情 `/albums/:id` 包含当天的所有作品，可切换拍摄来源。 |
+| 成长小册 `/growth` | 从 `/growth/:id` 查看孩子的出镜照片、成长故事、愿望与寄语，也能去看孩子自己拍的作品。 |
+| 写给未来 `/#future` | 阅读结尾的信，打开云图对应的拍摄日或摄影者作品。 |
 
-[浏览正式网站](https://q2671145117-gif.github.io/Childhood-in-Light/) · [长期艺术设计规范](docs/art-direction.md) · [V1.1 动效研究与维护](docs/v1.1-motion.md) · [V0.2 设计调研](docs/v0.2-design-research.md)
+右上角「展览目录」可直接前往各个展厅。点开作品可查看署名、全屏欣赏或切换到关联短片。灯箱支持键盘方向键、Esc 和触摸横滑。系统减少动态效果设置保留原幅、正文和操作。空间转场由 GSAP ScrollTrigger 驱动，链接和照片展开使用浏览器支持的 View Transitions。网站使用原生滚动和本地字体回退。
 
-## 启动开发预览
+## 运行与检查
 
-需要 Node.js 22.18 或更高版本及 npm。进入仓库根目录后运行：
+使用 Node.js 22.18 或更高版本。进入仓库后运行以下命令。
 
 ```bash
 npm ci
 npm run dev
 ```
 
-本机浏览器打开 `http://localhost:5173/`。开发服务监听所有网络接口并固定使用 5173 端口。
+开发入口是 `http://localhost:5173/`。Vite 监听 `0.0.0.0:5173`。执行 `npm test` 检查数据与媒体关系，执行 `npm run build` 做 TypeScript 检查并生成静态站点。用 `npm run preview` 可预览构建后的 `/Childhood-in-Light/`。
 
-## 检查与构建
+开发服务运行时执行 `npm run test:browser`。脚本通过 Playwright Core 使用本机 Chromium。可用 `CHROMIUM_PATH` 指定浏览器，`BASE_URL` 指定待测站点（包括部署子路径），`ARTIFACT_DIR` 指定截图目录。
 
-```bash
-npm test
-npm run build
-npm run preview
-```
+## 媒体与数据
 
-单元测试检查媒体文件、人物角色、跨相册引用和日期排序。构建先执行严格 TypeScript 检查，然后将静态文件写入 `dist/`。生产构建和生产预览使用 `/Childhood-in-Light/` 子路径，预览端口以终端输出为准。
+- `src/data/mock.ts` 保存示例记录，`src/data/index.ts` 统一按拍摄日排序及查询。每张照片有自己的 ID。摄影者由 `photographerType` 和 `photographerId` 标注，被摄作品的创作者用 `creatorId`，出镜人物用 `subjectIds`。同一条记录可出现在作品集、当天相册和个人小册。
+- 原图写入宽高与替代文字。可选 `srcSet` 提供响应式图源，`originalSrc` 提供高清版本，`ambientSrc` 和 `focusSrc` 提供环境和散焦缩图。普通作品按原幅展出。为开场专门创作的影像可以用 `openingCrop` 指定入场取景，灯箱始终展示完整构图。短片可填写 `video` 的片源、海报、字幕与说明，在看图时按需播放。
+- 《追风的下午》由 OpenAI ImageGen 根据文字原创生成。木廊、人物与纸风车均为虚构，原幅为 1672 × 941，另有 768 像素宽的响应式版本及两张散焦副本。《雨停以后》提供竖幅日常静物，《红顶小巴士》提供另存高清原图的手工作品范例。
+- 全站 16 幅示例摄影通过本域提供。公开仓库仅收录获准使用的示例素材。服务端上传、授权与私有存储可按 `ArchiveRepository` 和 `PhotoStorage` 接口另行接入。
 
-开发预览运行期间，可在另一个终端执行浏览器检查：
+## GitHub Pages 与回退
 
-```bash
-npm run test:browser
-```
+仓库的 Pages Source 为 **GitHub Actions**。推送至 `main` 会自动执行 **Deploy to GitHub Pages**，安装锁定依赖、测试并构建，发布 `dist/`。也可以从 Actions 页面手动运行该工作流。生产基路径由 Vite 提供，构建为所有栏目、日期相册和个人小册生成静态入口，使深链接和刷新都能保留路由与筛选条件。
 
-脚本使用 Playwright Core，自动寻找本机 Chromium 或 Chrome。自定义浏览器路径可设置 `CHROMIUM_PATH`，自定义站点地址可设置 `BASE_URL`。通过 `ARTIFACT_DIR=/tmp/childhood-preview npm run test:browser` 保存桌面及手机截图。
+重制前的代码、素材及依赖锁定在 `pre-v2.0`（`d94687d`）。在独立分支从该标签检出即可还原原版。若要回退正式站，将验证过的恢复提交合入 `main`，沿用同一发布流程。[重制前的完整版本](https://github.com/q2671145117-gif/Childhood-in-Light/tree/pre-v2.0)
 
-## GitHub Pages 部署
-
-在 GitHub 仓库的 **Settings → Pages → Build and deployment → Source** 中选择 **GitHub Actions**。推送到 `main` 后，**Deploy to GitHub Pages** 工作流会安装锁定依赖、运行测试、构建并发布 `dist/`。首次启用后，也可以在 **Actions** 中选择该工作流并从 `main` 手动运行。
-
-V1.0 的正式发布标签保留在仓库中，可据此恢复升级前的源代码及锁定依赖。 [V1.0 回退版本](https://github.com/q2671145117-gif/Childhood-in-Light/tree/v1.0)
-
-构建会为各页面、日期相册和成长详情生成静态入口，直接打开或刷新时保留链接中的筛选条件和锚点。发布内容使用当前项目的虚构记录和合成示例影像。
-
-## 页面与交互
-
-| 页面 | 入口 | 可以做什么 |
-| --- | --- | --- |
-| 首页 | `/` | 手动切换主展作品或开启连续放映，对照同一天的拍摄视角，进入最近三本相册，阅读写给未来的信 |
-| 周老师的镜头 | `/teacher` | 按作品类别与主题组合筛选、切换网格与列表，分别查看摄影者、作品作者和出镜人物 |
-| 小小摄影师 | `/young-photographers` | 按小摄影师、拍摄日期与主题组合筛选，阅读孩子自己的描述 |
-| 时光相册 | `/albums` | 按年、月跳转，切换拍摄来源，由日期进入 `/albums/:id` |
-| 成长小册 | `/growth` | 进入 `/growth/:id` 阅读愿望、寄语、成长记录与出镜照片，也可转到孩子自己拍的作品 |
-
-点击图片可按自然比例放大并进入全屏浏览。方向键切换，Esc 关闭，手机支持横向滑动。启用系统的减少动态效果后仍可使用照片、筛选及导航，空间过渡随之缩减。
-
-## 数据与后续接入
-
-- `src/data/types.ts` 定义照片、孩子与日期相册，以及异步读取接口 `ArchiveRepository` 和图片存储接口 `PhotoStorage`。
-- `src/data/mock.ts` 维护模拟记录。每张图只建一条照片记录。使用 `photographerId` 和 `photographerType` 署名，用 `creatorId` 表示被摄手工或画作的作者，用 `subjectIds` 关联出镜人物。
-- `ambientSrc` 与 `focusSrc` 分别引用作品的环境色和散焦预览。两项均为可选字段。当前 15 幅示例的 30 张 WebP 派生图合计 61,944 字节，存放于 `public/exhibit/atmosphere/`。维护新作品时可先只填原图。
-- 照片记录可用 `srcSet` 提供尺寸不同的展示图，用 `originalSrc` 为全屏观看提供高清来源。可选的 `video` 字段保存片源、封面和字幕。配置短片的作品由观众在照片浏览器内主动打开，当前示例展览使用静态照片。
-- `src/data/index.ts` 集中处理查询、筛选与拍摄日排序。相册封面通过照片 ID 引用，数量由照片记录计算。未来接入 CloudBase 时，实现读取接口，在应用启动时获取三组记录，交给 `createArchive` 构建查询对象，再向页面提供该对象。
-- `ArchiveData.futurePhotoId` 指定「写给未来」中与纸飞机配对的照片。调整首页策展顺序或相册记录时，信笺仍可引用同一张云图。
-- `src/pages/` 包含页面，`src/components/` 包含共用放大浏览器等组件。滚动场景由 GSAP 和 ScrollTrigger 随应用打包，在本域加载。页面、导航和全屏看图使用 React、TypeScript、React Router、Vite、Lucide 和原生 CSS。
-- `public/photos/` 中的 WebP 为虚构摄影示例。用户提供的原始参考照片只用于观察构图、光影与情感，未进入网站或仓库。正式上传、访问权限、同意管理及云端后台属于后续阶段。
-- 竖幅示例《雨停以后》和信笺的纸飞机均由 OpenAI ImageGen 根据文字描述生成。《雨停以后》以 768 × 1152 WebP 存档，纸飞机是 720 × 467 透明 WebP。去除附加图像元数据后随示例发布。纸飞机只用于信笺构图。
-- V1.0 新增的《红顶小巴士》是独立生成的纸板手工静物示例。展墙使用 768 × 512 WebP，看图时按需加载 1536 × 1024 原图。虚构记录分别标注手工作者阿木和摄影者周老师。
-
-工程约定见 [AGENTS.md](AGENTS.md)。
+[开发约定](AGENTS.md)

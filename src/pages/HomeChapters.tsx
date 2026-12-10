@@ -1,184 +1,145 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useRef, useState, type CSSProperties } from 'react'
 import { ArrowUpRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { children, getChild, getPhoto, homePerspectives, photographerName, photos, photosForAlbum, recentAlbums, type Photo } from '../data'
-import { FutureLetter } from './FutureLetter'
+import { albums, getChild, getPhoto, homePerspectives, photographerName, photosForAlbum, type Photo, type PhotographerType } from '../data'
+import { openPhotoViewer, PhotoViewer } from '../components/PhotoGallery'
 import { useScrollScene } from '../motion/useScrollScene'
+import { FutureLetter } from './FutureLetter'
 import './chapters.css'
 
-function Photograph({ photo, sizes = '(max-width:600px) 90vw, 50vw' }: { photo: Photo; sizes?: string }) {
-  return <img src={photo.src} srcSet={photo.srcSet} sizes={sizes} alt={photo.alt} width={photo.width} height={photo.height}
-    style={{ '--photo-ratio': photo.width / photo.height } as CSSProperties} data-photo-transition={photo.id} loading="lazy" decoding="async"/>
+const background = (src?: string) => src ? { backgroundImage: `url("${src}")` } : undefined
+
+function Print({ photo, sizes }: { photo: Photo; sizes: string }) {
+  return <img data-photo-transition={photo.id} src={photo.src} srcSet={photo.srcSet} sizes={sizes} width={photo.width} height={photo.height}
+    alt={photo.alt} loading="lazy" decoding="async"/>
 }
 
-function Print({ photo, sizes }: { photo: Photo; sizes?: string }) {
-  return <span className="perspective-print" style={{ '--photo-ratio': photo.width / photo.height } as CSSProperties}>
-    <Photograph photo={photo} sizes={sizes}/>
-    {photo.focusSrc && <span className="perspective-focus" aria-hidden="true"
-      style={{ backgroundImage: 'url("' + photo.focusSrc + '")' }}/>}
-  </span>
-}
-
-function Perspectives() {
-  const section = useRef<HTMLElement>(null)
-  const [childView, setChildView] = useState(false)
+function WaterRoom() {
+  const room = useRef<HTMLElement>(null)
+  const range = useRef<{ start: number; end: number } | undefined>(undefined)
+  const eye = useRef<PhotographerType>('teacher')
+  const [gaze, setGaze] = useState<PhotographerType>('teacher')
+  const [openId, setOpenId] = useState<string | null>(null)
   const pair = homePerspectives()
 
-  // Prepare just the moving photographic layers shortly before the room enters.
-  useEffect(() => {
-    const room = section.current
-    if (!room || !('IntersectionObserver' in window)) return
-    const observer = new IntersectionObserver(([entry]) => {
-      room.toggleAttribute('data-near-viewport', entry.isIntersecting)
-    }, { rootMargin: '40% 0px' })
-    observer.observe(room)
-    return () => observer.disconnect()
-  }, [])
+  function changeGaze(next: PhotographerType) {
+    if (eye.current === next) return
+    eye.current = next
+    setGaze(next)
+  }
 
-  useScrollScene(section, (scope, { gsap, compact }) => {
+  useScrollScene(room, (scope, { gsap, compact }) => {
     if (!pair) return
-    const nearFocus = scope.querySelector('.near-perspective .perspective-focus')
-    const farFocus = scope.querySelector('.far-perspective .perspective-focus')
-    const childLight = scope.querySelector('.pair-air-child')
-    const exposure = gsap.timeline({
-      defaults: { ease: 'none' },
-      scrollTrigger: {
-        trigger: scope, start: 'top 88%', end: compact ? 'top 5%' : 'top top',
-        scrub: compact ? true : .18, invalidateOnRefresh: true,
-      },
-    })
-    exposure
-      .fromTo('.near-perspective .perspective-print',
-        { clipPath: compact ? 'inset(4% 0% 0% 0%)' : 'inset(4% 7% 4% 2%)' },
-        { clipPath: 'inset(0% 0% 0% 0%)', duration: .65 }, 0)
-      .fromTo('.perspective-heading h2', { opacity: .62, filter: 'blur(2px)' },
-        { opacity: 1, filter: 'blur(0px)', duration: .38 }, .05)
-
-    if (nearFocus) exposure.fromTo(nearFocus, { opacity: .94 }, { opacity: 0, duration: .50 }, .06)
-
-    // Two original-ratio prints trade visual weight. The controls stay on the still reading plane.
-    const crossing = gsap.timeline({
+    const publish = (progress: number) => changeGaze(progress < .47 ? 'teacher' : 'child')
+    const movement = gsap.timeline({
       defaults: { ease: 'sine.inOut' },
-      scrollTrigger: {
-        trigger: scope, start: compact ? 'top 52%' : 'top 18%',
-        end: compact ? 'bottom 75%' : 'bottom 85%', scrub: compact ? true : .22,
-        invalidateOnRefresh: true,
-      },
+      scrollTrigger: { trigger: scope, start: 'top top', end: 'bottom bottom', scrub: true, invalidateOnRefresh: true,
+        onRefresh: trigger => { range.current = trigger; publish(trigger.progress) },
+        onUpdate: trigger => publish(trigger.progress) },
     })
-    crossing
-      .fromTo('.pair-air', { yPercent: 3, scale: 1.06 }, { yPercent: -4, scale: 1, duration: 1 }, 0)
-      .fromTo('.near-perspective', { scale: 1, xPercent: 0 }, {
-        scale: compact ? .975 : .86, xPercent: compact ? 0 : -3, duration: .94,
-      }, .04)
-      .fromTo('.far-perspective figure',
-        { scale: compact ? .94 : .74, yPercent: compact ? 3 : 13, xPercent: compact ? 0 : 6 },
-        { scale: 1, yPercent: compact ? 0 : -4, xPercent: 0, duration: .88 }, .08)
-    if (childLight) crossing.fromTo(childLight, { opacity: .16 }, { opacity: .87, duration: .84 }, .12)
-    if (farFocus) crossing.fromTo(farFocus, { opacity: .78 }, { opacity: 0, duration: .46 }, .16)
-    if (!compact) {
-      crossing.fromTo('.perspective-words', { opacity: .8 },
-        { opacity: 1, duration: .3 }, .24)
+    const distance = () => compact ? -scope.clientWidth * .025 : scope.clientWidth * .045
+    const ascent = () => -scope.querySelector<HTMLElement>('.water-stage')!.offsetHeight * (compact ? .19 : .235)
+    movement.fromTo('.water-teacher-shot', { scale: 1, yPercent: 0, xPercent: 0 },
+      { scale: compact ? .49 : .46, yPercent: compact ? -3 : 11, xPercent: compact ? 0 : 2, duration: .86 }, 0)
+      .fromTo('.water-child-shot', { scale: compact ? .49 : .43, y: 0, x: 0 },
+        { scale: 1, y: ascent, x: distance, duration: .9 }, .10)
+    const childFocus = scope.querySelector('.water-child-shot .water-soft')
+    if (childFocus) movement.fromTo(childFocus, { opacity: .8 }, { opacity: 0, duration: .48 }, .16)
+    const teacherFocus = scope.querySelector('.water-teacher-shot .water-soft')
+    if (teacherFocus) gsap.fromTo(teacherFocus, { opacity: .68 }, { opacity: 0, ease: 'none',
+      scrollTrigger: { trigger: scope, start: 'top 85%', end: 'top 32%', scrub: true } })
+  }, [pair?.album.id])
+
+  if (!pair) return <section id="perspectives" className="water-fallback" tabIndex={-1}><h2>两种目光</h2><Link to="/teacher">周老师的镜头</Link><Link to="/young-photographers">小小摄影师</Link></section>
+  const captures = [pair.teacher, pair.child]
+  const active = gaze === 'teacher' ? pair.teacher : pair.child
+  const where = gaze === 'teacher' ? '/teacher' : '/young-photographers?photographer=' + active.photographerId
+
+  function showGaze(next: PhotographerType) {
+    const trigger = range.current
+    if (room.current?.dataset.scrollProfile && trigger && trigger.end > trigger.start) {
+      window.scrollTo({ top: trigger.start + (trigger.end - trigger.start) * (next === 'teacher' ? .02 : .98), behavior: 'instant' })
     }
-  }, [pair?.album.id, childView])
+    changeGaze(next)
+  }
 
-  if (!pair) return <section className="essay-width perspective-fallback" id="perspectives" tabIndex={-1}>
-    <h2>两种目光</h2><Link to="/teacher">周老师的镜头</Link><Link to="/young-photographers">小小摄影师</Link>
-  </section>
-  const near = childView ? pair.child : pair.teacher
-  const far = childView ? pair.teacher : pair.child
-  const nearRoute = childView ? '/young-photographers?photographer=' + near.photographerId : '/teacher'
-  const farRoute = childView ? '/teacher' : '/young-photographers?photographer=' + far.photographerId
-  return <section ref={section} id="perspectives" className="perspectives" tabIndex={-1} aria-labelledby="perspective-title">
-    <div className="pair-room" aria-hidden="true">
-      <div className="pair-air">
-        {near.ambientSrc && <span style={{ backgroundImage: 'url("' + near.ambientSrc + '")' }}/>}
-        {far.ambientSrc && <span className="pair-air-child" style={{ backgroundImage: 'url("' + far.ambientSrc + '")' }}/>}
-        {far.focusSrc && <i className="pair-reflection" style={{ backgroundImage: 'url("' + far.focusSrc + '")' }}/>}
-      </div>
-    </div>
-    <div className="perspective-stage essay-width">
-      <header className="perspective-heading">
-        <div><time dateTime={pair.album.date}>{pair.album.date.replaceAll('-','.')}</time><h2 id="perspective-title">同一天，两种目光。</h2></div>
-        <div className="viewpoint-switch" role="group" aria-label="切换拍摄视角">
-          <button type="button" aria-pressed={!childView} onClick={() => setChildView(false)}>老师看见的</button>
-          <button type="button" aria-pressed={childView} onClick={() => setChildView(true)}>孩子看见的</button>
-        </div>
+  return <section id="perspectives" ref={room} className="water-room" aria-labelledby="water-title" data-gaze-active={gaze} tabIndex={-1}>
+    <div className="water-stage">
+      <div className="water-air" aria-hidden="true" style={background(pair.child.ambientSrc)}/>
+      <header className="water-heading"><Link to={'/albums/' + pair.album.id}><time dateTime={pair.album.date}>{pair.album.date.replaceAll('-', '.')}</time><ArrowUpRight size={13}/></Link>
+        <h2 id="water-title">{pair.album.title}</h2>
       </header>
-      <div className="perspective-pair">
-        <figure className="near-perspective">
-          <Link to={nearRoute} aria-label={childView ? '浏览小小摄影师作品' : '浏览周老师的作品'}><Print photo={near}/></Link>
-          <figcaption aria-live="polite"><strong>{near.title}</strong><span>{photographerName(near)} 摄</span></figcaption>
+      {captures.map(photo => <figure className={'water-shot water-' + photo.photographerType + '-shot'} key={photo.id}
+        style={{ '--work-ratio': photo.width / photo.height } as CSSProperties}>
+        <button type="button" aria-label={'放大查看《' + photo.title + '》'} onClick={event => openPhotoViewer(event.currentTarget, () => setOpenId(photo.id))}>
+          <Print photo={photo} sizes="(max-width:700px) 84vw, 53vw"/>
+          {photo.focusSrc && <span className="water-soft" aria-hidden="true" style={background(photo.focusSrc)}/>}
+        </button>
+      </figure>)}
+      <div className="water-console">
+        <div className="water-cut" role="group" aria-label="切换拍摄视角">
+          <button type="button" data-gaze="teacher" aria-pressed={gaze === 'teacher'} onClick={() => showGaze('teacher')}>老师看见的</button>
+          <button type="button" data-gaze="child" aria-pressed={gaze === 'child'} onClick={() => showGaze('child')}>孩子看见的</button>
+        </div>
+        <div className="water-credit" aria-live="polite"><span>《{active.title}》</span><Link to={where}>{photographerName(active)} 摄<ArrowUpRight size={14}/></Link></div>
+      </div>
+    </div>
+    {openId && <PhotoViewer photos={captures} initialId={openId} onClose={() => setOpenId(null)}/>}
+  </section>
+}
+
+function dailyMemory(id: string) {
+  const entries = photosForAlbum(id)
+  return entries.find(photo => photo.subjectIds.length > 1) ?? entries.find(photo => photo.subjectIds.length && photo.theme === '日常生活') ?? entries.find(photo => photo.subjectIds.length) ?? getPhoto(albums.find(album => album.id === id)?.coverId ?? '') ?? entries[0]
+}
+
+function MemoryProjection() {
+  const room = useRef<HTMLElement>(null)
+  const available = albums.map(day => ({ day, work: dailyMemory(day.id) })).filter(memory => memory.work)
+  const sharedDay = available.find(memory => memory.work.subjectIds.length > 1)
+  const picks = available.slice(0, 4)
+  if (sharedDay && !picks.includes(sharedDay)) picks[picks.length - 1] = sharedDay
+  const days = picks.map(memory => memory.day).reverse()
+  const [selected, select] = useState(sharedDay?.day.id ?? days[0]?.id)
+  const memory = picks.find(item => item.day.id === selected) ?? picks[0]
+  const day = memory?.day
+  const work = memory?.work
+  const subjects = (work?.subjectIds ?? []).map(getChild).filter(item => item !== undefined)
+  const entry = subjects[0]?.entries.find(item => item.date === day?.date)
+  useScrollScene(room, (scope, { gsap, compact }) => {
+    const film = scope.querySelector('.dayframe-frame')
+    if (!film) return
+    gsap.fromTo(film, { y: compact ? 9 : 23 }, { y: compact ? -5 : -13, ease: 'none',
+      scrollTrigger: { trigger: film, start: 'top bottom', end: 'bottom top', scrub: true } })
+    const focus = scope.querySelector('.dayframe-soft')
+    if (focus) gsap.fromTo(focus, { opacity: .66 }, { opacity: 0, ease: 'none',
+      scrollTrigger: { trigger: film, start: 'top 98%', end: 'top 59%', scrub: true } })
+  }, [work?.id])
+  if (!work || !day) return null
+  return <section ref={room} id="memories" className="dayframe-room" aria-labelledby="dayframe-title">
+    <div className="dayframe-air" aria-hidden="true" style={{ ...background(work.ambientSrc), '--day-light': `url("${work.focusSrc ?? work.src}")` } as CSSProperties}/>
+    <div className="dayframe-spread">
+      <header className="dayframe-header"><h2 id="dayframe-title">留在这一天</h2><Link to="/albums">时光相册<ArrowUpRight size={14}/></Link></header>
+      <div className="dayframe-projector">
+        <figure className="dayframe-frame" style={{ '--work-ratio': work.width / work.height } as CSSProperties}>
+          <Link className="dayframe-album" to={'/albums/' + day.id} aria-label={'浏览' + day.date + '的完整相册'}>
+            <Print photo={work} sizes="(max-width:700px) 92vw, 51vw"/>
+            {work.focusSrc && <span className="dayframe-soft" aria-hidden="true" style={background(work.focusSrc)}/>}
+          </Link>
+          <figcaption><span>{work.title}</span><span>{photographerName(work)} 摄</span></figcaption>
         </figure>
-        <div className="far-perspective">
-          <figure>
-            <Link to={farRoute}><Print photo={far} sizes="(max-width:600px) 47vw, 34vw"/>
-              <span className="side-credit">{photographerName(far)}的视角<ArrowUpRight size={13} aria-hidden="true"/></span></Link>
-          </figure>
-          <div className="perspective-words"><p>{near.story}</p><Link className="essay-inline-link" to={nearRoute}>{childView ? '小小摄影师' : '周老师的镜头'}<ArrowUpRight size={15} aria-hidden="true"/></Link></div>
+        <div className="dayframe-voice" aria-live="polite">
+          <time dateTime={day.date}>{day.date.slice(0, 4)}<b>{day.date.slice(5).replace('-', '.')}</b></time>
+          <p>{entry?.text ?? day.story}</p>
+          {subjects.length > 0 ? <div className="dayframe-people">{subjects.map(child => <Link className="dayframe-growth" key={child.id} to={'/growth/' + child.id}>{child.name}的手记<ArrowUpRight size={13}/></Link>)}</div> : <Link className="dayframe-growth" to="/growth">成长小册<ArrowUpRight size={13}/></Link>}
         </div>
       </div>
-    </div>
-  </section>
-}
-
-function RecentAlbums() {
-  const dates = recentAlbums().map(album => ({ album, cover:getPhoto(album.coverId) ?? photosForAlbum(album.id)[0] }))
-  const [active, setActive] = useState(0)
-  if (!dates.length) return null
-  return <section className="season-index essay-width" aria-labelledby="recent-title">
-    <div className="season-light" aria-hidden="true">{dates.map(({ album,cover },i) =>
-      cover?.ambientSrc && <span key={album.id} data-active={active === i} style={{ backgroundImage: 'url("' + cover.ambientSrc + '")' }}/>
-    )}</div>
-    <div className="season-heading"><h2 id="recent-title">最近的时光</h2><Link className="essay-inline-link" to="/albums">时光相册<ArrowUpRight size={15} aria-hidden="true"/></Link></div>
-    <div className="season-entries">
-      {dates.map(({album,cover}, i) => <Link key={album.id} className="season-entry" data-active={active === i}
-        to={'/albums/' + album.id} onFocus={() => setActive(i)} onPointerEnter={() => setActive(i)}>
-        <span className="season-text"><time dateTime={album.date}>{album.date.replaceAll('-','.')}</time>
-          <strong>{album.title}</strong><span>{photosForAlbum(album.id).length} 张照片</span></span>
-        {cover && <span className="season-preview"><Photograph photo={cover} sizes="(max-width:600px) 27vw, 38vw"/></span>}
-      </Link>)}
-    </div>
-  </section>
-}
-
-function GrowthMoments() {
-  const section = useRef<HTMLElement>(null)
-  const photo = photos.find(work => work.subjectIds.length > 1) ?? photos.find(work => work.subjectIds.length === 1)
-  const subjects = photo?.subjectIds.map(getChild).filter(child => child !== undefined) ?? children.slice(0,1)
-  useScrollScene(section, (scope, { gsap, compact }) => {
-    const daylight = gsap.timeline({
-      defaults: { ease: 'none' },
-      scrollTrigger: { trigger: scope, start: 'top 96%', end: 'bottom 12%', scrub: true },
-    })
-    daylight.fromTo('.growing-atmosphere', { xPercent: -3, opacity: .32 },
-      { xPercent: compact ? 1 : 4, opacity: .72, duration: 1 }, 0)
-    if (!compact) daylight.fromTo('.growing-inner figure', { y: 17 }, { y: -13, duration: 1 }, 0)
-  }, [photo?.id])
-  if (!photo || !subjects.length) return null
-  const child = subjects[0]
-  return <section ref={section} className="growing-light" aria-labelledby="moment-title">
-    <span className="growing-atmosphere" aria-hidden="true" style={{
-      backgroundImage: photo.ambientSrc ? 'url("' + photo.ambientSrc + '")' : undefined,
-    }}/>
-    <div className="growing-inner essay-width">
-      <div className="growing-words">
-        <h2 id="moment-title">一起长大。</h2>
-        <blockquote>“{child.wish}”<cite>{child.name}的小愿望</cite></blockquote>
-        <div className="growing-links">{subjects.map(subject => <Link key={subject.id} to={'/growth/' + subject.id}>{subject.name}的手记<ArrowUpRight size={14} aria-hidden="true"/></Link>)}</div>
-        <Link className="essay-inline-link" to="/growth">翻开成长小册<ArrowUpRight size={15} aria-hidden="true"/></Link>
-      </div>
-      <figure style={{ '--photo-ratio': photo.width / photo.height } as CSSProperties}>
-        <Link to={'/albums/' + photo.albumId}><Photograph photo={photo}/></Link>
-        <figcaption><span>{photo.title}</span><time dateTime={photo.takenAt}>{photo.takenAt.replaceAll('-','.')}</time></figcaption></figure>
+      <div className="dayframe-dates" role="group" aria-label="选择拍摄日期">{days.map(album => <button type="button" key={album.id} data-memory-date={album.date}
+        aria-pressed={album.id === selected} aria-label={'放映' + album.date} onClick={() => select(album.id)}><time dateTime={album.date}>{album.date.replaceAll('-', '.')}</time></button>)}</div>
     </div>
   </section>
 }
 
 export function HomeChapters() {
-  return <div className="home-photo-essay">
-    <Perspectives/>
-    <RecentAlbums/>
-    <GrowthMoments/>
-    <FutureLetter/>
-  </div>
+  return <div className="film-chapters"><WaterRoom/><MemoryProjection/><FutureLetter/></div>
 }

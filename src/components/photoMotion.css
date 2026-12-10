@@ -1,20 +1,18 @@
-@keyframes page-leaves { to { opacity: 0; } }
-@keyframes page-arrives { from { opacity: 0; } }
+@keyframes page-arrives { from { opacity:0 } to { opacity:1 } }
 
-@media (prefers-reduced-motion: no-preference) {
-  ::view-transition { pointer-events: none; }
-  ::view-transition-old(root) { animation: page-leaves var(--motion-quick, 160ms) ease-out both; }
-  ::view-transition-new(root) { animation: page-arrives var(--motion-page, 280ms) ease-out both; }
+@media (prefers-reduced-motion:no-preference) {
+  ::view-transition { pointer-events:none }
+  /* Keep the departing exposure in place until the new room has covered it. */
+  ::view-transition-old(root) { animation:none; mix-blend-mode:normal }
+  ::view-transition-new(root) { animation:page-arrives var(--motion-page,350ms) ease-out both; mix-blend-mode:normal }
   ::view-transition-group(selected-print) {
-    animation-duration: var(--motion-photo, 440ms);
-    animation-timing-function: var(--motion-ease, cubic-bezier(.22,.65,.28,1));
+    animation-duration:var(--motion-photo,480ms);
+    animation-timing-function:var(--motion-ease,cubic-bezier(.24,.68,.27,1))
   }
   ::view-transition-old(selected-print), ::view-transition-new(selected-print) {
-    height: 100%;
-    object-fit: contain;
-    mix-blend-mode: normal;
+    height:100%; object-fit:contain; mix-blend-mode:normal
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 0s; }
+@media (prefers-reduced-motion:reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) {animation-duration:0s}
 }
