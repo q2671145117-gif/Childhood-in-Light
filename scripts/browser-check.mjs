@@ -148,6 +148,22 @@ async function checkScrollFocus(page) {
   await page.locator('#opening article').waitFor()
 }
 
+async function checkFutureArrival(page, childId) {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto(sitePath('/growth/' + childId + '/'))
+  await page.locator('.growing-journal h1').waitFor()
+  await navigate(page, '写给未来')
+  await page.waitForURL('**/#future')
+  // The scroll position alone can be correct while a newly mounted camera still shows the opening.
+  await page.waitForFunction(() => {
+    const journey = document.querySelector('.depth-journey')
+    const photo = journey?.querySelector('[data-active-print="true"] img[data-photo-transition]')
+    return journey?.dataset.activeBeat === 'future' && photo?.dataset.photoTransition === 'clouds' &&
+      Number(journey.dataset.camera) > 4.92
+  })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+}
+
 try {
   await checkCinematicOpening()
   console.log('✓ 冷启动开场等待原图解码，暗处显影，同一会话刷新时直接进入')
@@ -310,6 +326,10 @@ try {
     }
   }
   console.log('✓ 桌面成长目录和个人小册的动态侧光不会撑宽页面')
+
+  await checkFutureArrival(desktop, child.id)
+  await checkFutureArrival(mobile, child.id)
+  console.log('✓ 桌面和手机从成长小册跳至写给未来后直接显示云朵，无需再滚动')
 
   await mobile.goto(sitePath('/'))
   await mobile.locator('main h1').waitFor({ state: 'attached' })

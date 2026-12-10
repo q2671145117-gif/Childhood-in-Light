@@ -104,9 +104,17 @@ export function HomePage() {
       place()
     }
     measure()
-    const controller = gsap.to(clock, { depth: beats.length - 1, ease: 'none', onUpdate: place,
-      scrollTrigger: { trigger: scope, start: 'top top', end: 'bottom bottom', scrub: settings.stiffness,
-        invalidateOnRefresh: true, onRefreshInit: measure },
+    const lastBeat = beats.length - 1
+    const controller = gsap.fromTo(clock, { depth: 0 }, { depth: lastBeat, ease: 'none', onUpdate: place,
+      scrollTrigger: {
+        trigger: scope, start: 'top top', end: 'bottom bottom', scrub: settings.stiffness,
+        invalidateOnRefresh: true, onRefreshInit: measure,
+        // ScrollTrigger may jump to a fragment during refresh without notifying the tween.
+        onRefresh: trigger => {
+          clock.depth = trigger.progress * lastBeat
+          place()
+        },
+      },
     })
     const pan = gsap.quickTo(camera, 'x', { duration: .40, ease: 'power2.out', onUpdate: place })
     const pointer = (event: PointerEvent) => {
