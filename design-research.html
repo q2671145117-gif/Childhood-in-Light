@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="《童年有光》V0.2 的摄影、网页和案例调研。">
+  <title>《童年有光》V0.2 设计调研</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #22392f;
+      --ink-soft: #4c5c53;
+      --paper: #faf9f1;
+      --margin: #e9eee3;
+      --rule: #cad2c0;
+      --link: #17604f;
+      --accent: #913e2d;
+      --sans: "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+      --serif: "Noto Serif CJK SC", "Songti SC", "SimSun", serif;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-padding-top: 1.5rem; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: var(--paper);
+      font: 1rem/1.85 var(--sans);
+      overflow-wrap: anywhere;
+    }
+    a { color: var(--link); text-underline-offset: .2em; }
+    a:focus-visible { outline: 2px solid var(--link); outline-offset: .25rem; }
+    .skip {
+      position: absolute;
+      top: .75rem;
+      left: .75rem;
+      padding: .35rem .7rem;
+      transform: translateY(-200%);
+      background: var(--paper);
+    }
+    .skip:focus { transform: none; }
+    .masthead {
+      padding: clamp(3.75rem, 8vw, 7.25rem) clamp(1.25rem, 6vw, 5.5rem) clamp(2.4rem, 5vw, 4rem);
+      background: var(--margin);
+      border-bottom: 1px solid var(--rule);
+    }
+    .masthead-inner { max-width: 71rem; margin-inline: auto; }
+    .title {
+      margin: 0;
+      font: 650 clamp(2.25rem, 5.8vw, 5rem)/1.23 var(--serif);
+      letter-spacing: -.02em;
+    }
+    .title span { display: inline-block; white-space: nowrap; }
+    .subtitle {
+      margin: 1.25rem 0 0;
+      color: var(--ink-soft);
+      font-size: clamp(.96rem, 1.7vw, 1.15rem);
+    }
+    .report {
+      display: grid;
+      grid-template-columns: 11rem minmax(0, 1fr);
+      gap: clamp(2rem, 5vw, 5.5rem);
+      max-width: 71rem;
+      width: calc(100% - clamp(2.5rem, 12vw, 11rem));
+      margin: 0 auto;
+      padding: 3.25rem 0 5rem;
+    }
+    #contents { align-self: start; position: sticky; top: 2rem; }
+    #contents p {
+      margin: 0 0 .5rem;
+      color: var(--accent);
+      font-size: .83rem;
+      letter-spacing: .13em;
+    }
+    #contents ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
+    #contents li { margin: 0; border-bottom: 1px solid var(--rule); }
+    #contents a { display: block; padding: .58rem .12rem; font-size: .92rem; text-decoration: none; }
+    #contents a:hover { text-decoration: underline; }
+    main { min-width: 0; }
+    main h2 {
+      margin: 0 0 .9rem;
+      font: 650 clamp(1.6rem, 3.2vw, 2.45rem)/1.36 var(--serif);
+    }
+    main h3 { margin: 0 0 .65rem; font: 650 1.22rem/1.5 var(--serif); }
+    main p { margin: .55rem 0 .9rem; }
+    main > section + section { margin-top: clamp(2.65rem, 6vw, 5.25rem); }
+    main .level3 { border-top: 1px solid var(--rule); padding: 1.45rem 0 1.25rem; }
+    main .level3:last-child { border-bottom: 1px solid var(--rule); }
+    main .level3 p:last-child { margin-bottom: 0; color: var(--ink-soft); }
+    main .level3 strong { color: var(--ink); font-weight: 650; }
+    table { border-collapse: collapse; width: 100%; margin: 1rem 0 1.35rem; }
+    th, td { text-align: left; vertical-align: top; padding: .72rem .8rem; border-bottom: 1px solid var(--rule); }
+    th { background: var(--margin); font-weight: 650; }
+    th:first-child { width: 26%; }
+    @media (max-width: 840px) {
+      .report { grid-template-columns: minmax(0, 1fr); gap: 2rem; padding-top: 1.75rem; }
+      #contents { position: static; }
+      #contents ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: .85rem; }
+    }
+    @media (max-width: 420px) {
+      .report { width: calc(100% - 2.15rem); }
+      .masthead { padding-inline: 1.075rem; }
+      main .level3 { padding-block: 1.15rem; }
+      th, td { padding-inline: .45rem; }
+      th:first-child { width: 31%; }
+    }
+    @media print {
+      body { color: #121a15; background: white; font-size: 10pt; }
+      .masthead { padding: 0 0 1.2rem; background: transparent; }
+      .title { font-size: 28pt; }
+      .report { display: block; width: 100%; padding: 1.5rem 0 0; }
+      #contents, .skip { display: none; }
+      main h2, main h3 { break-after: avoid; }
+      main .level3 { break-inside: avoid; }
+      a { color: #174138; }
+    }
+  </style>
+</head>
+<body>
+  <a href="#report-content" class="skip">跳到正文</a>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <h1 class="title"><span>《童年有光》</span> <span>V0.2 设计调研</span></h1>
+      <p class="subtitle">摄影作品怎样占据画面，时间和署名怎样进入阅读</p>
+    </div>
+  </header>
+  <div class="report">
+    <nav id="contents" aria-label="报告目录">
+      <p>目录</p>
+      <ul>
+      <li><a href="#method" id="toc-method">调研方法</a></li>
+      <li><a href="#photographers"
+      id="toc-photographers">摄影作品与摄影书</a></li>
+      <li><a href="#indexes" id="toc-indexes">设计索引与案例</a></li>
+      <li><a href="#international"
+      id="toc-international">国际摄影与沉浸专题</a></li>
+      <li><a href="#comparison" id="toc-comparison">补充对照</a></li>
+      <li><a href="#decisions" id="toc-decisions">V0.2 设计取舍</a></li>
+      </ul>
+    </nav>
+    <main id="report-content" tabindex="-1">
+      <section id="method" class="level2">
+      <h2>调研方法</h2>
+      <p>在匿名 Chromium 中打开 17 个指定入口，并补看 Foam
+      摄影博物馆。桌面以 1440 像素宽为主，手机以 390
+      像素宽为主。观察首屏、滚动后的图文顺序与入口，再从可访问的索引进入作品内页或机构案例页。动态网页在加载、切换和停留后可能呈现不同画面。<a
+      href="#decisions">查看 V0.2 设计取舍</a></p>
+      <p>涉及作品原站与设计收录页的部分分别标注。几处动态网站停在过渡画面，报告区分看见的内容、从页面结构确认的入口与尚未验证的画面。所有链接仅作研究引文，报告用原创文字概括观察。</p>
+      </section>
+      <section id="photographers" class="level2">
+      <h2>摄影作品与摄影书</h2>
+      <section id="濱田英明-hideaki-hamada" class="level3">
+      <h3>濱田英明 · Hideaki Hamada</h3>
+      <p>Works
+      桌面页约十一列缩图，手机收为三列。照片靠得较近，行间留下更大的呼吸空间。分类和网格／列表切换都在画面上方，往下滚时视觉节奏保持一致。Distant
+      Shore 详情可见索引、返回、下一张和 1 /
+      22。首页视频以及一部分详情影像未完成加载。 <a
+      href="https://hideakihamada.com/">首页</a> · <a
+      href="https://hideakihamada.com/works/">Works</a> · <a
+      href="https://hideakihamada.com/works/4296/">Distant Shore</a></p>
+      <p><strong>V0.2
+      落地</strong>　周老师的主题筛选和小摄影师的作者、日期、主题筛选各自放在画廊前。时光相册再以年月分段，使筛选工具与照片的间距各有侧重。</p>
+      </section>
+      <section id="川内伦子-rinko-kawauchi" class="level3">
+      <h3>川内伦子 · Rinko Kawauchi</h3>
+      <p>桌面以浅色侧栏承载小字导航，大照片在右侧接近整屏高，四周仍有边界。手机保留站名与
+      Menu，横幅维持自身比例。Works 索引让作品名与年份贴近大图。滚动 M/E
+      时，原比例图像连续出现，桌面保留左侧目录，手机把图与文顺排。 <a
+      href="https://rinkokawauchi.com/">首页</a> · <a
+      href="https://rinkokawauchi.com/works/">Works</a> · <a
+      href="https://rinkokawauchi.com/works/1295/">M/E</a></p>
+      <p><strong>V0.2
+      落地</strong>　摄影展开后保留照片比例和清楚的边界。画廊的题名、摄影者和日期列在图下，放大后再显示作品故事和人物角色。</p>
+      </section>
+      <section id="奥山由之-yoshiyuki-okuyama" class="level3">
+      <h3>奥山由之 · Yoshiyuki Okuyama</h3>
+      <p>桌面首页以薄白导航托住一张大照片。手机首先出现纵向分类入口。Photographs
+      桌面页用一列居中图像和宽阔的两侧留白，手机将同样的阅读顺序扩至接近满宽。继续到第二页，可以连续浏览花束等同主题画面。
+      <a href="https://y-okuyama.com/">首页</a> · <a
+      href="https://y-okuyama.com/photographs/">Photographs</a> · <a
+      href="https://y-okuyama.com/photographs/page/2/">第二页</a></p>
+      <p><strong>V0.2
+      落地</strong>　成长小册用展开的书页承接封面，照片与愿望、寄语分别落在两页。手机将照片和文字顺序叠放，后面接着日期手记。</p>
+      </section>
+      <section id="相川健一-kenichi-aikawa" class="level3">
+      <h3>相川健一 · Kenichi Aikawa</h3>
+      <p>首页桌面和手机都先呈现围绕名字的加载圆环，手机随后出现彩色环形画面。Work
+      入口返回 HTTP
+      200，部分项目请求中断，加载环在采样时间内仍挡住子页，尚未确认完整作品列表与滚动。
+      <a href="https://aikawakenichi.com/">首页</a> · <a
+      href="https://aikawakenichi.com/work/">Work</a></p>
+      <p><strong>V0.2
+      落地</strong>　首页一进站即可阅读图片之外的题名和导航。大幅纸照片建立视觉重心，小图与短引文补充另一种观看角度。</p>
+      </section>
+      <section id="瀧本干也-mikiya-takimoto" class="level3">
+      <h3>瀧本干也 · Mikiya Takimoto</h3>
+      <p>首页用整屏图像承载第一印象，桌面站名与菜单在上角，手机移至下角。滚轮未使所见首页纵向位移，展开菜单方能看到按主题分组的细字索引。Lumière
+      项目让竖幅在浅灰背景上居中，菜单、索引与计数分置边角，手机照片扩展到接近满宽。
+      <a href="https://mikiyatakimoto.com/">首页</a> · <a
+      href="https://mikiyatakimoto.com/photograph/lumiere/001/">Lumière</a></p>
+      <p><strong>V0.2
+      落地</strong>　首页的大图与小图都保留完整画幅，周围留出独立的题名和操作空间。进入灯箱以后，画面居中，关闭和全屏操作置于上方。</p>
+      </section>
+      <section id="moom-haru-and-mina" class="level3">
+      <h3>moom · Haru and Mina</h3>
+      <p>书专题从一张海边横幅开始，标题放在人物上方的天空。桌面向下进入窄文字栏、连续照片和蓝色书封特写。手机将开场裁成较高的画幅，按照封面、短标题、正文和单张图像依次展开。
+      <a href="https://moom.com.tw/tw/haru-and-mina">摄影书专题</a></p>
+      <p><strong>V0.2
+      落地</strong>　从摄影书提取翻阅的节奏。成长小册用墨绿、砖红两种书封进入展页，首页末段将纸船照片与给未来的一封短笺并排。</p>
+      </section>
+      </section>
+      <section id="indexes" class="level2">
+      <h2>设计索引与案例</h2>
+      <section id="awwwards" class="level3">
+      <h3>Awwwards</h3>
+      <p>索引先展示一件主推作品的大标题、署名和宽图，滚动后再看到一组入围作品。手机将相同顺序改为单列。Monet
+      100 的收录页给展厅图像留出完整画框，只附少量元信息。原站的 3D
+      展厅在这次索引对照截取时仍在加载，实际入场画面见本报告的专题部分。
+      <a href="https://www.awwwards.com/">索引</a> · <a
+      href="https://www.awwwards.com/sites/monet-100">Monet 100
+      收录页</a></p>
+      <p><strong>V0.2
+      落地</strong>　首页以纸质大幅照片为视觉重心，用暗框中的儿童摄影作品与它成对陈列。主图下有日期和摄影者，配对图旁有孩子的短引文与署名。</p>
+      </section>
+      <section id="the-fwa" class="level3">
+      <h3>The FWA</h3>
+      <p>桌面以黑色导航、精选图和独立窄新闻栏组织首页。手机纵排图像和文字，部分图块在首次短等待后尚未展开，复测可以滚动。Unhued
+      收录页把大图、小场景与创作者信息分别排布。INFRA
+      摄影书原站用暗底短文过渡到占画面主要空间的书页细节。 <a
+      href="https://thefwa.com/">索引</a> · <a
+      href="https://thefwa.com/w/unhued">Unhued 收录页</a> · <a
+      href="https://elaiabooks.com/gmunk">INFRA 原站</a></p>
+      <p><strong>V0.2
+      落地</strong>　照片、摄影者与说明有清楚的位置。首页从青瓷色摄影手记翻入不同章节，最后让深绿底色托起纸船照片与文字。</p>
+      </section>
+      <section id="css-design-awards" class="level3">
+      <h3>CSS Design Awards</h3>
+      <p>索引使用暖灰底和图文双列，首页下一组为三列。手机依次显示图片、项目名和说明。Avra
+      Collection
+      原站在纸面肌理上使用细衬线、少量金色与宽松间距，手机仍能读清图形与标题的上下关系。SHIKI
+      收录页可见浅色摄影与杂志式题字，原站两次响应 HTTP 200
+      后正文仍超时。 <a href="https://www.cssdesignawards.com/">索引</a>
+      · <a
+      href="https://www.cssdesignawards.com/sites/avra-collection/51029/">Avra
+      收录页</a> · <a href="https://www.avracollection.gr/">Avra
+      原站</a> · <a
+      href="https://www.cssdesignawards.com/sites/shiki-4cs-ad-portfolio/51032/">SHIKI
+      收录页</a></p>
+      <p><strong>V0.2
+      落地</strong>　青瓷浅绿、暖纸色与深绿构成页面基调，砖红提示导航选中、日期与部分标题。周老师的照片挂在深绿展墙，小摄影师的作品落在浅青瓷底上。</p>
+      </section>
+      <section id="sankou" class="level3">
+      <h3>SANKOU!</h3>
+      <p>桌面依次看到分类、标签与等宽图卡。手机把图卡叠放，上方分类与后续入口仍可找到。保育园分类页使用环境大图和轻量标签，赞助区的占位图未加载。CANSHO
+      原站用自然背景前的竖向肖像叠在蓝绿色底图上，两端保留人物比例。 <a
+      href="https://sankoudesign.com/">索引</a> · <a
+      href="https://sankoudesign.com/category/preschool/">保育园分类</a>
+      · <a href="https://sankoudesign.com/web/cansho/">CANSHO 收录页</a>
+      · <a href="https://cansho.com/">CANSHO 原站</a></p>
+      <p><strong>V0.2
+      落地</strong>　小小摄影师把作者、拍摄日期和主题集中到浅青瓷展墙的工具栏。图片保留比例，紧随其后的题注显示摄影者和日期。</p>
+      </section>
+      <section id="io-3000" class="level3">
+      <h3>I/O 3000</h3>
+      <p>索引以细黑边框约束媒体缩图，桌面三列、手机版一列，标题与日期重复出现在同一位置。由索引打开的「はてなポスト」原站用亮绿格纸和小插画衬托规则纵排的日期卡。
+      <a href="https://io3000.com/">索引</a> · <a
+      href="https://www.ohtake.ac.jp/bbs/">はてなポスト 原站</a></p>
+      <p><strong>V0.2
+      落地</strong>　相册从拍摄年份进入月份和具体日期。桌面保留年月索引，手机以年月选择器跳转，日期和照片数量在每期重复出现。</p>
+      </section>
+      <section id="s5-style" class="level3">
+      <h3>S5-Style</h3>
+      <p>索引先用大封面凸显一件作品，再过渡到常规网格。手机把封面和后续作品顺次展开。田巻海的收录页展示了从照片接触表进入单幅全屏的关系，原站在手机上让照片主导画幅，日期和作品名在底部独立成行。
+      <a href="https://www.s5-style.com/">索引</a> · <a
+      href="https://www.s5-style.com/12256/">田巻海 收录页</a> · <a
+      href="https://kaitamaki.com/">摄影原站</a></p>
+      <p><strong>V0.2
+      落地</strong>　从缩图进入全幅灯箱，两处都保留题名和拍摄日期。灯箱的图像之外单列详细故事、署名与人物角色。</p>
+      </section>
+      <section id="web.com" class="level3">
+      <h3>81-web.com</h3>
+      <p>首页同时提供筛选与视图选择。桌面可切换封面或错落排列，手机正文主要是宽图单列。柴田ケイコ案例收录预览延长等待后才加载。原站的纸感插画构成完整场景，手机保留中央主角，菜单和新闻入口仍然明确。
+      <a href="https://81-web.com/">索引</a> · <a
+      href="https://81-web.com/sites/44788/">柴田ケイコ 收录页</a> · <a
+      href="https://www.shibata-illust.com/">插画原站</a></p>
+      <p><strong>V0.2
+      落地</strong>　首页的题名和赠语留在青瓷底上，纸质照片与暗框小图各有明确的点击入口。移动端题名、主图、配对图和引文仍可依次读到。</p>
+      </section>
+      </section>
+      <section id="international" class="level2">
+      <h2>国际摄影与沉浸专题</h2>
+      <section id="sofia-shcherbak-ph-sofia" class="level3">
+      <h3>Sofia Shcherbak · PH Sofia</h3>
+      <p>加载页在奶油底色和细线框上排了五张大小不一的照片，手机缩小画幅并保留错落位置。桌面静音进入后，取景角标围住可用滚轮推动的横向照片带，图片在移动时出现弧形透视和色差。Flower
+      Tenderness
+      的手机详情先用窄栏交代题名、地点和器材，大段留白之后再出现接近整栏宽的照片。
+      <a href="https://www.phsofia.com/">摄影首页</a> · <a
+      href="https://www.phsofia.com/photoset/flower-tenderness">Flower
+      Tenderness</a></p>
+      <p><strong>V0.2
+      落地</strong>　首页把较大的纸质照片与来自小摄影师的暗框照片错落排放。后续画廊用不同的图片宽度和留白建立节奏，保留照片原比例与普通纵向滚动。</p>
+      </section>
+      <section id="emotion-agency-sofia-shcherbak" class="level3">
+      <h3>Emotion Agency · Sofia Shcherbak</h3>
+      <p>浅紫启动页提供静音入口。进入后，桌面左上是紧凑的项目元信息，左下放大衬线标题，右侧以大幅作品实景建立对比。向下滚，细横线将短左标签与右侧的较大引文分开。手机把标题、元信息、影像和正文依次叠放。
+      <a
+      href="https://emotion-agency.com/projects/sofia-shcherbak">Sofia
+      Shcherbak 案例</a></p>
+      <p><strong>V0.2
+      落地</strong>　日期相册用日期、短段落和封面照片建立一期的开端。灯箱中的摄影者、作品创作者与出镜者各有标签。</p>
+      </section>
+      <section id="years-without-monet-monet-100" class="level3">
+      <h3>100 Years Without Monet · Monet 100</h3>
+      <p>桌面首屏由花木、拱门和池面占满，奶油白衬线字在画面上渐显，Enter
+      与声音开关是两个可辨识的操作。手机把同一构图压成纵画幅，进入后可见
+      Gallery、Water Lilies、All works
+      顶栏。页面结构提供按时间行进的画作与短文，未在两端逐幅走完整 3D
+      展厅。 <a href="https://100yearsmonet.com/">专题原站</a></p>
+      <p><strong>V0.2
+      落地</strong>　把章节的沉静感放到首页末段。深绿背景上铺开纸船照片与「写给未来」短笺，可以通过导航直达，也可以随页面滚动翻到。</p>
+      </section>
+      <section id="garden-eight" class="level3">
+      <h3>Garden Eight</h3>
+      <p>加载先出现深底与居中站名。手机随后展示暖灰底与四行错落的主文字，两角放简短说明与菜单，右下有下行提示。Photo
+      Yoshi
+      详情能够直达，页面结构包含说明、概览、动效、角色与下个项目，采样时加载层仍遮住完整画面。
+      <a href="https://garden-eight.com/">首页</a> · <a
+      href="https://garden-eight.com/cases/photoyoshi/">Photo
+      Yoshi</a></p>
+      <p><strong>V0.2
+      落地</strong>　首页用大标题和段落间距建立阅读顺序，「翻阅影像」带到「两种视角」。从个人成长小册和日期相册都能回到各自目录。</p>
+      </section>
+      </section>
+      <section id="comparison" class="level2">
+      <h2>补充对照</h2>
+      <section id="foam-摄影博物馆" class="level3">
+      <h3>Foam 摄影博物馆</h3>
+      <p>桌面将一幅宽照片与右侧的日期及标题并排，滚动进入纵向起点不齐的展览影像组。手机改为单列，把标题和日期贴在照片下面，图像边距仍有变化。两端都实际滚动到了后续展览区域。
+      <a href="https://www.foam.org/">Foam</a></p>
+      <p><strong>V0.2
+      落地</strong>　教师和孩子的展墙分别调整照片宽度与错落位置。手机以纵向滚动阅读每一幅照片和紧随的题名、摄影者与日期。</p>
+      </section>
+      </section>
+      <section id="decisions" class="level2">
+      <h2>V0.2 设计取舍</h2>
+      <table>
+      <colgroup>
+      <col style="width: 50%" />
+      <col style="width: 50%" />
+      </colgroup>
+      <thead>
+      <tr class="header">
+      <th>页面</th>
+      <th>V0.2 的实现</th>
+      </tr>
+      </thead>
+      <tbody>
+      <tr class="odd">
+      <td>首页</td>
+      <td>独立大题名立在青瓷色背景上。一张带白边的孩子照片与暗绿框中的孩子摄影作品成对陈列，两张都保留完整画幅。题名、日期、摄影者和孩子的短引文随图呈现，可以翻阅三组配对。</td>
+      </tr>
+      <tr class="even">
+      <td>周老师的镜头</td>
+      <td>深绿展墙承托不同宽度的照片，页首可按主题筛选。暖白文字和简短署名使画面与信息各有位置。</td>
+      </tr>
+      <tr class="odd">
+      <td>小小摄影师</td>
+      <td>浅青瓷色展墙配砖红标题细节，作品以不同宽度错落陈列。作者、拍摄日期和主题在画廊前筛选。</td>
+      </tr>
+      <tr class="even">
+      <td>时光相册</td>
+      <td>砖红日期提示拍摄时间。索引按年月直达，来源区分老师与孩子拍摄，详情通过日期、题名、短叙和封面进入完整照片。</td>
+      </tr>
+      <tr class="odd">
+      <td>成长小册</td>
+      <td>墨绿色和砖红色双书封带到个人小册。打开后左页放照片和日期，右页放小愿望与寄语，再往下读成长手记。手机顺序展开两页。</td>
+      </tr>
+      <tr class="even">
+      <td>写给未来</td>
+      <td>首页末段用深绿色底，纸船照片与短笺并排，图注标明摄影者和纸船制作者。</td>
+      </tr>
+      <tr class="odd">
+      <td>灯箱和动态效果</td>
+      <td>放大时呈现整张照片。可用键盘、触摸滑动和按钮换图，另有明显的关闭与全屏入口。切换动效遵循减少动态效果偏好。</td>
+      </tr>
+      </tbody>
+      </table>
+      <p>参考网站的图像、品牌和交互动效仅用于观察。V0.2
+      的设计选择基于《童年有光》已有的内容、示例照片和浏览入口。</p>
+      </section>
+    </main>
+  </div>
+</body>
+</html>
