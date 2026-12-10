@@ -1,167 +1,195 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { ArrowDown, ArrowUpRight, ChevronLeft, ChevronRight, Expand, Pause, Play } from 'lucide-react'
+import { useRef, useState, type CSSProperties } from 'react'
+import { ArrowDown, ArrowUpRight, Expand } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { homeExhibits, photographerName, type Photo } from '../data'
+import { photographerName, type Photo } from '../data'
+import { Atmosphere } from '../components/Atmosphere'
 import { openPhotoViewer, PhotoViewer } from '../components/PhotoGallery'
+import { beats, moods } from '../motion/journey'
+import { lensProfiles, optics, smooth } from '../motion/spatialField'
 import { useCinematicOpening } from '../motion/useCinematicOpening'
 import { useScrollScene } from '../motion/useScrollScene'
-import { Cinema } from './Cinema'
-import { HomeChapters } from './HomeChapters'
 import './home.css'
 
-const number = (value: number) => String(value).padStart(2, '0')
+const coverSize = '(max-width: 850px) 94vw, 52vw'
+const works = [...new Map(beats.flatMap(beat => [beat.image, beat.echo]).map(photo => [photo.id, photo])).values()]
+const first = beats[0]
 
-function Projection({ photo, active, high, opening, onReady }: {
-  photo: Photo; active: boolean; high: boolean; opening?: boolean; onReady?: () => void
-}) {
-  const [unavailable, setUnavailable] = useState(false)
-  const crop = photo.openingCrop
-  const format = { '--work-ratio': photo.width / photo.height,
-    '--subject-position': crop ? crop.x + '% ' + crop.y + '%' : undefined } as CSSProperties
-  return <div className="projection" data-composed={Boolean(crop)} data-photo-unavailable={unavailable || undefined} style={format}>
-    {photo.ambientSrc && (!crop || opening) && <img className={crop ? 'intro-glow' : 'projection-air'} src={photo.ambientSrc} alt="" aria-hidden="true"/>}
-    <img className="projection-image" src={photo.src} srcSet={photo.srcSet}
-      sizes={crop ? 'max(100vw, ' + (100 * photo.width / photo.height).toFixed(2) + 'svh)' : '(max-width: 700px) 91vw, 60vw'}
-      width={photo.width} height={photo.height} alt={active ? photo.alt : ''}
-      data-cover-photo={active || undefined} data-photo-transition={active ? photo.id : undefined}
-      fetchPriority={high ? 'high' : 'auto'} onLoad={onReady}
-      onError={() => { setUnavailable(true); onReady?.() }}/>
-    {(opening || unavailable) && photo.focusSrc && <img className="intro-soft-focus" src={photo.focusSrc}
-      width={photo.width} height={photo.height} alt="" aria-hidden="true"/>}
-    {active && photo.focusSrc && <img className="reel-outgoing-focus" src={photo.focusSrc}
-      width={photo.width} height={photo.height} alt="" aria-hidden="true"/>}
-  </div>
-}
-
-function ReelStory({shot, className}: {shot: Photo; className: string}) {
-  return <div className={className}><p>{shot.story}</p>
-    <Link to={'/albums/' + shot.albumId}>翻开这一天<ArrowUpRight size={13} aria-hidden="true"/></Link>
-  </div>
-}
-
-function OpeningReel({ works }: { works: Photo[] }) {
-  const [index, setIndex] = useState(0)
-  const [last, setLast] = useState<Photo | null>(null)
-  const [ready, setReady] = useState('')
-  const [playing, setPlaying] = useState(false)
-  const [opened, setOpened] = useState<string | null>(null)
-  const [firstVisit] = useState(() => document.documentElement.dataset.filmOpening === 'waiting')
-  const reel = useRef<HTMLElement>(null)
-  const opener = useRef<HTMLButtonElement>(null)
-  const shot = works[index]
-  const onCover = Boolean(shot.openingCrop)
-
-  useCinematicOpening(reel)
-
-  useScrollScene(reel, (stage, { gsap, compact }) => {
-    const exit = gsap.timeline({ defaults: { ease: 'none' },
-      scrollTrigger: { trigger: stage, start: 'top top', end: 'bottom bottom', scrub: true, invalidateOnRefresh: true } })
-    exit.to('.film-carrier', { scale: onCover ? (compact ? .69 : .57) : (compact ? .87 : .82),
-      xPercent: compact ? (onCover ? 10 : 0) : (onCover ? 18 : 7), yPercent: compact ? -6 : -1, ease: 'sine.inOut', duration: 1 }, 0)
-      .to('.reel-titling', { y: compact ? -14 : -38, autoAlpha: 0, duration: .34 }, .02)
-      .fromTo('.reel-story',{autoAlpha:0, y:compact ? 4 : 9},{autoAlpha:1, y:0, duration:.38}, .36)
-    gsap.to('.reel-controls', { autoAlpha:0, ease:'none',
-      scrollTrigger:{ trigger:stage, start:'bottom 30%', end:'bottom 12%', scrub:true } })
-    // Uncover the edges that were outside the portrait opening. The two images use the same source.
-    const wide = stage.querySelector('.reel-wide-memory')
-    if (compact && wide) {
-      exit.to('.film-carrier', { autoAlpha: 0, duration: .4 }, .3)
-        .fromTo(wide, { autoAlpha: 0, y: 13 }, { autoAlpha: 1, y: 0, duration: .43 }, .36)
-    }
-
-    // The last trace of this exposure stays visible while light from the next room arrives.
-    const haze = stage.querySelectorAll('.reel-outgoing-focus')
-    if (haze.length) {
-      gsap.to(haze, { opacity: compact ? .56 : .74, ease: 'sine.inOut',
-        scrollTrigger: { trigger: stage, start: 'bottom 100%', end: 'bottom 22%', scrub: compact ? .22 : .42, invalidateOnRefresh: true } })
-    }
-  }, [shot.id])
-
-  useEffect(() => {
-    const stop = () => { if (document.hidden) setPlaying(false) }
-    const observer = new IntersectionObserver(([entry]) => { if (!entry.isIntersecting) setPlaying(false) })
-    if (reel.current) observer.observe(reel.current)
-    document.addEventListener('visibilitychange', stop)
-    return () => { observer.disconnect(); document.removeEventListener('visibilitychange', stop) }
-  }, [])
-  useEffect(() => {
-    if (!last || ready !== shot.id) return
-    const id = window.setTimeout(() => setLast(null), 480)
-    return () => clearTimeout(id)
-  }, [last, ready, shot.id])
-  useEffect(() => {
-    if (!playing || opened || ready !== shot.id) return
-    const id = window.setTimeout(() => { setLast(shot); setIndex((index + 1) % works.length) }, 6500)
-    return () => clearTimeout(id)
-  }, [playing, opened, index, works, shot, ready])
-
-  function select(next: number) {
-    setPlaying(false)
-    if (next === index) return
-    if (ready === shot.id) setLast(shot)
-    setIndex(next)
-  }
-  function open(source: HTMLButtonElement | null = opener.current) {
-    if (!source) return
-    setPlaying(false)
-    openPhotoViewer(source, () => setOpened(shot.id))
-  }
-
-  return <section className="opening-reel" ref={reel} aria-label="封面摄影作品">
-    <h1 className="sr-only">童年有光</h1>
-    <div className="reel-screen" data-composed={onCover}>
-      <div className="film-carrier">
-        <button ref={opener} className="reel-enlarge" type="button" onClick={() => open()} aria-label={'放大查看《' + shot.title + '》'}>
-          <div className="intro-lens">
-            {last && <div className="former-projection" aria-hidden="true"><Projection photo={last} active={false} high={false}/></div>}
-            <div key={shot.id} className="current-projection" data-appearing={Boolean(last)} data-ready={ready === shot.id}>
-              <Projection photo={shot} active high={index === 0} opening={firstVisit && index === 0} onReady={() => setReady(shot.id)}/>
-            </div>
-          </div>
-        </button>
-      </div>
-      {onCover && <button className="reel-wide-memory" type="button" aria-label="观看开场全幅" onClick={event => open(event.currentTarget)}>
-        <img data-photo-transition={shot.id} alt={shot.alt} src={shot.src} srcSet={shot.srcSet}
-          sizes="90vw" width={shot.width} height={shot.height}/>
-        {shot.focusSrc && <img className="reel-outgoing-focus" src={shot.focusSrc} width={shot.width} height={shot.height} alt="" aria-hidden="true"/>}
-      </button>}
-      <header className="reel-titling" key={shot.id} aria-live={playing ? 'off' : 'polite'}>
-        <p className="reel-date"><i aria-hidden="true"/><time dateTime={shot.takenAt}>{shot.takenAt.replaceAll('-', '.')}</time></p>
-        <h2 className="reel-name">{shot.id === 'pinwheel' ? <><span>追风</span><span>的下午</span></> : shot.title}</h2>
-        <Link className="reel-byline" to={'/albums/' + shot.albumId} aria-label={'翻开日期相册：' + shot.title}>
-          {photographerName(shot)} 摄<ArrowUpRight size={13} aria-hidden="true"/>
-        </Link>
-      </header>
-      <ReelStory shot={shot} className="reel-story"/>
-      <div className="reel-controls">
-        <div className="reel-program" role="group" aria-label="放映目录">
-          <div className="reel-counter" aria-label={'第 ' + (index + 1) + ' 幅，共 ' + works.length + ' 幅'}>{number(index + 1)}<i>/</i>{number(works.length)}</div>
-          <div className="reel-cues">{works.map((work, i) => <button type="button" key={work.id} data-select-photo={work.id}
-            aria-label={'选片：' + work.title} title={work.title} aria-pressed={i === index} onClick={() => select(i)}><i/></button>)}</div>
-          {works.length > 1 && <button type="button" className="reel-play" aria-label={playing ? '暂停放映' : '连续放映'} title={playing ? '暂停放映' : '连续放映'}
-            aria-pressed={playing} onClick={() => setPlaying(p => !p)}>{playing ? <Pause size={14}/> : <Play size={14}/>}</button>}
-        </div>
-        <a className="reel-descend" href="#perspectives">沿着风走<ArrowDown size={14} aria-hidden="true"/></a>
-        <div className="reel-tools">
-          <button className="see-whole" type="button" onClick={event => open(event.currentTarget)} aria-label="欣赏原幅照片"><Expand size={15}/><span>原幅</span></button>
-          {works.length > 1 && <><button type="button" onClick={() => select((index - 1 + works.length) % works.length)} aria-label="上一张封面"><ChevronLeft size={19}/></button>
-            <button type="button" onClick={() => select((index + 1) % works.length)} aria-label="下一张封面"><ChevronRight size={19}/></button></>}
-        </div>
-      </div>
-    </div>
-    <ReelStory shot={shot} className="static-reel-note"/>
-    {opened && <PhotoViewer photos={works} initialId={opened} onClose={id => {
-      const next = works.findIndex(work => work.id === id)
-      if (next >= 0) setIndex(next)
-      setLast(null); setOpened(null)
-    }}/>}
-  </section>
+function AtmospherePhoto({ photo, className }: { photo: Photo; className: string }) {
+  return photo.focusSrc && <img className={className} src={photo.focusSrc} alt="" aria-hidden="true" width={photo.width} height={photo.height}/>
 }
 
 export function HomePage() {
-  const [works] = useState(() => homeExhibits(5))
-  return <Cinema>
-    {works.length ? <OpeningReel works={works}/> : <h1>童年有光</h1>}
-    <HomeChapters/>
-  </Cinema>
+  const journey = useRef<HTMLElement>(null)
+  const progress = useRef(0)
+  const heading = useRef<HTMLDivElement>(null)
+  const progressBar = useRef<HTMLSpanElement>(null)
+  const [active, setActive] = useState(0)
+  const [viewing, setViewing] = useState<string | null>(null)
+  const [firstBroken, setFirstBroken] = useState(false)
+  useCinematicOpening(journey)
+  const beat = beats[active]
+
+  useScrollScene(journey, (scope, { gsap, compact }) => {
+    const view = scope.querySelector<HTMLElement>('.depth-stage')
+    const world = scope.querySelector<HTMLElement>('.depth-world')
+    if (!view || !world) return
+    const settings = compact ? lensProfiles.compact : lensProfiles.full
+    const plates = [...scope.querySelectorAll<HTMLElement>('.depth-print')].map((node, i) => {
+      const lead = i % 2 === 0
+      const index = Math.floor(i / 2)
+      const source = lead ? beats[index].image : beats[index].echo
+      return { node, lead, index, source, soft: node.querySelector<HTMLElement>('.depth-focus') }
+    })
+    const clock = { depth: 0 }
+    let activeBeat = -1
+    let width = 0, height = 0, perspective = 0
+    const camera = { x: 0 }
+
+    function place() {
+      if (!view || !world || !width) return
+      const time = clock.depth
+      progress.current = time / (beats.length - 1)
+      scope.dataset.camera = time.toFixed(2)
+      const next = Math.min(beats.length - 1, Math.max(0, Math.floor(time + .44)))
+      if (next !== activeBeat) {
+        activeBeat = next
+        setActive(next)
+      }
+
+      const outward = Math.abs(time - next)
+      // Dim the outgoing line a little; the new descriptor never shares the same visual plane.
+      heading.current?.style.setProperty('--read-light', (1 - smooth(.30, .50, outward) * .30).toFixed(2))
+      if (progressBar.current) progressBar.current.style.transform = `scaleX(${progress.current})`
+      const size = Math.min(height * settings.side, width * (compact ? .74 : .47))
+      for (const {node, lead, index, source, soft} of plates) {
+        const [ax, ay] = lead ? beats[index].print : beats[index].echoAt
+        const ratio = source.width / source.height
+        const planeSize = lead ? beats[index].scale ?? 1 : settings.ghost
+        const point = optics(index + (lead ? 0 : .46), time, perspective, ratio, size * planeSize, settings)
+        const receded = lead ? 1 : .65
+        const opacity = point.shown * receded
+        const visible = point.distance > perspective * .16 && opacity > .008
+        if (!visible) {
+          if (node.dataset.exposure !== 'off') node.dataset.exposure = 'off'
+          continue
+        }
+        if (node.dataset.exposure !== 'on') node.dataset.exposure = 'on'
+        const x = (compact ? (lead ? ax * .04 : ax * .76) : ax) * width + camera.x
+        const y = (compact ? (lead ? ay * .42 - .065 : ay * .85) : ay) * height
+        const angle = (lead ? .7 : 3.4) * (ax < 0 ? 1 : -1)
+        node.style.opacity = opacity.toFixed(3)
+        node.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,${point.z.toFixed(1)}px) rotateY(${angle}deg)`
+        if (soft) soft.style.opacity = (point.defocus * (lead ? .97 : .88)).toFixed(3)
+      }
+    }
+
+    function measure() {
+      if (!view || !world) return
+      width = view.clientWidth
+      height = view.clientHeight
+      perspective = Math.max(350, height * settings.perspective)
+      world.style.perspective = perspective + 'px'
+      const size = Math.min(height * settings.side, width * (compact ? .74 : .47))
+      for (const {node, lead, index, source} of plates) {
+        const planeSize = lead ? beats[index].scale ?? 1 : settings.ghost
+        const hint = optics(index, index, perspective, source.width / source.height, size * planeSize, settings)
+        node.style.width = Math.min(hint.width, width * (compact ? .91 : .63)).toFixed(2) + 'px'
+      }
+      scope.style.setProperty('--depth-stride', height * settings.sceneLength + 'px')
+      place()
+    }
+    measure()
+    const controller = gsap.to(clock, { depth: beats.length - 1, ease: 'none', onUpdate: place,
+      scrollTrigger: { trigger: scope, start: 'top top', end: 'bottom bottom', scrub: settings.stiffness,
+        invalidateOnRefresh: true, onRefreshInit: measure },
+    })
+    const pan = gsap.quickTo(camera, 'x', { duration: .40, ease: 'power2.out', onUpdate: place })
+    const pointer = (event: PointerEvent) => {
+      if (event.pointerType !== 'mouse' || compact) return
+      pan((event.clientX - width / 2) * -settings.follow)
+    }
+    const center = () => pan(0)
+    view.addEventListener('pointermove', pointer, { passive: true })
+    view.addEventListener('pointerleave', center)
+    return () => {
+      view.removeEventListener('pointermove', pointer)
+      view.removeEventListener('pointerleave', center)
+      controller.kill()
+      pan.tween.kill()
+      progress.current = 0
+      delete scope.dataset.camera
+      scope.style.removeProperty('--depth-stride')
+      heading.current?.style.removeProperty('--read-light')
+      for (const {node, soft} of plates) {
+        delete node.dataset.exposure
+        node.removeAttribute('style')
+        soft?.style.removeProperty('opacity')
+      }
+    }
+  })
+
+  return <section className="depth-journey" ref={journey} aria-label="童年记忆空间" data-active-beat={beat.id} data-composition={beat.composition}>
+    <h1 className="sr-only">童年有光</h1>
+    <div className="depth-stage">
+      <div className="depth-air-entrance"><Atmosphere mood={first.mood} moods={moods} progress={progress} className="journey-atmosphere"/></div>
+      <div className="depth-world">
+        {beats.flatMap((step, index) => [step.image, step.echo].map((photo, slot) => {
+          const shown = slot === 0 && index === active
+          const beginning = !index && !slot
+          const props = { '--image-aspect': photo.width / photo.height } as CSSProperties
+          return <div key={step.id + '-' + slot} className={'depth-print' + (beginning ? ' depth-first' : '') + (slot ? ' depth-echo' : '')}
+            data-active-print={shown} data-first={beginning || undefined}>
+            <figure className="depth-frame" style={props}>
+              <button type="button" tabIndex={shown ? 0 : -1} aria-hidden={!shown} aria-label={'放大查看《' + photo.title + '》'}
+                onClick={event => openPhotoViewer(event.currentTarget, () => setViewing(photo.id))}>
+                <span className={beginning ? 'intro-lens current-projection' : 'depth-image-layers'}>
+                  {beginning && !firstBroken && photo.ambientSrc && <img className="intro-glow" src={photo.ambientSrc} alt="" aria-hidden="true"/>}
+                  <img className={beginning ? 'projection-image' : 'depth-original'} src={photo.src} srcSet={photo.srcSet}
+                    width={photo.width} height={photo.height} sizes={coverSize} loading={beginning ? 'eager' : 'lazy'}
+                    fetchPriority={beginning ? 'high' : 'auto'} data-photo-transition={photo.id}
+                    alt={photo.alt} data-cover-photo={shown || undefined} data-failed={beginning && firstBroken || undefined}
+                    onError={beginning ? () => setFirstBroken(true) : undefined}/>
+                  <AtmospherePhoto photo={photo} className={beginning ? 'intro-soft-focus' : 'depth-focus'}/>
+                  {beginning && <AtmospherePhoto photo={photo} className="depth-focus"/>}
+                </span>
+                <span className="depth-open" aria-hidden="true"><Expand size={17}/></span>
+              </button>
+              <figcaption><span>{photo.title}</span><span>{photographerName(photo)} 摄</span></figcaption>
+            </figure>
+          </div>
+        }))}
+      </div>
+      <div className="depth-copy" ref={heading}>
+        <div className="depth-copy-inner" key={beat.id}>
+          <p className="reel-date depth-label">{beat.id === 'opening' ? '摄影与成长' : beat.label}{beat.id === 'memories' && <time dateTime={beat.image.takenAt}> · {beat.image.takenAt.replaceAll('-', '.')}</time>}</p>
+          <h2 className="reel-name">{beat.title}</h2>
+          <p className="reel-byline depth-story">{beat.line}</p>
+          {active === 0 ?
+            <a className="depth-action reel-descend" href="#perspectives">沿着光走<ArrowDown size={16} aria-hidden="true"/></a> :
+            <Link className="depth-action" to={beat.href}>{beat.action}<ArrowUpRight size={16} aria-hidden="true"/></Link>}
+        </div>
+      </div>
+      <nav className="depth-controls reel-program" aria-label="记忆空间章节">
+        <span className="depth-track" aria-hidden="true"><span ref={progressBar}/></span>
+        {beats.map((step, i) => <a href={'#' + step.id} className="depth-stop-link" key={step.id}
+          aria-current={active === i ? 'location' : undefined}>{step.label}</a>)}
+      </nav>
+    </div>
+    <div className="depth-path">
+      {beats.map((step, index) => <section className="depth-stop" key={step.id} id={step.id} tabIndex={-1}
+        aria-label={step.label} style={{ '--stop-color': step.mood.background, '--stop-light': step.mood.blob1 } as CSSProperties}>
+        <article>
+          <header><p>{index === 0 ? '摄影与成长' : step.label}</p><h2>{step.title}</h2></header>
+          <figure><button type="button" aria-label={'放大查看《' + step.image.title + '》'}
+            onClick={event => openPhotoViewer(event.currentTarget, () => setViewing(step.image.id))}>
+            <img src={step.image.src} srcSet={step.image.srcSet} sizes={coverSize} width={step.image.width}
+              height={step.image.height} alt={step.image.alt} loading={index ? 'lazy' : 'eager'} data-photo-transition={step.image.id}/>
+          </button><figcaption>{step.image.title} · {photographerName(step.image)} 摄</figcaption></figure>
+          <p>{step.line}</p>
+          <Link className="depth-action" to={step.href}>{step.action}<ArrowUpRight size={16} aria-hidden="true"/></Link>
+        </article>
+      </section>)}
+    </div>
+    {viewing && <PhotoViewer photos={works} initialId={viewing} onClose={() => setViewing(null)}/>}
+  </section>
 }

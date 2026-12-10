@@ -1,0 +1,13 @@
+Dependencies used by the V3 depth and gallery rendering
+
+Three.js 0.183.2 — MIT. Its complete copyright and permission notice is in three.txt.
+https://github.com/mrdoob/three.js/blob/r183/LICENSE
+
+GSAP 3.15.1, including ScrollTrigger and Flip — Webflow's Standard no-charge license.
+https://gsap.com/standard-license/
+
+Depth Scroll Effects and Atmospheric Depth Gallery — MIT. These files retain
+the upstream notices separately. The adaptations are identified in source.
+See the repository's docs/v3-reference.md for revisions and the separate
+license observations about Infinite Scroll Gallery. The project uses only
+its own synthetic photographs.

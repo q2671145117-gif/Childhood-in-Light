@@ -8,7 +8,7 @@ interface SceneTools {
   compact: boolean
 }
 
-type SceneSetup<T extends HTMLElement> = (scope: T, tools: SceneTools) => void
+type SceneSetup<T extends HTMLElement> = (scope: T, tools: SceneTools) => void | (() => void)
 let registered = false
 let refreshFrame = 0
 
@@ -33,8 +33,11 @@ export function useScrollScene<T extends HTMLElement>(
     const reduced = matchMedia('(prefers-reduced-motion: reduce), (update: slow), print')
     const small = matchMedia('(max-width: 850px), (pointer: coarse), (max-height: 560px)')
     let context: gsap.Context | undefined
+    let dispose: void | (() => void)
 
     function sync() {
+      dispose?.()
+      dispose = undefined
       context?.revert()
       context = undefined
       if (!scope) return
@@ -50,7 +53,7 @@ export function useScrollScene<T extends HTMLElement>(
       }
       scope.dataset.scrollProfile = small.matches ? 'compact' : 'full'
       context = gsap.context(() => {
-        currentSetup.current(scope, { gsap, ScrollTrigger, compact: small.matches })
+        dispose = currentSetup.current(scope, { gsap, ScrollTrigger, compact: small.matches })
       }, scope)
       refreshAfterLayout()
     }
@@ -62,6 +65,7 @@ export function useScrollScene<T extends HTMLElement>(
       reduced.removeEventListener('change', sync)
       small.removeEventListener('change', sync)
       device.connection?.removeEventListener('change', sync)
+      dispose?.()
       context?.revert()
       delete scope.dataset.scrollProfile
     }

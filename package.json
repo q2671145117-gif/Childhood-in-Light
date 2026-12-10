@@ -1,6 +1,6 @@
 {
   "name": "childhood-in-light",
-  "version": "2.1.2",
+  "version": "3.0.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -18,11 +18,13 @@
     "lucide-react": "^0.468.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
-    "react-router-dom": "^7.6.0"
+    "react-router-dom": "^7.6.0",
+    "three": "0.183.2"
   },
   "devDependencies": {
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
+    "@types/three": "0.183.1",
     "@vitejs/plugin-react": "^5.0.0",
     "playwright-core": "^1.55.0",
     "typescript": "~5.9.2",

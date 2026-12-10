@@ -3,6 +3,8 @@ import { flushSync } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { useScrollScene } from '../motion/useScrollScene'
 import { allowsMotion, changeView, decodePrint, visiblePhoto } from './photoMotion'
+import { galleryOptics } from '../motion/journey'
+import { projectPrint, supportsPrintFlight } from './printFlight'
 import { ArrowLeft, ArrowRight, ArrowUpRight, Expand, Film, Maximize2, Minimize2, X } from 'lucide-react'
 import { getChild, photographerName, type Photo } from '../data'
 import './gallery.css'
@@ -13,20 +15,23 @@ function credit(photo: Photo) {
     : photographerName(photo)
 }
 
-let triggerForViewer: HTMLElement | null = null
+let triggerForViewer: { element: HTMLElement; flight: boolean } | null = null
 
-export function openPhotoViewer(opener: HTMLElement, open: () => void) {
+export function openPhotoViewer(opener: HTMLElement, open: () => void, spatial = false) {
   const source = opener.querySelector<HTMLImageElement>('img[data-photo-transition]')
+  const hasFlight = Boolean(spatial && source?.naturalWidth && supportsPrintFlight())
   opener.focus({ preventScroll: true })
-  changeView(source, () => {
-    triggerForViewer = opener
+  const show = () => {
+    triggerForViewer = { element: opener, flight: hasFlight }
     try {
       flushSync(open)
       return document.querySelector<HTMLImageElement>('dialog.photo-viewer[open] .photo-stage img')
     } finally {
       triggerForViewer = null
     }
-  }, 'open-print')
+  }
+  if (hasFlight) projectPrint(source, 'enter', show)
+  else changeView(source, show, 'open-print')
 }
 
 type LeavingPrint = {
@@ -54,6 +59,7 @@ export function PhotoViewer({ photos, initialId, onClose }: {
   const surface = useRef<HTMLDivElement>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
   const opener = useRef<HTMLElement | null>(null)
+  const hasFlight = useRef(false)
   const displayImage = useRef<HTMLImageElement>(null)
   const request = useRef(0)
   const requested = useRef(initialId)
@@ -71,11 +77,13 @@ export function PhotoViewer({ photos, initialId, onClose }: {
 
   useLayoutEffect(() => {
     const modal = dialog.current
-    const before = triggerForViewer ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null)
+    const before = triggerForViewer?.element ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null)
+    hasFlight.current = Boolean(triggerForViewer?.flight)
     opener.current = before
     const previousOverflow = document.body.style.overflow
     if (modal) {
-      modal.dataset.aperture = document.documentElement.dataset.viewCut === 'open-print' ? 'shared' : 'local'
+      modal.dataset.aperture = hasFlight.current ? 'flip' :
+        document.documentElement.dataset.viewCut === 'open-print' ? 'shared' : 'local'
       modal.showModal()
     }
     closeButton.current?.focus({ preventScroll: true })
@@ -115,9 +123,10 @@ export function PhotoViewer({ photos, initialId, onClose }: {
   function close() {
     const print = dialog.current?.querySelector<HTMLImageElement>('.photo-stage img') ?? null
     request.current += 1
-    changeView(print, () => {
+    const finish = () => {
       const previousOpener = opener.current
       flushSync(() => onClose(photo.id))
+      const alternate = previousOpener?.querySelector<HTMLImageElement>('img[data-photo-transition]')
       const target = (previousOpener?.isConnected && visiblePhoto(photo.id, previousOpener)) || visiblePhoto(photo.id)
       const returnButton = previousOpener?.isConnected ? previousOpener : target?.closest('button')
       // Mobile fullscreen may restore focus after the close click's default action.
@@ -126,8 +135,10 @@ export function PhotoViewer({ photos, initialId, onClose }: {
       }
       restoreFocus()
       requestAnimationFrame(restoreFocus)
-      return target
-    }, 'close-print')
+      return target ?? (hasFlight.current && alternate?.isConnected ? alternate : null)
+    }
+    if (hasFlight.current) projectPrint(print, 'return', finish)
+    else changeView(print, finish, 'close-print')
   }
 
   async function move(delta: number) {
@@ -259,46 +270,62 @@ export function PhotoViewer({ photos, initialId, onClose }: {
   )
 }
 
-type GalleryLayout = 'collection' | 'portfolio' | 'list' | 'observations'
+export type GalleryLayout = 'depth' | 'grid' | 'list'
+type ExhibitionKind = 'teacher' | 'young'
 
-function imageSizes(layout: GalleryLayout, index: number) {
-  if (layout === 'list') return '(max-width: 640px) 78px, 130px'
-  if (layout === 'observations') return '(max-width: 640px) 94vw, 55vw'
-  if (layout === 'portfolio' && index === 0) return '(max-width: 850px) 94vw, 72vw'
-  return '(max-width: 640px) 94vw, 50vw'
+function imageSizes(layout: GalleryLayout) {
+  if (layout === 'list') return '(max-width: 640px) 78px, 150px'
+  if (layout === 'grid') return '(max-width: 600px) 82vw, (max-width: 920px) 46vw, 31vw'
+  return '(max-width: 680px) 90vw, 56vw'
 }
 
-export function PhotoGallery({ photos, viewerPhotos = photos, layout = 'collection' }: {
-  photos: Photo[]; viewerPhotos?: Photo[]; layout?: GalleryLayout
+export function PhotoGallery({ photos, viewerPhotos = photos, layout = 'depth', kind = 'teacher' }: {
+  photos: Photo[]; viewerPhotos?: Photo[]; layout?: GalleryLayout; kind?: ExhibitionKind
 }) {
   const wall = useRef<HTMLUListElement>(null)
   const hanging = photos.map(photo => photo.id).join('/')
   useScrollScene(wall, (scope, { gsap, compact }) => {
-    if (layout === 'list') return
-    for (const frame of scope.querySelectorAll<HTMLElement>('.wall-focus')) {
-      gsap.fromTo(frame, {opacity: compact ? .52 : .69}, {
-        opacity: 0, ease: 'none',
-        scrollTrigger: {trigger: frame.parentElement, start: 'top 94%', end: 'top 59%', scrub: true},
+    if (layout !== 'depth') return
+    const settle = compact ? galleryOptics.mobileSettle : galleryOptics.desktopSettle
+    const focusStart = compact ? galleryOptics.mobileFocus : galleryOptics.desktopFocus
+    const speed = gsap.utils.wrap(galleryOptics.speeds)
+    Array.from(scope.querySelectorAll<HTMLElement>('.photo-tile')).forEach((tile, index) => {
+      const plate = tile.querySelector('figure')
+      const focus = tile.querySelector('.wall-focus')
+      const shift = (direction: number) => {
+        const travel = Math.min(compact ? galleryOptics.mobileTravel : galleryOptics.desktopTravel,
+          (tile.offsetHeight + window.innerHeight) * .15)
+        return direction * travel * ((speed(index + (kind === 'young' ? 1 : 0)) - 1) / .28)
+      }
+      if (plate) gsap.fromTo(plate, { y: () => shift(1) }, {
+        y: () => shift(-1), ease: 'none', scrollTrigger: {
+          trigger: tile, start: 'top 109%', end: 'bottom -10%',
+          scrub: settle, invalidateOnRefresh: true,
+        },
       })
-    }
-  }, [hanging, layout])
+      if (focus) gsap.fromTo(focus, {opacity: focusStart}, {
+        opacity: 0, ease: 'none',
+        scrollTrigger: {trigger: tile, start: 'top 99%', end: 'clamp(top 69%)', scrub: settle},
+      })
+    })
+  }, [hanging, kind, layout])
   const [openId, setOpenId] = useState<string | null>(null)
   if (!photos.length) return null
   return (
     <>
-      <ul ref={wall} className={'photo-wall wall-' + layout} aria-label="摄影作品">
+      <ul ref={wall} className={'photo-wall wall-' + layout} data-gallery-kind={kind} aria-label="摄影作品">
         {photos.map((photo, index) => {
           const creator = photo.creatorId ? getChild(photo.creatorId) : undefined
           return <li key={photo.id} className="photo-tile" data-portrait={photo.height > photo.width || undefined}>
             <figure>
-              <button className="photo-tile-button" aria-label={`放大查看《${photo.title}》`} type="button" onClick={event => openPhotoViewer(event.currentTarget, () => setOpenId(photo.id))}>
-                <img data-photo-transition={photo.id} src={photo.src} srcSet={photo.srcSet} sizes={imageSizes(layout, index)} alt={photo.alt} width={photo.width} height={photo.height}
+              <button className="photo-tile-button" aria-label={`放大查看《${photo.title}》`} type="button" onClick={event => openPhotoViewer(event.currentTarget, () => setOpenId(photo.id), true)}>
+                <img data-photo-transition={photo.id} src={photo.src} srcSet={photo.srcSet} sizes={imageSizes(layout)} alt={photo.alt} width={photo.width} height={photo.height}
                   loading={index === 0 ? 'eager' : 'lazy'} decoding="async" />
-                {layout !== 'list' && index < 9 && index % 3 !== 1 && photo.focusSrc && <span className="wall-focus" aria-hidden="true" style={{backgroundImage: `url("${photo.focusSrc}")`}}/>}
+                {layout === 'depth' && photo.focusSrc && <span className="wall-focus" aria-hidden="true" style={{backgroundImage: `url("${photo.focusSrc}")`}}/>}
                 <span className="photo-zoom-mark" aria-hidden="true"><Maximize2 size={16} /></span>
               </button>
               <figcaption className="photo-tile-caption">
-                {layout === 'observations' && <blockquote>“{photo.story}”</blockquote>}
+                {kind === 'young' && layout === 'depth' && <blockquote>“{photo.story}”</blockquote>}
                 <div className="photo-tile-info">
                   <p className="photo-tile-title">{photo.title}</p>
                   <span className="photo-tile-credit">{credit(photo)}{creator && <span>作品创作 · {creator.name}</span>}</span>

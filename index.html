@@ -10,9 +10,9 @@
     <style>
       html { background:#151715 }
       html[data-film-opening] { background:#0a0b09 }
-      html[data-film-opening="waiting"] #root { visibility:hidden }
+      html[data-film-opening="waiting"] #root { visibility:hidden; opacity:0; pointer-events:none }
       @media(prefers-reduced-motion:reduce) {
-        html[data-film-opening="waiting"] #root { visibility:visible }
+        html[data-film-opening="waiting"] #root { visibility:visible; opacity:1; pointer-events:auto }
       }
     </style>
     <script>
@@ -25,11 +25,11 @@
         cover.as = 'image'
         cover.fetchPriority = 'high'
         cover.imageSrcset = find('exhibit/thumbs/pinwheel.webp') + ' 768w, ' + find('photos/pinwheel.webp') + ' 1672w'
-        cover.imageSizes = 'max(100vw, 177.68svh)'
+        cover.imageSizes = '(max-width: 850px) 94vw, 52vw'
         cover.href = find('photos/pinwheel.webp')
         document.head.appendChild(cover)
 
-        try { if (sessionStorage.getItem('childhood-film-intro-v2.1')) return } catch {}
+        try { if (sessionStorage.getItem('childhood-film-intro-v3')) return } catch {}
         if (matchMedia('(prefers-reduced-motion: reduce), (update: slow), print').matches ||
             navigator.connection?.saveData || (navigator.deviceMemory ?? 8) <= 2 ||
             (navigator.hardwareConcurrency || 4) <= 2) return
@@ -47,7 +47,7 @@
           window.removeEventListener('keydown', stopWaiting, true)
           if (document.documentElement.dataset.filmOpening !== 'waiting') return
           if (event) {
-            try { sessionStorage.setItem('childhood-film-intro-v2.1', '1') } catch {}
+            try { sessionStorage.setItem('childhood-film-intro-v3', '1') } catch {}
           }
           delete document.documentElement.dataset.filmOpening
         }

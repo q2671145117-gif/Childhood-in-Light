@@ -67,7 +67,7 @@ export function MotionRoutes({ children }: { children: ReactNode }) {
     if (pathChanged && !canCaptureView() && allowsMotion() && !document.hidden) {
       const motion = getComputedStyle(document.documentElement)
       mobileExposure.current?.cancel()
-      const stage = document.querySelector<HTMLElement>('.exhibit-prologue, [data-memory-opening], .opening-reel, .memory-missing, .missing')
+      const stage = document.querySelector<HTMLElement>('.exhibit-prologue, [data-memory-opening], .depth-journey[data-scroll-profile] .depth-copy, .memory-missing, .missing')
       mobileExposure.current = stage?.animate?.([
         { opacity: .58, transform: 'scale(.989)' },
         { opacity: 1, transform: 'none' },

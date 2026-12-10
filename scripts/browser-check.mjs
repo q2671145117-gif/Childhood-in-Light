@@ -87,7 +87,11 @@ async function checkCinematicOpening() {
   try {
     await page.goto(sitePath('/'), { waitUntil: 'domcontentloaded' })
     assert.equal(await page.locator('html').getAttribute('data-film-opening'), 'waiting')
-    assert.equal(await page.locator('#root').evaluate(node => getComputedStyle(node).visibility), 'hidden')
+    const waitingAppearance = await page.locator('#root').evaluate(node => {
+      const style = getComputedStyle(node)
+      return { visibility: style.visibility, opacity: Number(style.opacity) }
+    })
+    assert.deepEqual(waitingAppearance, { visibility: 'hidden', opacity: 0 })
     releasePhoto()
     // Observe an actual intermediate optical state before any visibility assertion scrolls.
     await page.waitForFunction(() => {
@@ -101,7 +105,7 @@ async function checkCinematicOpening() {
     assert.ok(await page.getByRole('button', { name: '打开导航' }).isVisible())
     assert.equal(await page.locator('.intro-lens').evaluate(node => getComputedStyle(node).transform), 'none')
     await page.reload({ waitUntil: 'domcontentloaded' })
-    await page.getByRole('region', { name: '封面摄影作品' }).waitFor()
+    await page.getByRole('region', { name: '童年记忆空间' }).waitFor()
     assert.equal(await page.locator('html').getAttribute('data-film-opening'), null)
   } finally {
     releasePhoto()
@@ -109,26 +113,39 @@ async function checkCinematicOpening() {
   }
 }
 
-// Verify reversal on a known motion-capable profile even when the CI runner reports few cores.
+// Reverse the orbit to a measured position and compare the focus of the same photographic plane.
 async function checkScrollFocus(page) {
   await page.emulateMedia({ reducedMotion: 'no-preference' })
-  const scene = page.locator('#perspectives[data-scroll-profile="full"]')
+  const scene = page.locator('.depth-journey[data-scroll-profile="full"]')
   await scene.waitFor()
-  const top = await scene.evaluate(element => element.getBoundingClientRect().top + scrollY)
-  const focus = '.water-teacher-shot .water-soft'
-  const waitForExposure = async (min, max) => {
-    await page.waitForFunction(({ selector, min, max }) => {
-      const opacity = parseFloat(getComputedStyle(document.querySelector(selector)).opacity)
-      return opacity >= min && opacity <= max
-    }, { selector: focus, min, max })
+  const camera = () => scene.evaluate(element => Number(element.dataset.camera))
+  const geometry = () => scene.locator('.depth-print[data-active-print="true"]').evaluate(print => ({
+    id: print.querySelector('img')?.dataset.photoTransition,
+    transform: getComputedStyle(print).transform,
+  }))
+  const first = await geometry()
+  const end = await scene.evaluate(element => element.offsetHeight - innerHeight)
+  assert.ok(end > page.viewportSize().height * 2)
+  const target = Math.round(end * .38)
+  const seek = async value => {
+    await page.evaluate(y => scrollTo({ top: y, behavior: 'instant' }), value)
+    await page.waitForTimeout(850)
   }
-  await page.evaluate(y => window.scrollTo({ top: y, behavior: 'instant' }), top)
-  await waitForExposure(0, .03)
-  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
-  await waitForExposure(.6, 1)
+  await seek(target)
+  const inward = await geometry()
+  const forward = await camera()
+  assert.ok(forward > 1)
+  assert.notEqual(inward.id, first.id)
+  assert.match(inward.transform, /^matrix3d/)
+  await seek(Math.round(end * .66))
+  assert.ok((await camera()) > forward + .5)
+  await seek(target)
+  assert.ok(Math.abs((await camera()) - forward) < .04)
+  assert.deepEqual(await geometry(), inward)
+  await seek(0)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await scene.waitFor({ state: 'detached' })
-  await waitForExposure(0, 0)
+  await page.locator('#opening article').waitFor()
 }
 
 try {
@@ -139,33 +156,17 @@ try {
     Object.defineProperty(navigator, 'deviceMemory', { configurable: true, value: 8 })
   })
   await desktop.goto(sitePath('/'))
-  await desktop.getByRole('heading', { name: '童年有光', exact: true }).waitFor()
+  await desktop.locator('main h1').waitFor({ state: 'attached' })
+  assert.equal(await desktop.locator('main h1').textContent(), '童年有光')
   await checkLayout(desktop, 'desktop-home')
   const favicon = await desktop.locator('link[rel="icon"]').getAttribute('href')
   assert.ok(new URL(favicon, site).pathname.startsWith(sitePath('/')))
   assert.ok((await desktop.request.get(favicon)).ok())
-  const cover = desktop.getByRole('region', { name: '封面摄影作品' })
   await checkScrollFocus(desktop)
-  console.log('✓ 前行显影、反向复现与减少动态时的静态照片')
-  const firstCover = await cover.locator('img[data-cover-photo]').getAttribute('src')
-  await cover.getByRole('button', {name:'下一张封面'}).click()
-  assert.notEqual(await cover.locator('img[data-cover-photo]').getAttribute('src'), firstCover)
-  await cover.getByRole('button', {name:'上一张封面'}).click()
-  assert.equal(await cover.locator('img[data-cover-photo]').getAttribute('src'), firstCover)
-  // The upright work must keep its original bounds both on the wall and after a viewer round trip.
-  const upright = photos.find(photo => photo.home && photo.height > photo.width)
-  assert.ok(upright, '主展包含竖幅日常照片')
-  const uprightChoice = cover.locator('[data-select-photo="' + upright.id + '"]')
-  await uprightChoice.click()
-  assert.equal(await uprightChoice.getAttribute('aria-pressed'), 'true')
-  const activeWork = cover.locator('[data-cover-photo]')
-  const uprightBounds = await activeWork.evaluate(async image => {
-    await image.decode()
-    const { width, height } = image.getBoundingClientRect()
-    return { width, height, ratio: image.naturalWidth / image.naturalHeight, fit: getComputedStyle(image).objectFit }
-  })
-  assert.ok(uprightBounds.width > 0 && (uprightBounds.fit === 'contain' || Math.abs(uprightBounds.width / uprightBounds.height - uprightBounds.ratio) < .005))
-  await cover.getByRole('button', {name: '放大查看《' + upright.title + '》'}).click()
+  console.log('✓ 三维摄影移近、返回相同位置复现，并支持减少动态效果')
+  const title = photos.find(photo => photo.id === 'pinwheel').title
+  const original = desktop.locator('#opening').getByRole('button', { name: '放大查看《' + title + '》', exact: true })
+  await original.click()
   const coverViewer = desktop.getByRole('dialog', {name: '照片放大浏览'})
   await coverViewer.waitFor()
   await coverViewer.getByRole('button', { name: '全屏欣赏', exact: true }).click()
@@ -173,33 +174,23 @@ try {
   await coverViewer.getByRole('button', { name: '退出全屏欣赏', exact: true }).click()
   await desktop.waitForFunction(() => document.fullscreenElement === null)
   await desktop.keyboard.press('ArrowRight')
-  const lastWork = await coverViewer.locator('.photo-stage img').getAttribute('data-photo-transition')
-  assert.notEqual(lastWork, upright.id)
+  assert.notEqual(await coverViewer.locator('.photo-stage img').getAttribute('data-photo-transition'), 'pinwheel')
   await desktop.keyboard.press('Escape')
   await coverViewer.waitFor({ state: 'hidden' })
-  assert.equal(await activeWork.getAttribute('data-photo-transition'), lastWork)
-  assert.ok(await activeWork.evaluate(image => image.closest('button') === document.activeElement))
+  assert.ok(await original.evaluate(element => element === document.activeElement))
   await navigate(desktop, '写给未来')
   await desktop.waitForURL('**/#future')
   await desktop.waitForFunction(() => {
     const r = document.getElementById('future')?.getBoundingClientRect()
     return r && r.top >= -1 && r.top < innerHeight
   })
-  await desktop.getByRole('button', { name: '回到顶部' }).click()
-  await desktop.waitForFunction(() => scrollY === 0)
-  const datesOnFilm = desktop.locator('#memories [data-memory-date]')
-  const albumDoor = desktop.locator('#memories .dayframe-album')
-  assert.ok(await datesOnFilm.count() > 1)
-  const originalDate = await albumDoor.getAttribute('href')
-  await desktop.locator('#memories [data-memory-date][aria-pressed="false"]').first().click()
-  assert.notEqual(await albumDoor.getAttribute('href'), originalDate)
-  await albumDoor.click()
-  assert.ok(albums.some(album => desktop.url().includes('/albums/' + album.id)))
+  const memories = desktop.locator('#memories a[href*="/albums/"]')
+  const selectedAlbum = await memories.getAttribute('href')
+  assert.ok(albums.some(album => selectedAlbum.endsWith('/' + album.id)), selectedAlbum)
+  await memories.click()
+  await desktop.waitForURL(new URL(selectedAlbum, site).href)
   await desktop.goBack()
   await desktop.locator('#memories').waitFor()
-  const filmDates = await desktop.locator(`main a[href^="${sitePath('/albums/')}"]`).evaluateAll(links => links.map(link => new URL(link.href).pathname.split('/').filter(Boolean).at(-1)))
-  assert.ok(filmDates.length > 0, '首页可进入具体拍摄日')
-  assert.ok(filmDates.every(id => albums.some(album => album.id === id)), '日期链接与档案一致')
   const nav = await openNavigation(desktop)
   for (const label of ['首页', '周老师的镜头', '小小摄影师', '时光相册', '成长小册']) {
     assert.ok(await nav.getByRole('link', { name: label, exact: true }).isVisible(), label)
@@ -321,7 +312,7 @@ try {
   console.log('✓ 桌面成长目录和个人小册的动态侧光不会撑宽页面')
 
   await mobile.goto(sitePath('/'))
-  await mobile.getByRole('heading', { name: '童年有光', exact:true }).waitFor()
+  await mobile.locator('main h1').waitFor({ state: 'attached' })
   await checkLayout(mobile, 'mobile-home')
   await navigate(mobile, '周老师的镜头')
   await mobile.waitForURL('**/teacher')
@@ -341,7 +332,7 @@ try {
   console.log('✓ 390px 手机导航、灯箱、五个页面及两类详情页布局与图片解码')
   await mobile.setViewportSize({ width: 320, height: 700 })
   await mobile.goto(sitePath('/'))
-  await mobile.getByRole('heading', {name:'童年有光', exact:true}).waitFor()
+  await mobile.locator('main h1').waitFor({ state: 'attached' })
   await checkLayout(mobile, 'mobile-home-narrow')
   console.log('✓ 320px 窄屏首页无横向溢出')
   assert.deepEqual(errors, [], '浏览器错误')

@@ -52,6 +52,13 @@ function photo({ dimensions: [width, height] = [768, 512], thumbnailWidth, atmos
 
 const photos: Photo[] = [
   photo({
+    id: 'prism', atmosphere: true, dimensions: [1024, 1536], thumbnailWidth: 544, takenAt: '2025-06-01',
+    photographerType: 'teacher', photographerId: 'zhou', subjectIds: [],
+    theme: '日常生活', teacherGroup: 'daily', featured: false, home: true, homeRank: 8, title: '把光捧一会儿',
+    story: '风把薄布吹得鼓起来。两只手伸过去，阳光透过布面，落在指尖。',
+    alt: '两只小手伸向随风飘动的淡紫色薄布，暖色阳光照亮布纹和指尖。',
+  }),
+  photo({
     id: 'pinwheel', openingCrop: { x: 80, y: 50 }, atmosphere: true, dimensions: [1672, 941], thumbnailWidth: 768, takenAt: '2025-06-01',
     photographerType: 'teacher', photographerId: 'zhou', subjectIds: ['amu'],
     theme: '奔跑与游戏', teacherGroup: 'activity', featured: true, home: true, homeRank: 1, title: '追风的下午',

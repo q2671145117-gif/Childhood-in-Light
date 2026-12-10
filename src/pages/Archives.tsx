@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { openPhotoViewer, PhotoViewer } from '../components/PhotoGallery'
+import { Atmosphere } from '../components/Atmosphere'
+import { beats } from '../motion/journey'
 import { allowsMotion, decodePrint } from '../components/photoMotion'
 import {
   albums,
@@ -27,6 +29,8 @@ const sources: { id: Source; label: string }[] = [
   { id: 'teacher', label: '老师拍摄' },
   { id: 'child', label: '孩子拍摄' },
 ]
+const dateMood = beats.find(beat => beat.id === 'memories')?.mood ?? beats[0].mood
+const journalMood = beats.find(beat => beat.id === 'growth-moments')?.mood ?? dateMood
 const weekday = new Intl.DateTimeFormat('zh-CN', { weekday: 'long', timeZone: 'UTC' })
 function longDate(date: string) {
   const [year, month, day] = date.split('-')
@@ -319,6 +323,7 @@ export function AlbumsPage() {
   return (
     <ArchiveScene className="memory-index" sceneKey={String(Boolean(current?.cover))}>
       <section className="memory-projector" data-memory-opening aria-label="日期相册预览">
+        <Atmosphere className="archive-mood" mood={dateMood}/>
         <Air photo={projected} before={leaving} />
         <div className="archive-frame memory-projector-inner">
           <h1>时光相册</h1>
@@ -348,6 +353,7 @@ export function AlbumsPage() {
                   {current.album.title}
                   <ArrowUpRight aria-hidden="true" size={19} />
                 </Link>
+                <p className="memory-projection-count">{current.count} 张照片</p>
               </div>
               <div className="memory-projector-footer">
                 <a href="#memory-calendar">
@@ -375,7 +381,7 @@ export function AlbumsPage() {
         </div>
         {[...years].map(([year, months]) => (
           <section className="memory-year" id={'year-' + year} key={year} aria-label={year + '年'}>
-            <h2>{year}</h2>
+            <h2>{year}<span aria-hidden="true">年</span></h2>
             <div>
               {[...months].map(([month, rows]) => (
                 <section
@@ -389,6 +395,7 @@ export function AlbumsPage() {
                       className="memory-date-link"
                       key={album.id}
                       to={path(album)}
+                      data-projected={album.id === current?.album.id}
                       onFocus={() => setSelectedId(album.id)}
                       onPointerEnter={(event) => {
                         if (event.pointerType === 'mouse') setSelectedId(album.id)
@@ -498,9 +505,10 @@ export function GrowthPage() {
         <Air photo={children.length ? portraitFor(children[0], photosForChild(children[0].id)) : undefined} />
         <div className="archive-frame">
           <h1>成长小册</h1>
+          <a className="growing-portal-link" href="#growth-index">选择孩子的手记 <ArrowDown aria-hidden="true" size={15}/></a>
         </div>
       </div>
-      <div className="archive-frame growing-voices">
+      <div className="archive-frame growing-voices" id="growth-index">
         {children.map((child, i) => {
           const portrait = portraitFor(child, photosForChild(child.id))
           const own = photosByChild(child.id)[0]
@@ -559,6 +567,7 @@ export function ChildPage() {
   return (
     <ArchiveScene className="growing-journal" sceneKey={child.id}>
       <header className="growing-cover" data-memory-opening>
+        <Atmosphere className="archive-mood" mood={journalMood}/>
         <Air photo={portrait} />
         <div className="archive-frame growing-cover-layout">
           <Back to="/growth">成长小册</Back>

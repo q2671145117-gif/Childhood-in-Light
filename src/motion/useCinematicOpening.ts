@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react'
 import { gsap } from 'gsap'
 
-const seenKey = 'childhood-film-intro-v2.1'
+const seenKey = 'childhood-film-intro-v3'
 const escapeKeys = new Set(['Tab', 'Escape', ' ', 'ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'End', 'Home'])
 
 function rememberOpening() {
@@ -32,6 +32,7 @@ export function useCinematicOpening(reel: RefObject<HTMLElement | null>) {
       delete root.dataset.filmOpening
       root.style.removeProperty('--film-brand')
       root.style.removeProperty('--film-menu')
+      root.style.removeProperty('--film-other')
     }
     const abort = () => finish()
     const abortKey = (event: KeyboardEvent) => { if (escapeKeys.has(event.key)) finish() }
@@ -96,7 +97,8 @@ export function useCinematicOpening(reel: RefObject<HTMLElement | null>) {
         gsap.set('.intro-soft-focus', { opacity: 0 })
         gsap.set(['.reel-name', '.reel-date', '.reel-byline'], { autoAlpha: 0, filter: 'blur(7px)' })
         gsap.set(['.reel-program', '.reel-descend', '.reel-tools'], { autoAlpha: 0 })
-        gsap.set(root, { '--film-brand': 0, '--film-menu': 0 })
+        gsap.set('.depth-air-entrance', { opacity: 0 })
+        gsap.set(root, { '--film-brand': 0, '--film-menu': 0, '--film-other': 0 })
         root.dataset.filmOpening = 'playing'
 
         const light = gsap.timeline({
@@ -104,6 +106,8 @@ export function useCinematicOpening(reel: RefObject<HTMLElement | null>) {
           onComplete: () => queueMicrotask(finish),
         })
         light.to('.intro-glow', { opacity: .58, duration: .95 }, .14)
+          .to('.depth-air-entrance', { opacity: 1, duration: 1.75 }, .20)
+          .to(root, { '--film-other': 1, duration: .64 }, 1.50)
           .to('.intro-lens', { scale: 1, xPercent: 0, yPercent: 0, duration: compact ? 2.12 : 2.38, ease: 'power2.out' }, .16)
           .to(photo, { opacity: 1, duration: exposure[1] ? 1.1 : 1.48 }, exposure[1] ? 1.04 : .26)
           .to('.intro-glow', { opacity: 0, duration: .96 }, 1.17)
