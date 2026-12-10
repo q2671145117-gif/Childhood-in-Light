@@ -38,7 +38,7 @@ export function HomePage() {
       const lead = i % 2 === 0
       const index = Math.floor(i / 2)
       const source = lead ? beats[index].image : beats[index].echo
-      return { node, lead, index, source, soft: node.querySelector<HTMLElement>('.depth-focus') }
+      return { node, lead, index, source, plateWidth: 0, soft: node.querySelector<HTMLElement>('.depth-focus') }
     })
     const clock = { depth: 0 }
     let activeBeat = -1
@@ -61,21 +61,24 @@ export function HomePage() {
       heading.current?.style.setProperty('--read-light', (1 - smooth(.30, .50, outward) * .30).toFixed(2))
       if (progressBar.current) progressBar.current.style.transform = `scaleX(${progress.current})`
       const size = Math.min(height * settings.side, width * (compact ? .74 : .47))
-      for (const {node, lead, index, source, soft} of plates) {
+      for (const {node, lead, index, source, soft, plateWidth} of plates) {
         const [ax, ay] = lead ? beats[index].print : beats[index].echoAt
         const ratio = source.width / source.height
         const planeSize = lead ? beats[index].scale ?? 1 : settings.ghost
         const point = optics(index + (lead ? 0 : .46), time, perspective, ratio, size * planeSize, settings)
-        const receded = lead ? 1 : .65
-        const opacity = point.shown * receded
-        const visible = point.distance > perspective * .16 && opacity > .008
-        if (!visible) {
+        const opacity = point.shown * (lead ? 1 : .65)
+        const x = (compact ? (lead ? ax * .04 : ax * .76) : ax) * width + camera.x
+        const y = (compact ? (lead ? ay * .42 - .065 : ay * .85) : ay) * height
+        const zoom = perspective / Math.max(point.distance, 1)
+        // Edge echoes leave the draw list as soon as their entire projected print
+        // is outside the frame. Include a gutter for the small perspective turn.
+        const onScreen = Math.abs(x * zoom) < width * .55 + plateWidth * zoom * .55 &&
+          Math.abs(y * zoom) < height * .58 + plateWidth / ratio * zoom * .54
+        if (point.distance <= perspective * .16 || opacity < .022 || !onScreen) {
           if (node.dataset.exposure !== 'off') node.dataset.exposure = 'off'
           continue
         }
         if (node.dataset.exposure !== 'on') node.dataset.exposure = 'on'
-        const x = (compact ? (lead ? ax * .04 : ax * .76) : ax) * width + camera.x
-        const y = (compact ? (lead ? ay * .42 - .065 : ay * .85) : ay) * height
         const angle = (lead ? .7 : 3.4) * (ax < 0 ? 1 : -1)
         node.style.opacity = opacity.toFixed(3)
         node.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,${point.z.toFixed(1)}px) rotateY(${angle}deg)`
@@ -90,10 +93,12 @@ export function HomePage() {
       perspective = Math.max(350, height * settings.perspective)
       world.style.perspective = perspective + 'px'
       const size = Math.min(height * settings.side, width * (compact ? .74 : .47))
-      for (const {node, lead, index, source} of plates) {
+      for (const plate of plates) {
+        const {node, lead, index, source} = plate
         const planeSize = lead ? beats[index].scale ?? 1 : settings.ghost
         const hint = optics(index, index, perspective, source.width / source.height, size * planeSize, settings)
-        node.style.width = Math.min(hint.width, width * (compact ? .91 : .63)).toFixed(2) + 'px'
+        plate.plateWidth = Math.min(hint.width, width * (compact ? .91 : .63))
+        node.style.width = plate.plateWidth.toFixed(2) + 'px'
       }
       scope.style.setProperty('--depth-stride', height * settings.sceneLength + 'px')
       place()
