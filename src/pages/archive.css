@@ -1,5 +1,5 @@
 .arc-surface {
-  --arc-quiet: #586263;
+  --arc-quiet: #404e4c;
   --arc-light: #d7dddc;
   --arc-accent: #41687c;
   color: #252a28;
@@ -52,7 +52,7 @@
 .arc-year h2 span { font-size: 11px; margin-inline-start: 5px; font-weight: 450; }
 .arc-album-link { display: grid; grid-template-columns: minmax(60px,.63fr) minmax(0,1.46fr) minmax(42px,.6fr) auto; align-items: center; gap: clamp(10px, 1vw, 20px); min-height: clamp(76px,5.8vw,103px); }
 .arc-album-link time { white-space: nowrap; font-size: clamp(24px,1.9vw,37px); letter-spacing: -.075em; font-weight: 410; line-height: 1; font-variant-numeric: tabular-nums; }
-.arc-album-link time span { color: #889797; font-weight: 320; margin-inline: .05em; }
+.arc-album-link time span { color: #627370; font-weight: 320; margin-inline: .05em; }
 .arc-row-label h3 { font-size: clamp(15px,1.08vw,21px); line-height: 1.55; }
 .arc-row-label > span { font-size: 11px; color: var(--arc-quiet); }
 .arc-thumbnail img { --print-height: 51px; margin-left: auto; }
@@ -210,11 +210,4 @@
   .arc-sources { column-gap: 11px; }
   .arc-row-label h3 { font-size: 15px; }
   .arc-row-label > span { font-size: 11px; }
-}
-
-@supports (animation-timeline: view()) {
-  @media(min-width: 741px) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-    .growth-moment, .arc-day-works li { animation: arc-approach linear both; animation-timeline: view(); animation-range: entry 0% entry 56%; }
-    @keyframes arc-approach { from { opacity: .82; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
-  }
 }

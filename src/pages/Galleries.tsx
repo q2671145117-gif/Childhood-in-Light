@@ -2,6 +2,7 @@ import { ChevronDown, LayoutGrid, List, RotateCcw } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { children, homeExhibits, photos, teacherGroups, teacherPhotos, themes, type Photo } from '../data'
 import { PhotoGallery } from '../components/PhotoGallery'
+import { InteriorScene } from '../components/InteriorScene'
 
 function useCollectionFilters() {
   const [params, setParams] = useSearchParams()
@@ -65,7 +66,9 @@ export function TeacherPage() {
   const selectedGroup = teacherGroups.find(item => item.id === group)
   const works = group && !selectedGroup ? [] : teacherPhotos(selectedGroup?.id)
   const visible = works.filter(photo => !theme || photo.theme === theme)
-  return <div className="exhibition teacher-exhibition"><div className="collection-page teacher-page">
+  const ordered = list ? visible : hangingOrder(visible)
+  return <InteriorScene className="exhibition teacher-exhibition" room={list ? 'list' : 'portfolio'}
+    lead={ordered[0]} echo={ordered.at(-1)} contentKey={params.toString()}><div className="collection-page teacher-page">
     <aside className="teacher-index" aria-label="教师作品索引">
       <h1>周老师的镜头</h1>
       <p className="teacher-intro">放慢脚步，和他们一起看。</p>
@@ -87,9 +90,9 @@ export function TeacherPage() {
           <button type="button" aria-label="列表视图" aria-pressed={list} onClick={() => setFilter('view','list')}><List size={17} /><span>列表</span></button>
         </div>
       </div>
-      {visible.length ? <PhotoGallery photos={list ? visible : hangingOrder(visible)} layout={list ? 'list' : 'portfolio'} /> : <p className="photo-empty">这组条件下还没有作品。可以更换类别，或清除筛选查看全部照片。</p>}
+      {visible.length ? <PhotoGallery photos={ordered} layout={list ? 'list' : 'portfolio'} /> : <p className="photo-empty">这组条件下还没有作品。可以更换类别，或清除筛选查看全部照片。</p>}
     </section>
-  </div></div>
+  </div></InteriorScene>
 }
 
 export function YoungPage() {
@@ -101,7 +104,8 @@ export function YoungPage() {
   const dates = [...new Set(childPhotos.map(photo => photo.takenAt))].sort().reverse()
   const childThemes = [...new Set(childPhotos.map(photo => photo.theme))]
   const visible = childPhotos.filter(photo => (!photographer || photo.photographerId === photographer) && (!date || photo.takenAt === date) && (!theme || photo.theme === theme))
-  return <div className="exhibition young-exhibition"><div className="collection-page young-page">
+  return <InteriorScene className="exhibition young-exhibition" room="observations" lead={visible[0]}
+    echo={visible.at(-1)} contentKey={params.toString()}><div className="collection-page young-page">
     <header className="observer-heading">
       <h1>小小摄影师</h1>
       <p>蹲下来，世界换了一个角度。</p>
@@ -116,5 +120,5 @@ export function YoungPage() {
       <Count total={visible.length} />
     </div>
     {visible.length ? <PhotoGallery photos={visible} layout="observations" /> : <p className="photo-empty">这个筛选组合还没有作品。可以更换条件，或清除筛选查看全部照片。</p>}
-  </div></div>
+  </div></InteriorScene>
 }

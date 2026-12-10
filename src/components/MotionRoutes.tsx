@@ -71,8 +71,6 @@ export function MotionRoutes({ children }: { children: ReactNode }) {
       })
     }
 
-    // Native fragment links also emit POP; give an explicit in-page anchor priority.
-    if (prior && !pathChanged && hashChanged && revealAnchor(current.hash.slice(1))) return
     const saved = arrival === 'POP' ? positions.current.get(entryKey(current)) : undefined
     if (saved) {
       window.scrollTo({ ...saved, behavior: 'instant' })
@@ -88,6 +86,11 @@ export function MotionRoutes({ children }: { children: ReactNode }) {
     clicked.current = null
     const entry = entryKey(old)
     const saved = positions.current
+    // A newly clicked native fragment is reported as POP and can have the same
+    // default key as an earlier visit. Follow that link; actual Back uses its saved position.
+    if (intent && action === 'POP' && old.pathname === location.pathname && old.hash !== location.hash) {
+      saved.delete(entryKey(location))
+    }
     saved.delete(entry)
     if (action !== 'REPLACE') {
       const departure = action === 'POP' && intent ? intent.position : { left: window.scrollX, top: window.scrollY }

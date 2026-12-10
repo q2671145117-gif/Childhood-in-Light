@@ -75,6 +75,13 @@ test('本地示例的每个图片地址都能解析为独立的 WebP 文件', as
       const original = await readFile(new URL(`../public${photo.originalSrc}`, import.meta.url))
       assert.equal(original.toString('ascii', 8, 12), 'WEBP', photo.originalSrc)
     }
+    for (const path of [photo.ambientSrc, photo.focusSrc]) {
+      if (!path) continue
+      assert.notEqual(path, photo.src)
+      const atmosphere = await readFile(new URL(`../public${path}`, import.meta.url))
+      assert.equal(atmosphere.toString('ascii', 8, 12), 'WEBP', path)
+      assert.ok(atmosphere.length < image.length, path)
+    }
     for (const candidate of photo.srcSet?.split(', ') ?? []) {
       const [path, width] = candidate.split(' ')
       assert.match(width, /^\d+w$/)
@@ -100,10 +107,12 @@ test('老师作品可按五类检索，手工创作者与摄影者分开', () =>
 
 test('首页展品支持加入新记录，并为未选择首页展品的旧数据提供后备结果', () => {
   const [first] = homeExhibits(1)
-  const future = { ...first, id: 'new-photo', homeRank: 0, srcSet: undefined }
+  const future = { ...first, id: 'new-photo', homeRank: 0, srcSet: undefined, ambientSrc: undefined, focusSrc: undefined }
   const archive = createArchive({ albums, children, photos: [...photos].reverse().concat(future) })
   assert.deepEqual(archive.homeExhibits(2).map(photo => photo.id), [future.id, first.id])
   assert.equal(archive.homeExhibits(1)[0].srcSet, undefined)
+  assert.equal(archive.homeExhibits(1)[0].ambientSrc, undefined)
+  assert.equal(archive.homeExhibits(1)[0].focusSrc, undefined)
   const legacy = { ...first, home: false, homeRank: undefined, srcSet: undefined }
   const unfeatured = { ...legacy, id: 'old-photo', featured: false }
   assert.deepEqual(createArchive({ albums, children, photos: [unfeatured, legacy] }).homeExhibits(), [legacy])

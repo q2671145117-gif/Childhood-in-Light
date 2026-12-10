@@ -35,92 +35,97 @@ const children: Child[] = [
 type Shot = Omit<Photo, 'src' | 'albumId' | 'width' | 'height'> & {
   dimensions?: readonly [width: number, height: number]
   thumbnailWidth?: number
+  atmosphere?: boolean
 }
 
 const base = import.meta.env?.BASE_URL ?? '/'
 
-function photo({ dimensions: [width, height] = [768, 512], thumbnailWidth, ...shot }: Shot): Photo {
+function photo({ dimensions: [width, height] = [768, 512], thumbnailWidth, atmosphere, ...shot }: Shot): Photo {
   const src = `${base}photos/${shot.id}.webp`
   const srcSet = thumbnailWidth ? `${base}exhibit/thumbs/${shot.id}.webp ${thumbnailWidth}w, ${src} ${width}w` : shot.srcSet
-  return { ...shot, width, height, src, srcSet, albumId: shot.takenAt }
+  const atmosphereSources = atmosphere ? {
+    ambientSrc: `${base}exhibit/atmosphere/${shot.id}-ambient.webp`,
+    focusSrc: `${base}exhibit/atmosphere/${shot.id}-focus.webp`,
+  } : {}
+  return { ...shot, ...atmosphereSources, width, height, src, srcSet, albumId: shot.takenAt }
 }
 
 const photos: Photo[] = [
   photo({
-    id: 'hero', dimensions: [1942, 809], thumbnailWidth: 144, takenAt: '2025-06-01', photographerType: 'teacher', photographerId: 'zhou', subjectIds: ['amu'],
+    id: 'hero', atmosphere: true, dimensions: [1942, 809], thumbnailWidth: 144, takenAt: '2025-06-01', photographerType: 'teacher', photographerId: 'zhou', subjectIds: ['amu'],
     theme: '奔跑与游戏', teacherGroup: 'activity', featured: true, home: true, homeRank: 1, title: '把风装进翅膀',
     story: '小飞机还在手里，风已经从翅膀下穿了过去。这一刻，比起飞还要令人期待。', alt: '阳光照过草地，孩子举起一架模型飞机。',
   }),
   photo({
-    id: 'meadow', thumbnailWidth: 138, takenAt: '2025-06-01', photographerType: 'teacher', photographerId: 'zhou', subjectIds: ['xiaoman'],
+    id: 'meadow', atmosphere: true, thumbnailWidth: 138, takenAt: '2025-06-01', photographerType: 'teacher', photographerId: 'zhou', subjectIds: ['xiaoman'],
     theme: '四季与校园', teacherGroup: 'portrait', featured: true, home: true, homeRank: 3, title: '草地里的悄悄话',
     story: '小满蹲在一圈小白花中间，听到呼唤就抬头笑起来。风从花丛那头跑过来，吹起了她的头发。', alt: '穿嫩黄色上衣的孩子在小白花间抬头笑起来。',
   }),
   photo({
-    id: 'cosmos', thumbnailWidth: 138, takenAt: '2025-06-01', photographerType: 'child', photographerId: 'xiaoman', subjectIds: [],
+    id: 'cosmos', atmosphere: true, thumbnailWidth: 138, takenAt: '2025-06-01', photographerType: 'child', photographerId: 'xiaoman', subjectIds: [],
     theme: '花草', featured: true, home: true, homeRank: 4, title: '小花也有一片天',
     story: '我把相机放低了一点，才看到，花瓣里面也有光。', alt: '从低处望向迎着光的粉色波斯菊。',
   }),
   photo({
-    id: 'kite', takenAt: '2025-06-01', photographerType: 'teacher', photographerId: 'zhou', subjectIds: ['amu'],
+    id: 'kite', atmosphere: true, takenAt: '2025-06-01', photographerType: 'teacher', photographerId: 'zhou', subjectIds: ['amu'],
     theme: '奔跑与游戏', teacherGroup: 'activity', featured: true, home: true, title: '风筝拉了我一下',
     story: '等了好一会儿，手里的线终于轻轻绷紧。阿木往前迈了一步，就跟着风跑了起来。', alt: '孩子在开阔的草地上放风筝。',
   }),
   photo({
-    id: 'clouds', takenAt: '2025-06-01', photographerType: 'child', photographerId: 'amu', subjectIds: [],
+    id: 'clouds', atmosphere: true, takenAt: '2025-06-01', photographerType: 'child', photographerId: 'amu', subjectIds: [],
     theme: '天空', featured: false, home: false, title: '一团慢吞吞的云',
     story: '我等它变成一只小熊。按下去的时候，它又像一条鱼了。', alt: '湛蓝天空中漂着软绵绵的白云。',
   }),
   photo({
-    id: 'stream', takenAt: '2025-04-19', photographerType: 'teacher', photographerId: 'zhou', subjectIds: ['amu'],
+    id: 'stream', atmosphere: true, takenAt: '2025-04-19', photographerType: 'teacher', photographerId: 'zhou', subjectIds: ['amu'],
     theme: '奔跑与游戏', teacherGroup: 'activity', featured: true, home: true, homePerspective: true, title: '往水里迈一步',
     story: '靴子试探着落下去，水纹从脚边一圈圈荡开。阿木回头说，原来这条小溪这么浅。', alt: '孩子穿着雨靴站在浅浅的溪水里。',
   }),
   photo({
-    id: 'rain-boots', dimensions: [768, 1152], thumbnailWidth: 61, takenAt: '2025-04-19', photographerType: 'teacher', photographerId: 'zhou', subjectIds: [],
+    id: 'rain-boots', atmosphere: true, dimensions: [768, 1152], thumbnailWidth: 61, takenAt: '2025-04-19', photographerType: 'teacher', photographerId: 'zhou', subjectIds: [],
     theme: '日常生活', teacherGroup: 'daily', featured: false, home: true, homeRank: 2, title: '雨停以后',
     story: '雨停了，门边的两只小靴子还沾着水。地上的光晃了一下，又安静下来。',
     alt: '一双砖红色雨靴和一把合拢的米色雨伞靠在墙边，湿地面映着门外的光。',
   }),
   photo({
-    id: 'boat', takenAt: '2025-04-19', photographerType: 'child', photographerId: 'amu', creatorId: 'amu', subjectIds: [],
+    id: 'boat', atmosphere: true, takenAt: '2025-04-19', photographerType: 'child', photographerId: 'amu', creatorId: 'amu', subjectIds: [],
     theme: '小发现', featured: true, home: false, homePerspective: true, title: '我当了一回船长',
     story: '纸船的船头有一点歪。它还是出发了，我给它拍了第一张航海照片。', alt: '折好的纸船浮在有细小涟漪的水面。',
   }),
   photo({
-    id: 'painting', takenAt: '2025-04-19', photographerType: 'teacher', photographerId: 'zhou', creatorId: 'xiaoman', subjectIds: [],
+    id: 'painting', atmosphere: true, takenAt: '2025-04-19', photographerType: 'teacher', photographerId: 'zhou', creatorId: 'xiaoman', subjectIds: [],
     theme: '小小创作', teacherGroup: 'painting', featured: true, home: false, title: '画一个晴天',
     story: '小满给画里的草地添上了太阳。等水彩干透，我们一起把这张晴天留下来。', alt: '窗边的木桌上铺着一幅草地水彩画，旁边放着画笔和颜料。',
   }),
   photo({
-    id: 'cardboard-bus', originalSrc: `${base}photos/originals/cardboard-bus.webp`, takenAt: '2025-04-19',
+    id: 'cardboard-bus', atmosphere: true, originalSrc: `${base}photos/originals/cardboard-bus.webp`, takenAt: '2025-04-19',
     photographerType: 'teacher', photographerId: 'zhou', creatorId: 'amu', subjectIds: [],
     theme: '小小创作', teacherGroup: 'handcraft', featured: true, home: false, title: '红顶小巴士',
     story: '阿木给纸盒剪了几扇小窗，又贴上红纸当车顶。巴士还没开，阳光先坐了进去。',
     alt: '一辆顶着红纸车顶的纸板小巴士停在阳光照亮的木桌上。',
   }),
   photo({
-    id: 'window', takenAt: '2025-02-23', photographerType: 'teacher', photographerId: 'zhou', subjectIds: ['xiaoman'],
+    id: 'window', atmosphere: true, takenAt: '2025-02-23', photographerType: 'teacher', photographerId: 'zhou', subjectIds: ['xiaoman'],
     theme: '日常生活', teacherGroup: 'daily', featured: true, home: true, title: '再读一页',
     story: '窗边的光刚好照到书页的一角。小满翻得很慢，像给故事里的每一个人都留了说话的时间。', alt: '一个孩子在窗边低头读书。',
   }),
   photo({
-    id: 'oranges', takenAt: '2025-02-23', photographerType: 'child', photographerId: 'xiaoman', subjectIds: [],
+    id: 'oranges', atmosphere: true, takenAt: '2025-02-23', photographerType: 'child', photographerId: 'xiaoman', subjectIds: [],
     theme: '小发现', featured: false, home: false, title: '一碗小太阳',
     story: '今天的太阳有好多个，挤在碗里。拍完以后，我分了一个给你。', alt: '一只碗里装着暖橙色的橘子。',
   }),
   photo({
-    id: 'friends', takenAt: '2024-09-22', photographerType: 'teacher', photographerId: 'zhou', subjectIds: ['xiaoman', 'amu'],
+    id: 'friends', atmosphere: true, takenAt: '2024-09-22', photographerType: 'teacher', photographerId: 'zhou', subjectIds: ['xiaoman', 'amu'],
     theme: '朋友与陪伴', teacherGroup: 'portrait', featured: true, home: true, title: '这里给你坐',
     story: '台阶上正好还有一个位置。两个人挨着坐下，把今天看到的事情从头讲起。', alt: '两个孩子肩并肩坐在户外的台阶上。',
   }),
   photo({
-    id: 'bubbles', takenAt: '2024-09-22', photographerType: 'teacher', photographerId: 'zhou', subjectIds: ['amu'],
+    id: 'bubbles', atmosphere: true, takenAt: '2024-09-22', photographerType: 'teacher', photographerId: 'zhou', subjectIds: ['amu'],
     theme: '人物与表情', teacherGroup: 'portrait', featured: true, home: false, title: '屏住呼吸的一秒',
     story: '嘴巴轻轻一吹，透明的泡泡接连跑出来。阿木盯着最小的那一个，舍不得眨眼。', alt: '孩子正在户外轻轻吹出肥皂泡。',
   }),
   photo({
-    id: 'leaves', takenAt: '2024-09-22', photographerType: 'child', photographerId: 'amu', subjectIds: [],
+    id: 'leaves', atmosphere: true, takenAt: '2024-09-22', photographerType: 'child', photographerId: 'amu', subjectIds: [],
     theme: '花草', featured: false, home: false, title: '叶子的小路',
     story: '太阳穿过来的时候，每一片叶子上都有好多条路。小蚂蚁会选哪一条呢？', alt: '阳光从绿叶背面透过来，叶脉清晰可见。',
   }),

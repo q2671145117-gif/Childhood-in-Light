@@ -1,0 +1,77 @@
+/* The wall is a single continuous light field. Each source is an optical study of a real exhibit. */
+.interior-scene {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  --wall-paper: #fcfcfa;
+  --wall-exposure: .5;
+  --light-width: 105%;
+  --light-left: 8%;
+  --light-top: -15%;
+  --light-height: 106%;
+  background-color: var(--wall-paper);
+}
+.interior-scene > :is(.arc-shell, .collection-page) { position: relative; z-index: 1; }
+.room-air { position: sticky; z-index: 0; top: 0; height: 0; pointer-events: none; }
+.room-air-aperture { position: absolute; inset: 0 0 auto; height: 100vh; height: 100svh; overflow: hidden; opacity: var(--wall-exposure); }
+.room-daylight, .room-late-light {
+  position: absolute;
+  pointer-events: none;
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+.room-daylight {
+  left: var(--light-left); top: var(--light-top); width: var(--light-width); height: var(--light-height);
+  background-image: var(--light-from);
+  mask-image: radial-gradient(ellipse 55% 52% at 51% 48%, #000 2%, #000a 42%, transparent 88%);
+}
+.room-late-light {
+  width: 96%; height: 102%; top: 23%; left: -25%;
+  background-image: var(--light-to);
+  mask-image: radial-gradient(ellipse 53% 51% at 48% 51%, #000d, #0005 50%, transparent 88%);
+  opacity: .15;
+}
+/* In the portfolio the light comes from the wall. The index remains against a clear field. */
+.room-portfolio { --light-width: 101%; --light-left: 21%; --light-top: -7%; --wall-exposure: .51; }
+.room-portfolio .room-late-light { left: -3%; top: 8%; }
+.room-list { --light-width: 90%; --light-left: 51%; --light-top: -24%; --wall-exposure: .17; }
+.room-list .room-late-light { display: none; }
+.interior-scene .photo-tile-credit, .interior-scene .photo-tile-caption time { color: #44514c; }
+/* A child's view is closer to the ground. Light gathers below the photographs and the questions. */
+.room-observations { --light-width: 120%; --light-left: -36%; --light-top: 11%; --wall-exposure: .5; }
+.room-observations .room-late-light { top: -20%; left: 22%; }
+.room-observations .wall-observations::before { content: none; }
+/* The date's projection spills a little of its colour back into the reading room. */
+.room-dates { --light-width: 97%; --light-left: 29%; --light-top: -3%; --wall-exposure: .45; }
+.room-dates .room-late-light { display: none; }
+.room-day { --light-width: 98%; --light-left: -19%; --light-top: 2%; --wall-exposure: .52; }
+.room-day .room-late-light { top: -2%; left: 32%; }
+.room-library { --light-width: 102%; --light-left: -13%; --light-top: -11%; --wall-exposure: .44; }
+.room-library .room-late-light { left: 26%; top: -18%; opacity: .4; }
+.room-journal { --light-width: 105%; --light-left: -23%; --light-top: -10%; --wall-exposure: .47; }
+.room-journal .room-late-light { top: 1%; left: 24%; }
+
+/* An auxiliary defocused exposure dissolves exactly in register with the uncropped photograph. */
+.interior-scene :is(.photo-tile-button,.arc-open-photo) { position: relative; }
+.interior-scene :is(.photo-tile-button,.arc-open-photo)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: var(--soft-print-image,none) center / 100% 100% no-repeat;
+  opacity: var(--soft-print-opacity,0);
+}
+.room-list .wall-list .photo-tile-button { position: static; }
+.room-list .photo-tile-button::before { content: none; }
+@media(max-width:740px) {
+  .interior-scene { --light-height: 97%; }
+  .room-portfolio { --light-width: 150%; --light-left: -17%; --light-top: 10%; }
+  .room-observations { --light-width: 135%; --light-left: -39%; --light-top: 6%; }
+  .room-dates { --light-width: 105%; --light-left: 13%; --light-top: 3%; --wall-exposure: .27; }
+  .room-journal, .room-library { --light-width: 137%; --light-left: -33%; }
+  .room-late-light { width: 120%; }
+}
+@media(forced-colors:active) {
+  .room-air, .interior-scene :is(.photo-tile-button,.arc-open-photo)::before { display: none; }
+}

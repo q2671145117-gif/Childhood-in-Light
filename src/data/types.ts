@@ -14,6 +14,9 @@ export interface Photo {
   originalSrc?: string
   /** 响应式副本使用原生 srcset 格式，展示组件按容器提供 sizes。 */
   srcSet?: string
+  /** 仅供过渡和环境色使用的预处理影像。主照片始终使用 src 或 originalSrc。 */
+  ambientSrc?: string
+  focusSrc?: string
   video?: DocumentaryVideo
   width: number
   height: number

@@ -5,6 +5,7 @@ import { openPhotoViewer, PhotoViewer } from '../components/PhotoGallery'
 import { albums, children, getAlbum, getChild, getPhoto, photographerName, photos, photosByChild, photosForAlbum, photosForChild } from '../data'
 import type { Album, Child, Photo } from '../data'
 import './archive.css'
+import { InteriorScene } from '../components/InteriorScene'
 
 type Source = 'all' | Photo['photographerType']
 const sources: { value: Source; label: string }[] = [
@@ -111,7 +112,8 @@ export function AlbumsPage() {
     months.get(month)!.push(row)
   }
   const current = dates.find(row => row.album.id === activeId) ?? dates[0]
-  return <div className="arc-surface"><div className="arc-shell arc-catalogue">
+  return <InteriorScene className="arc-surface" room="dates" lead={current?.cover}>
+    <div className="arc-shell arc-catalogue">
     <header className="arc-heading">
       <h1>时光相册</h1>
       <p>沿着拍下照片的日子，翻回那一天。</p>
@@ -143,7 +145,7 @@ export function AlbumsPage() {
         </Link>
       </aside>
     </div> : <p className="arc-empty">{controls.source === 'all' ? '相册里还没有拍摄日。' : <>这个来源还没有日期相册。<button onClick={() => controls.setSource('all')}>查看全部</button></>}</p>}
-  </div></div>
+  </div></InteriorScene>
 }
 
 export function AlbumPage() {
@@ -155,7 +157,8 @@ export function AlbumPage() {
   const cover = selected.find(photo => photo.id === album.coverId) ?? selected[0]
   const rest = selected.filter(photo => photo !== cover)
   const albumIndex = '/albums' + (controls.source === 'all' ? '' : '?source=' + controls.source)
-  return <div className="arc-surface"><article className="arc-shell arc-day-page">
+  return <InteriorScene className="arc-surface" room="day" lead={cover} echo={rest.at(-1)} contentKey={album.id + controls.source}>
+    <article className="arc-shell arc-day-page">
     <ArchiveBack to={albumIndex}>时光相册</ArchiveBack>
     <header className="arc-day-head">
       <div className="arc-day-heading">
@@ -174,7 +177,7 @@ export function AlbumPage() {
     </li>)}</ul>}
     {!cover && <p className="arc-empty">{controls.source === 'all' ? '当天的照片仍待收录。' : <>当天还没有这个来源的照片。<button onClick={() => controls.setSource('all')}>查看当天全部照片</button></>}</p>}
     {openId && cover && selected.some(photo => photo.id === openId) && <PhotoViewer photos={[cover, ...rest]} initialId={openId} onClose={() => setOpenId(null)}/>}
-  </article></div>
+  </article></InteriorScene>
 }
 
 function portraitOf(child: Child, related: Photo[]) {
@@ -182,10 +185,11 @@ function portraitOf(child: Child, related: Photo[]) {
 }
 
 export function GrowthPage() {
-  return <div className="arc-surface"><div className="arc-shell growth-index">
+  const people = children.map(child => ({ child, portrait: portraitOf(child, photosForChild(child.id)) }))
+  return <InteriorScene className="arc-surface" room="library" lead={people[0]?.portrait} echo={people.at(-1)?.portrait}>
+    <div className="arc-shell growth-index">
     <header className="growth-heading"><h1>成长小册</h1><p>一人一本，记下那些慢慢长大的日子。</p></header>
-    {children.map((child, i) => {
-      const portrait = portraitOf(child, photosForChild(child.id))
+    {people.map(({ child, portrait }, i) => {
       return <article className="growth-person" key={child.id}>
         <Link className="growth-person-link" to={'/growth/' + child.id} aria-label={child.name + '的成长小册'}>
           {portrait && <Photograph photo={portrait} eager={i < 2}/>}
@@ -195,7 +199,7 @@ export function GrowthPage() {
       </article>
     })}
     {!children.length && <p className="arc-empty">第一本成长小册正在等待它的主人。</p>}
-  </div></div>
+  </div></InteriorScene>
 }
 
 type Moment = { notes: string[]; pictures: Photo[] }
@@ -221,7 +225,8 @@ export function ChildPage() {
   const ownWork = firstLook ? ownWorks[1] : ownWorks[0]
   const handmade = photos.filter(photo => photo.creatorId === child.id && !related.includes(photo) && photo.photographerId !== child.id)
   const moments = momentsFor(child, related)
-  return <div className="arc-surface"><article className="arc-shell growth-record">
+  return <InteriorScene className="arc-surface" room="journal" lead={portrait} echo={ownWork} contentKey={child.id}>
+    <article className="arc-shell growth-record">
     <ArchiveBack to="/growth">成长小册</ArchiveBack>
     <header className="growth-intro">
       {portrait && <figure><Photograph photo={portrait} eager/><figcaption>{portrait.title}</figcaption></figure>}
@@ -257,5 +262,5 @@ export function ChildPage() {
       </div>
     </section>
     {openId && related.some(photo => photo.id === openId) && <PhotoViewer photos={related} initialId={openId} onClose={() => setOpenId(null)}/>}
-  </article></div>
+  </article></InteriorScene>
 }

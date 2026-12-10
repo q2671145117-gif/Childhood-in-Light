@@ -50,11 +50,11 @@ button:focus-visible, a:focus-visible, select:focus-visible { outline: 2px solid
 }
 
 .masthead[data-opening="true"]:has(+ .home-main [data-opening-canvas]) {
-  --header-surface: #11191c;
-  --header-ink: #f6f8f7;
-  --header-muted: #c4cdcc;
+  --header-surface: #f5f5ef;
+  --header-ink: #202a22;
+  --header-muted: #434f46;
   --header-rule: transparent;
-  --header-focus: #c0d7d3;
+  --header-focus: #476951;
 }
 
 .header-inner {

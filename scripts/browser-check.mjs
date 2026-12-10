@@ -56,7 +56,33 @@ async function checkLayout(page, screenshotName) {
   }
 }
 
+// Verify reversal on a known motion-capable profile even when the CI runner reports few cores.
+async function checkScrollFocus(page) {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  const scene = page.locator('#perspectives[data-scroll-profile="full"]')
+  await scene.waitFor()
+  const top = await scene.evaluate(element => element.getBoundingClientRect().top + scrollY)
+  const focus = '.near-perspective .perspective-focus'
+  const waitForExposure = async (min, max) => {
+    await page.waitForFunction(({ selector, min, max }) => {
+      const opacity = parseFloat(getComputedStyle(document.querySelector(selector)).opacity)
+      return opacity >= min && opacity <= max
+    }, { selector: focus, min, max })
+  }
+  await page.evaluate(y => window.scrollTo({ top: y, behavior: 'instant' }), top)
+  await waitForExposure(0, .03)
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+  await waitForExposure(.65, 1)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await scene.waitFor({ state: 'detached' })
+  await waitForExposure(0, 0)
+}
+
 try {
+  await desktop.addInitScript(() => {
+    Object.defineProperty(navigator, 'hardwareConcurrency', { configurable: true, value: 4 })
+    Object.defineProperty(navigator, 'deviceMemory', { configurable: true, value: 8 })
+  })
   await desktop.goto(sitePath('/'))
   await desktop.getByRole('heading', { name: '童年有光', exact: true }).waitFor()
   await checkLayout(desktop, 'desktop-home')
@@ -64,6 +90,8 @@ try {
   assert.equal(favicon, sitePath('/folio.svg'))
   assert.ok((await desktop.request.get(favicon)).ok())
   const cover = desktop.getByRole('region', { name: '封面摄影作品' })
+  await checkScrollFocus(desktop)
+  console.log('✓ 前行显影、反向复现与减少动态时的静态照片')
   const firstCover = await cover.locator('img[data-cover-photo]').getAttribute('src')
   await cover.getByRole('button', {name:'下一张封面'}).click()
   assert.notEqual(await cover.locator('img[data-cover-photo]').getAttribute('src'), firstCover)
