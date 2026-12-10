@@ -1,0 +1,149 @@
+{
+  "commit": "29158a5e50586e39d0ece975f7faaf23b809870e",
+  "profiles": [
+    {
+      "device": "desktop",
+      "route": "growth/",
+      "samples": [
+        {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "body": 1920
+        },
+        {
+          "x": 0,
+          "y": 626,
+          "width": 1920,
+          "body": 1920
+        },
+        {
+          "x": 0,
+          "y": 238,
+          "width": 1920,
+          "body": 1920
+        }
+      ]
+    },
+    {
+      "device": "desktop",
+      "route": "growth/amu/",
+      "samples": [
+        {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "body": 1920
+        },
+        {
+          "x": 0,
+          "y": 626,
+          "width": 1920,
+          "body": 1920
+        },
+        {
+          "x": 0,
+          "y": 238,
+          "width": 1920,
+          "body": 1920
+        }
+      ]
+    },
+    {
+      "device": "desktop",
+      "route": "growth/xiaoman/",
+      "samples": [
+        {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "body": 1920
+        },
+        {
+          "x": 0,
+          "y": 626,
+          "width": 1920,
+          "body": 1920
+        },
+        {
+          "x": 0,
+          "y": 238,
+          "width": 1920,
+          "body": 1920
+        }
+      ]
+    },
+    {
+      "device": "mobile",
+      "route": "growth/",
+      "samples": [
+        {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "body": 390
+        },
+        {
+          "x": 0,
+          "y": 366,
+          "width": 390,
+          "body": 390
+        },
+        {
+          "x": 0,
+          "y": 186,
+          "width": 390,
+          "body": 390
+        }
+      ]
+    },
+    {
+      "device": "mobile",
+      "route": "growth/amu/",
+      "samples": [
+        {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "body": 390
+        },
+        {
+          "x": 0,
+          "y": 490,
+          "width": 390,
+          "body": 390
+        },
+        {
+          "x": 0,
+          "y": 186,
+          "width": 390,
+          "body": 390
+        }
+      ]
+    },
+    {
+      "device": "mobile",
+      "route": "growth/xiaoman/",
+      "samples": [
+        {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "body": 390
+        },
+        {
+          "x": 0,
+          "y": 490,
+          "width": 390,
+          "body": 390
+        },
+        {
+          "x": 0,
+          "y": 186,
+          "width": 390,
+          "body": 390
+        }
+      ]
+    }
+  ]
+}

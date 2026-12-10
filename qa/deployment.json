@@ -1,0 +1,517 @@
+{
+  "commit": "29158a5e50586e39d0ece975f7faaf23b809870e",
+  "total": 73,
+  "files": [
+    {
+      "file": "404.html",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/404.html",
+      "http": 200,
+      "bytes": 3222,
+      "sha256": "17e3c5a8b8cfc5d73cceedb30ffb1196173268d7d48f44f5def4055fe205de66"
+    },
+    {
+      "file": "albums/2024-09-22/index.html",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/albums/2024-09-22/",
+      "http": 200,
+      "bytes": 3222,
+      "sha256": "17e3c5a8b8cfc5d73cceedb30ffb1196173268d7d48f44f5def4055fe205de66"
+    },
+    {
+      "file": "albums/2025-02-23/index.html",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/albums/2025-02-23/",
+      "http": 200,
+      "bytes": 3222,
+      "sha256": "17e3c5a8b8cfc5d73cceedb30ffb1196173268d7d48f44f5def4055fe205de66"
+    },
+    {
+      "file": "albums/2025-04-19/index.html",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/albums/2025-04-19/",
+      "http": 200,
+      "bytes": 3222,
+      "sha256": "17e3c5a8b8cfc5d73cceedb30ffb1196173268d7d48f44f5def4055fe205de66"
+    },
+    {
+      "file": "albums/2025-06-01/index.html",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/albums/2025-06-01/",
+      "http": 200,
+      "bytes": 3222,
+      "sha256": "17e3c5a8b8cfc5d73cceedb30ffb1196173268d7d48f44f5def4055fe205de66"
+    },
+    {
+      "file": "albums/index.html",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/albums/",
+      "http": 200,
+      "bytes": 3222,
+      "sha256": "17e3c5a8b8cfc5d73cceedb30ffb1196173268d7d48f44f5def4055fe205de66"
+    },
+    {
+      "file": "assets/dates-passage-ED-meD8w.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/assets/dates-passage-ED-meD8w.webp",
+      "http": 200,
+      "bytes": 11568,
+      "sha256": "9985706c9e09553f5c8557f0bc7275ccbc0566d35945c6d1cfb2740a1504c203"
+    },
+    {
+      "file": "assets/index-71JUlJlx.css",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/assets/index-71JUlJlx.css",
+      "http": 200,
+      "bytes": 74698,
+      "sha256": "83e07b552c1adfd5515e92c591d7e45c69abc09a51c2b60493f8117451277bfd"
+    },
+    {
+      "file": "assets/index-BGbEQp1D.js",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/assets/index-BGbEQp1D.js",
+      "http": 200,
+      "bytes": 470458,
+      "sha256": "341fe1f6e06a708dba74ebf975e6eab4c34f57901c529bdc32426971926ca1ee"
+    },
+    {
+      "file": "assets/sky-passage-BIc3s3S9.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/assets/sky-passage-BIc3s3S9.webp",
+      "http": 200,
+      "bytes": 9070,
+      "sha256": "4697a55792d4572b52d6467744e6424f53367b48ebcb84a85514dbc857f1045a"
+    },
+    {
+      "file": "assets/water-passage-DMgjUuMn.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/assets/water-passage-DMgjUuMn.webp",
+      "http": 200,
+      "bytes": 11652,
+      "sha256": "8aef2c0ee4fc59a8218c49d38490a715be4cb4116286c302c65346db72aa0a0b"
+    },
+    {
+      "file": "assets/window-passage-CDRBwT9Z.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/assets/window-passage-CDRBwT9Z.webp",
+      "http": 200,
+      "bytes": 11868,
+      "sha256": "08b7276e6f6c55e05bc774ed44eec8259e5cad23492a6021c4b239f44b6f5fd2"
+    },
+    {
+      "file": "exhibit/atmosphere/boat-ambient.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/exhibit/atmosphere/boat-ambient.webp",
+      "http": 200,
+      "bytes": 422,
+      "sha256": "392ba86482ec916936331f793b9d68f6d2b544dea5d5d42c0818024e71e88c99"
+    },
+    {
+      "file": "exhibit/atmosphere/boat-focus.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/exhibit/atmosphere/boat-focus.webp",
+      "http": 200,
+      "bytes": 4012,
+      "sha256": "1e4118a40215a186df4280a0872e8138d549398d040925ebfa907747661ea3e7"
+    },
+    {
+      "file": "exhibit/atmosphere/bubbles-ambient.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/exhibit/atmosphere/bubbles-ambient.webp",
+      "http": 200,
+      "bytes": 518,
+      "sha256": "475dcbdfab8da34dfa9d72ce37b940e1208c61943d8121f1e891494d3212bafd"
+    },
+    {
+      "file": "exhibit/atmosphere/bubbles-focus.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/exhibit/atmosphere/bubbles-focus.webp",
+      "http": 200,
+      "bytes": 4572,
+      "sha256": "f257bc6735ef2ff7e4af16c129c679125c090c91dbd6d0feafd3f338bffb0d07"
+    },
+    {
+      "file": "exhibit/atmosphere/cardboard-bus-ambient.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/exhibit/atmosphere/cardboard-bus-ambient.webp",
+      "http": 200,
+      "bytes": 398,
+      "sha256": "a73a2e5c9ec18d60e1ac2bea35ae5ff938d278a449063094788fbef814b54d61"
+    },
+    {
+      "file": "exhibit/atmosphere/cardboard-bus-focus.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/exhibit/atmosphere/cardboard-bus-focus.webp",
+      "http": 200,
+      "bytes": 2036,
+      "sha256": "1b1ef565cc00daf332f7e1416af5659048bf9ea2cada77de81cae719a8fe21c8"
+    },
+    {
+      "file": "exhibit/atmosphere/clouds-ambient.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/exhibit/atmosphere/clouds-ambient.webp",
+      "http": 200,
+      "bytes": 428,
+      "sha256": "2ec4e5a5974aa4ad14679d88eb168721843030a50b79b2e1d8ab55a3f4a46934"
+    },
+    {
+      "file": "exhibit/atmosphere/clouds-focus.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/exhibit/atmosphere/clouds-focus.webp",
+      "http": 200,
+      "bytes": 2120,
+      "sha256": "88f0e12470cebc23ee78a4b8dcdce75c7519e8e02c6ed727c54c110b3ae90592"
+    },
+    {
+      "file": "exhibit/atmosphere/cosmos-ambient.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/exhibit/atmosphere/cosmos-ambient.webp",
+      "http": 200,
+      "bytes": 478,
+      "sha256": "052c3c397e782ee381a2c98db24320feafe8ada777f476d69dcb2d847c32aba7"
+    },
+    {
+      "file": "exhibit/atmosphere/cosmos-focus.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/exhibit/atmosphere/cosmos-focus.webp",
+      "http": 200,
+      "bytes": 3470,
+      "sha256": "7cc47c1158c3529306004a079b1454d0896514f42ff1967fb10ad39e8a59dac2"
+    },
+    {
+      "file": "exhibit/atmosphere/friends-ambient.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/exhibit/atmosphere/friends-ambient.webp",
+      "http": 200,
+      "bytes": 492,
+      "sha256": "e9b0b3ff716fbe20e14d4a5f7dfd83a23fcd41a3717b420f748d48c44a49758e"
+    },
+    {
+      "file": "exhibit/atmosphere/friends-focus.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/exhibit/atmosphere/friends-focus.webp",
+      "http": 200,
+      "bytes": 4646,
+      "sha256": "d21b54bf02ca3bf99d7f41e5ef19fff9cc91c4186d5ac3c1be1f40292a6269f9"
+    },
+    {
+      "file": "exhibit/atmosphere/hero-ambient.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/exhibit/atmosphere/hero-ambient.webp",
+      "http": 200,
+      "bytes": 322,
+      "sha256": "f2516fc4f80f4bd9c5c9673c271e3b585011c65785bf8c2937ee198c5a0de564"
+    },
+    {
+      "file": "exhibit/atmosphere/hero-focus.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/exhibit/atmosphere/hero-focus.webp",
+      "http": 200,
+      "bytes": 1898,
+      "sha256": "e4fec0aa083e2019b314caf0fe6d649394ab1c78b432b659463e606f602f8060"
+    },
+    {
+      "file": "exhibit/atmosphere/kite-ambient.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/exhibit/atmosphere/kite-ambient.webp",
+      "http": 200,
+      "bytes": 350,
+      "sha256": "ac8138709124bee4a17b03176607077ce9d7547c55054fe8502cbcd6290f2d78"
+    },
+    {
+      "file": "exhibit/atmosphere/kite-focus.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/exhibit/atmosphere/kite-focus.webp",
+      "http": 200,
+      "bytes": 2176,
+      "sha256": "7a99a29325ce70ac5f36829b0835627d4be17fa5bc32dee4b9fe2d2e73bf460e"
+    },
+    {
+      "file": "exhibit/atmosphere/leaves-ambient.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/exhibit/atmosphere/leaves-ambient.webp",
+      "http": 200,
+      "bytes": 596,
+      "sha256": "661a2c7fcc590133482eb2c1bac84d23dd504575c6e7a21963a59931dee6c387"
+    },
+    {
+      "file": "exhibit/atmosphere/leaves-focus.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/exhibit/atmosphere/leaves-focus.webp",
+      "http": 200,
+      "bytes": 6648,
+      "sha256": "a37f740c85001791a1ac4851b1db800cbc0eb221333e52d1ce3202f0bdf32da8"
+    },
+    {
+      "file": "exhibit/atmosphere/meadow-ambient.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/exhibit/atmosphere/meadow-ambient.webp",
+      "http": 200,
+      "bytes": 564,
+      "sha256": "cd0e29d4d9bdd4c7e9e88bcb4db9f85396ab0863b9a43c175a6f7e1ff5cdb835"
+    },
+    {
+      "file": "exhibit/atmosphere/meadow-focus.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/exhibit/atmosphere/meadow-focus.webp",
+      "http": 200,
+      "bytes": 4434,
+      "sha256": "c7dd311bb1992fd7bd3d92d3200876f344b2349edbcff982c4cf5d89565958e5"
+    },
+    {
+      "file": "exhibit/atmosphere/oranges-ambient.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/exhibit/atmosphere/oranges-ambient.webp",
+      "http": 200,
+      "bytes": 626,
+      "sha256": "136ae165860b0503bd39fb6ff32416068577a0e3c844e1f980cab96e5d7924a7"
+    },
+    {
+      "file": "exhibit/atmosphere/oranges-focus.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/exhibit/atmosphere/oranges-focus.webp",
+      "http": 200,
+      "bytes": 3710,
+      "sha256": "76e6648b7e7b4cf71fb37814f2c398e4cab9437084d6bea09d105b1aa0caa111"
+    },
+    {
+      "file": "exhibit/atmosphere/painting-ambient.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/exhibit/atmosphere/painting-ambient.webp",
+      "http": 200,
+      "bytes": 612,
+      "sha256": "74ff31f38b9e1f90d81914e81e59d8c0393b3c2cac3a101f717eaea1d255cc52"
+    },
+    {
+      "file": "exhibit/atmosphere/painting-focus.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/exhibit/atmosphere/painting-focus.webp",
+      "http": 200,
+      "bytes": 4236,
+      "sha256": "fa8158fb7fe268b76f5c2172e573d740a671e37e2df85d806f02e01c86ed5f82"
+    },
+    {
+      "file": "exhibit/atmosphere/pinwheel-ambient.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/exhibit/atmosphere/pinwheel-ambient.webp",
+      "http": 200,
+      "bytes": 226,
+      "sha256": "559078cc046c8031294c1a2b659e972504dad4918baf0c0afa2bf1188c67ef64"
+    },
+    {
+      "file": "exhibit/atmosphere/pinwheel-focus.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/exhibit/atmosphere/pinwheel-focus.webp",
+      "http": 200,
+      "bytes": 2886,
+      "sha256": "c83bc90f2d93ad55c936c88a7a0a6a6c22021f6525ec8d51b611fb0d7f411f6c"
+    },
+    {
+      "file": "exhibit/atmosphere/rain-boots-ambient.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/exhibit/atmosphere/rain-boots-ambient.webp",
+      "http": 200,
+      "bytes": 342,
+      "sha256": "19e2091fca32e8e979b67febab19a69aeac7571b6b73088d237c7e48256b1f94"
+    },
+    {
+      "file": "exhibit/atmosphere/rain-boots-focus.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/exhibit/atmosphere/rain-boots-focus.webp",
+      "http": 200,
+      "bytes": 2194,
+      "sha256": "199ef9ca9ee79f0e579236733625c5dd4d1f34d1168857cd3683d86558d027e5"
+    },
+    {
+      "file": "exhibit/atmosphere/stream-ambient.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/exhibit/atmosphere/stream-ambient.webp",
+      "http": 200,
+      "bytes": 528,
+      "sha256": "eca50bc2b5c2d65a2d2f51582ee3fe2286930cdddf9f107b0ed371bf0efdd949"
+    },
+    {
+      "file": "exhibit/atmosphere/stream-focus.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/exhibit/atmosphere/stream-focus.webp",
+      "http": 200,
+      "bytes": 4436,
+      "sha256": "8225aaac15b9928b09bbed02c922ecb4eeaaa8b3ec841dd75fdcf1386df24ba0"
+    },
+    {
+      "file": "exhibit/atmosphere/window-ambient.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/exhibit/atmosphere/window-ambient.webp",
+      "http": 200,
+      "bytes": 566,
+      "sha256": "cd2688e55ebb49b97f64da1a436503aac667df16f9143d3f34fea548329d7106"
+    },
+    {
+      "file": "exhibit/atmosphere/window-focus.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/exhibit/atmosphere/window-focus.webp",
+      "http": 200,
+      "bytes": 4114,
+      "sha256": "1377f15256b4eed22ddb3ec8759ac1f8d7f13ac7a0940c2be9538a9abdb5daec"
+    },
+    {
+      "file": "exhibit/thumbs/cosmos.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/exhibit/thumbs/cosmos.webp",
+      "http": 200,
+      "bytes": 2896,
+      "sha256": "6f358dcf574752393f09f5a427583a848b15adbdd4fb7d0fb8f52a58e9e54687"
+    },
+    {
+      "file": "exhibit/thumbs/hero.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/exhibit/thumbs/hero.webp",
+      "http": 200,
+      "bytes": 1592,
+      "sha256": "e9f2272210d615a3494cb885b77be5e3138f0b8f33058dfb35f54f3cd16707dc"
+    },
+    {
+      "file": "exhibit/thumbs/meadow.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/exhibit/thumbs/meadow.webp",
+      "http": 200,
+      "bytes": 3706,
+      "sha256": "81d3f202ce6f364ec68974744c6506a03f3654e6aa95986d34dccba7a457c57c"
+    },
+    {
+      "file": "exhibit/thumbs/pinwheel.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/exhibit/thumbs/pinwheel.webp",
+      "http": 200,
+      "bytes": 64658,
+      "sha256": "848a2809f1c9380063ccf9173e93d8ceb997c2a81d08d2858f9bb74362b7ac51"
+    },
+    {
+      "file": "exhibit/thumbs/rain-boots.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/exhibit/thumbs/rain-boots.webp",
+      "http": 200,
+      "bytes": 1286,
+      "sha256": "289c721406196567c54e2863413631d1430e39b96927dc1c72b717485b1551fc"
+    },
+    {
+      "file": "folio.svg",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/folio.svg",
+      "http": 200,
+      "bytes": 177,
+      "sha256": "1b98777f6bd1c3f19051364be9dfe33d885546df5967e7ae98bb7c1a31684b9d"
+    },
+    {
+      "file": "growth/amu/index.html",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/growth/amu/",
+      "http": 200,
+      "bytes": 3222,
+      "sha256": "17e3c5a8b8cfc5d73cceedb30ffb1196173268d7d48f44f5def4055fe205de66"
+    },
+    {
+      "file": "growth/index.html",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/growth/",
+      "http": 200,
+      "bytes": 3222,
+      "sha256": "17e3c5a8b8cfc5d73cceedb30ffb1196173268d7d48f44f5def4055fe205de66"
+    },
+    {
+      "file": "growth/xiaoman/index.html",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/growth/xiaoman/",
+      "http": 200,
+      "bytes": 3222,
+      "sha256": "17e3c5a8b8cfc5d73cceedb30ffb1196173268d7d48f44f5def4055fe205de66"
+    },
+    {
+      "file": "index.html",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/",
+      "http": 200,
+      "bytes": 3222,
+      "sha256": "17e3c5a8b8cfc5d73cceedb30ffb1196173268d7d48f44f5def4055fe205de66"
+    },
+    {
+      "file": "photos/boat.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/photos/boat.webp",
+      "http": 200,
+      "bytes": 79438,
+      "sha256": "312a3218d1208aa588ce72e7f604058ee4f934e6ffbd557e6fbf5e06f4f18f28"
+    },
+    {
+      "file": "photos/bubbles.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/photos/bubbles.webp",
+      "http": 200,
+      "bytes": 78564,
+      "sha256": "e4672983dd0140c89cd849a3ac717f6b7981460940c42d7c6474114c6dded69f"
+    },
+    {
+      "file": "photos/cardboard-bus.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/photos/cardboard-bus.webp",
+      "http": 200,
+      "bytes": 24554,
+      "sha256": "cdf61a993c0b3c37ce617e84e0ff7768e890acedc3544fe15f9c7528f6778e13"
+    },
+    {
+      "file": "photos/clouds.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/photos/clouds.webp",
+      "http": 200,
+      "bytes": 33516,
+      "sha256": "a4539125118401480accafa6bb3243926a5379e9ff80f6762ab581e308396d5c"
+    },
+    {
+      "file": "photos/cosmos.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/photos/cosmos.webp",
+      "http": 200,
+      "bytes": 63794,
+      "sha256": "ba0756b529e3bf4b1f2e92bf82aafd21df81f4f18e2e6b9a3eeb2e1451f807b4"
+    },
+    {
+      "file": "photos/friends.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/photos/friends.webp",
+      "http": 200,
+      "bytes": 105442,
+      "sha256": "bed23a26ab28590c7eeeea3941d3e81be45e105cea19a0a0b139d382117a6db0"
+    },
+    {
+      "file": "photos/hero.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/photos/hero.webp",
+      "http": 200,
+      "bytes": 202314,
+      "sha256": "3d317026ab345eb56a79889d8c14c905c7c4b0e687d0ddaa7d97e8d4239bf9a6"
+    },
+    {
+      "file": "photos/kite.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/photos/kite.webp",
+      "http": 200,
+      "bytes": 76210,
+      "sha256": "49a9fc58d5f5d47901778f7591018cfcded21aec0521329d227ff777a171cef8"
+    },
+    {
+      "file": "photos/leaves.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/photos/leaves.webp",
+      "http": 200,
+      "bytes": 85750,
+      "sha256": "ca38aed4272723ed6d9cf591048fcf1e9b7b7794e7a76e2f0b1b00ea70e0b7a7"
+    },
+    {
+      "file": "photos/meadow.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/photos/meadow.webp",
+      "http": 200,
+      "bytes": 86202,
+      "sha256": "0126b16e1242a66bc03f18bcedc033c0324385cc5653f3c756b0caa6020b1253"
+    },
+    {
+      "file": "photos/oranges.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/photos/oranges.webp",
+      "http": 200,
+      "bytes": 58602,
+      "sha256": "373e1c4f5e0d8f2d7431bc691be99ee5f6a25ea81af674dc5894d471e09901c1"
+    },
+    {
+      "file": "photos/originals/cardboard-bus.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/photos/originals/cardboard-bus.webp",
+      "http": 200,
+      "bytes": 94848,
+      "sha256": "c0b5445732eb8f4cb831c2ca3e370338d2d6cb13b15d4bbb45ff395ad3af1c77"
+    },
+    {
+      "file": "photos/painting.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/photos/painting.webp",
+      "http": 200,
+      "bytes": 99924,
+      "sha256": "0ba4297449009cc90afb196021b25ccce7fe83bd75a41f5cf61295b2a2613b71"
+    },
+    {
+      "file": "photos/pinwheel.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/photos/pinwheel.webp",
+      "http": 200,
+      "bytes": 220988,
+      "sha256": "56b6fa858446c93edebc61ebc3507a512e891623398547771bae45240357c661"
+    },
+    {
+      "file": "photos/rain-boots.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/photos/rain-boots.webp",
+      "http": 200,
+      "bytes": 86692,
+      "sha256": "8288b5070c99ed442495e01123a7456b88351dbd88a9284fedde82f1351903df"
+    },
+    {
+      "file": "photos/stream.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/photos/stream.webp",
+      "http": 200,
+      "bytes": 110636,
+      "sha256": "a92422b259719127f813bf32cfd752cf056452b5e359345b5ed1632b97b19b8d"
+    },
+    {
+      "file": "photos/window.webp",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/photos/window.webp",
+      "http": 200,
+      "bytes": 67440,
+      "sha256": "f4d6cb7967c532d96fd435c69a66e24114ef18c260eac63f330d803f690e5750"
+    },
+    {
+      "file": "teacher/index.html",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/teacher/",
+      "http": 200,
+      "bytes": 3222,
+      "sha256": "17e3c5a8b8cfc5d73cceedb30ffb1196173268d7d48f44f5def4055fe205de66"
+    },
+    {
+      "file": "young-photographers/index.html",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/young-photographers/",
+      "http": 200,
+      "bytes": 3222,
+      "sha256": "17e3c5a8b8cfc5d73cceedb30ffb1196173268d7d48f44f5def4055fe205de66"
+    }
+  ]
+}

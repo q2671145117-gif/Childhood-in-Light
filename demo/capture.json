@@ -1,0 +1,314 @@
+{
+  "desktop": {
+    "seconds": 65.833333,
+    "width": 1920,
+    "height": 1080,
+    "bytes": 18792897,
+    "sha256": "4ee6ab20d5894634f427541126faf65d2f581260d7063c8ecc1dc2531bdc219a",
+    "gesture": "CDP native wheel",
+    "openingStagesMs": [
+      {
+        "stage": "waiting",
+        "at": 203
+      },
+      {
+        "stage": "playing",
+        "at": 763
+      },
+      {
+        "stage": "settled",
+        "at": 3513
+      }
+    ],
+    "release": "v2.1.1",
+    "commit": "067afdf35fca8577eeb6b349957b2a1101d0522d",
+    "chapters": [
+      {
+        "id": "cold-start",
+        "title": "首次导航，电影开场",
+        "s": 0.15
+      },
+      {
+        "id": "opening",
+        "title": "影像对焦，片名与片头操作就位",
+        "s": 4.049
+      },
+      {
+        "id": "portrait",
+        "title": "换到竖幅日常作品",
+        "s": 5.624
+      },
+      {
+        "id": "open-photo",
+        "title": "从作品进入看图",
+        "s": 7.511
+      },
+      {
+        "id": "fullscreen",
+        "title": "原生全屏",
+        "s": 9.29
+      },
+      {
+        "id": "next-photo",
+        "title": "键盘切换下一幅",
+        "s": 11.465
+      },
+      {
+        "id": "return-photo",
+        "title": "回到同一个展映位置",
+        "s": 13.573
+      },
+      {
+        "id": "release",
+        "title": "开场随滚动退入远处",
+        "s": 16.71
+      },
+      {
+        "id": "perspectives",
+        "title": "两种目光相遇",
+        "s": 19.123
+      },
+      {
+        "id": "progress",
+        "title": "跟随照片换景",
+        "s": 23.59
+      },
+      {
+        "id": "reverse",
+        "title": "向上滚动，回到上一构图",
+        "s": 26.432
+      },
+      {
+        "id": "dates",
+        "title": "走进拍摄日",
+        "s": 29.884
+      },
+      {
+        "id": "day-album",
+        "title": "查看同一天的完整照片",
+        "s": 31.933
+      },
+      {
+        "id": "day-detail",
+        "title": "日期相册里的作品",
+        "s": 34.428
+      },
+      {
+        "id": "back",
+        "title": "后退，接着原来的位置观看",
+        "s": 36.082
+      },
+      {
+        "id": "child-book",
+        "title": "打开这张照片关联的成长小册",
+        "s": 37.996
+      },
+      {
+        "id": "growth-story",
+        "title": "照片旁的成长故事",
+        "s": 40.392
+      },
+      {
+        "id": "growth-bridge",
+        "title": "快滚穿过时间，进入成长片段",
+        "s": 45.011
+      },
+      {
+        "id": "growth",
+        "title": "成长幕的影像交接",
+        "s": 46.992
+      },
+      {
+        "id": "approach-future",
+        "title": "来信进入视野",
+        "s": 49.046
+      },
+      {
+        "id": "future",
+        "title": "写给未来",
+        "s": 51.939
+      },
+      {
+        "id": "end",
+        "title": "全片终章",
+        "s": 55.448
+      },
+      {
+        "id": "menu",
+        "title": "展开摄影展目录",
+        "s": 56.794
+      },
+      {
+        "id": "collection",
+        "title": "走进周老师的镜头",
+        "s": 58.897
+      },
+      {
+        "id": "collection-browse",
+        "title": "浏览作品与署名",
+        "s": 61.937
+      },
+      {
+        "id": "encore",
+        "title": "来信的最后一句",
+        "s": 64.359
+      }
+    ]
+  },
+  "mobile": {
+    "seconds": 67.1,
+    "width": 390,
+    "height": 844,
+    "bytes": 4448485,
+    "sha256": "8937b5eda0aa0fb09c71102ddff8e112be90afdc82ce5f33dd02c1c5326e4440",
+    "gesture": "CDP native touch drag",
+    "openingStagesMs": [
+      {
+        "stage": "waiting",
+        "at": 206
+      },
+      {
+        "stage": "playing",
+        "at": 887
+      },
+      {
+        "stage": "settled",
+        "at": 3648
+      }
+    ],
+    "release": "v2.1.1",
+    "commit": "067afdf35fca8577eeb6b349957b2a1101d0522d",
+    "chapters": [
+      {
+        "id": "cold-start",
+        "title": "首次导航，电影开场",
+        "s": 0.022
+      },
+      {
+        "id": "opening",
+        "title": "影像对焦，片名与片头操作就位",
+        "s": 4.043
+      },
+      {
+        "id": "portrait",
+        "title": "换到竖幅日常作品",
+        "s": 5.64
+      },
+      {
+        "id": "open-photo",
+        "title": "从作品进入看图",
+        "s": 7.531
+      },
+      {
+        "id": "fullscreen",
+        "title": "原生全屏",
+        "s": 9.142
+      },
+      {
+        "id": "next-photo",
+        "title": "在全屏中横向滑动换片",
+        "s": 11.824
+      },
+      {
+        "id": "return-photo",
+        "title": "回到同一个展映位置",
+        "s": 13.826
+      },
+      {
+        "id": "release",
+        "title": "开场随滚动退入远处",
+        "s": 17.151
+      },
+      {
+        "id": "perspectives",
+        "title": "两种目光相遇",
+        "s": 19.698
+      },
+      {
+        "id": "progress",
+        "title": "跟随照片换景",
+        "s": 24.053
+      },
+      {
+        "id": "reverse",
+        "title": "向上滚动，回到上一构图",
+        "s": 27.353
+      },
+      {
+        "id": "dates",
+        "title": "走进拍摄日",
+        "s": 31.213
+      },
+      {
+        "id": "day-album",
+        "title": "查看同一天的完整照片",
+        "s": 33.275
+      },
+      {
+        "id": "day-detail",
+        "title": "日期相册里的作品",
+        "s": 35.853
+      },
+      {
+        "id": "back",
+        "title": "后退，接着原来的位置观看",
+        "s": 37.486
+      },
+      {
+        "id": "child-book",
+        "title": "打开这张照片关联的成长小册",
+        "s": 39.364
+      },
+      {
+        "id": "growth-story",
+        "title": "照片旁的成长故事",
+        "s": 41.852
+      },
+      {
+        "id": "growth-bridge",
+        "title": "快滚穿过时间，进入成长片段",
+        "s": 47.27
+      },
+      {
+        "id": "growth",
+        "title": "成长幕的影像交接",
+        "s": 49.219
+      },
+      {
+        "id": "approach-future",
+        "title": "来信进入视野",
+        "s": 51.127
+      },
+      {
+        "id": "future",
+        "title": "写给未来",
+        "s": 53.598
+      },
+      {
+        "id": "end",
+        "title": "全片终章",
+        "s": 56.64
+      },
+      {
+        "id": "menu",
+        "title": "展开手机导航",
+        "s": 57.981
+      },
+      {
+        "id": "collection",
+        "title": "走进小小摄影师",
+        "s": 59.977
+      },
+      {
+        "id": "collection-browse",
+        "title": "浏览作品与署名",
+        "s": 63.248
+      },
+      {
+        "id": "encore",
+        "title": "来信的最后一句",
+        "s": 65.613
+      }
+    ]
+  }
+}
