@@ -1,3 +1,5 @@
+import type { HomeChapter } from './chapters.ts'
+
 export type PhotographerType = 'teacher' | 'child'
 export type TeacherGroup = 'daily' | 'activity' | 'portrait' | 'painting' | 'handcraft'
 
@@ -18,6 +20,7 @@ export interface Photo extends Publication {
   id: string
   src: string
   originalSrc?: string
+  downloadSrc?: string
   thumbSrc?: string
   /** 响应式副本使用原生 srcset 格式，展示组件按容器提供 sizes。 */
   srcSet?: string
@@ -73,6 +76,7 @@ export interface Child extends Publication {
 }
 
 export interface ArchiveData {
+  chapters?: HomeChapter[]
   futurePhotoId?: string
   photos: Photo[]
   albums: Album[]

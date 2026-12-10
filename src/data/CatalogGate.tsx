@@ -1,3 +1,4 @@
+import { localDevelopmentUrl } from './localUrls.ts'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { publicArchiveEndpoint, setPublicArchive } from './index.ts'
 import { publicArchive } from './publication.ts'
@@ -24,7 +25,7 @@ export function CatalogGate({ render }: { render: () => ReactNode }) {
     pending.current = controller
     try {
       const url = new URL(publicArchiveEndpoint, location.href)
-      if (url.origin !== location.origin && url.protocol !== 'https:') throw new Error('需要 HTTPS 的公开档案地址')
+      if (url.origin !== location.origin && url.protocol !== 'https:' && !localDevelopmentUrl(url)) throw new Error('需要 HTTPS 的公开档案地址')
       if (url.username || url.password) throw new Error('公开档案地址不能包含凭据')
       const response = await fetch(url, {
         credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error', cache: 'no-store',

@@ -1,0 +1,32 @@
+name: Deploy Supabase CMS
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: production-cms
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.72.7
+      - name: Apply database migrations and public archive function
+        env:
+          SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          test -n "$SUPABASE_PROJECT_REF" && test -n "$SUPABASE_ACCESS_TOKEN" && test -n "$SUPABASE_DB_PASSWORD" || { echo "请先设置项目编号与两个 Actions secrets。"; exit 1; }
+          supabase link --project-ref "$SUPABASE_PROJECT_REF"
+          supabase db push
+          supabase secrets set --project-ref "$SUPABASE_PROJECT_REF" "ARCHIVE_PUBLIC_BASE=https://${SUPABASE_PROJECT_REF}.supabase.co/functions/v1/archive"
+          supabase functions deploy archive --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt

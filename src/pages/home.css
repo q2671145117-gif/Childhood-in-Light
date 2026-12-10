@@ -124,7 +124,7 @@
   opacity:0;
   transition:opacity .25s;
 }
-.depth-print[data-active-print="true"] figcaption {opacity:1}
+.depth-print[data-active-print="true"] figcaption,.depth-print[data-side-caption] figcaption {opacity:1}
 
 .depth-copy {
   position:absolute;

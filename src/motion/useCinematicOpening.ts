@@ -5,6 +5,7 @@ const seenKey = 'childhood-film-intro-v3'
 const escapeKeys = new Set(['Tab', 'Escape', ' ', 'ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'End', 'Home'])
 
 function rememberOpening() {
+  if (document.documentElement.dataset.draftPreview) return
   try { sessionStorage.setItem(seenKey, '1') } catch { /* Storage can be disabled. */ }
 }
 

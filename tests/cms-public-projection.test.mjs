@@ -1,0 +1,70 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { projectCatalog } from '../supabase/functions/archive/catalog.ts'
+import { createArchiveHandler } from '../supabase/functions/archive/handler.ts'
+import { publicArchive } from '../src/data/publication.ts'
+
+const day = '2020-01-01'
+const published = '2025-05-07T00:00:00Z'
+const later = Date.parse('2025-05-08')
+const base = 'https://example.invalid/functions/v1/archive'
+const key = 'e32fb3a3-41b8-4f71-9adf-1173a2556030'
+const row = (kind, id, data, extra) => ({ kind, id, data: { visibility: 'public', ...data }, published_at: published, ...extra })
+const photo = row('photo', 'p', { takenAt: day, albumId: day, width: 480, height: 640,
+  photographerType: 'child', photographerId: 'private-id', photographerLabel: 'private-label',
+  subjectIds: ['c','private-id'], creatorId: 'private-id', downloadAllowed: true,
+  src: 'https://example.invalid/private-url', variantWidths: {thumb: 300, medium: 480, display: 480} }, {media_key: key})
+const album = row('album', day, { date: day, coverId: 'private-id', notes: 'private-notes' })
+
+test('公开快照只序列化授权关联、显式公开的成长手记及有效媒体', () => {
+  const child = row('child','c',{searchable: true, name: '示例', coverId: 'p', entries: [
+    {date:day,text:'公开手记',visibility:'public'}, {date:day,text:'private-note',visibility:'private'},
+    {date:day,text:'private-legacy-note'}, {date:day,text:'private-scheduled',visibility:'public',publishedAt:'2099-01-01'},
+  ]})
+  const chapter = row('chapter','opening',{imageId:'p',echoId:'private-id',href:'/growth/?child=private-id'})
+  const data = projectCatalog([album,photo,child,chapter,row('child','private-id',{searchable:false,name:'private-child'})], base, later)
+  assert.equal(data.albums[0].coverId,'p')
+  assert.equal(data.children[0].entries.length, 1)
+  assert.deepEqual(data.photos[0].subjectIds, ['c'])
+  assert.equal(data.photos[0].photographerId,'')
+  assert.equal(data.photos[0].originalSrc, base + '/media/' + key + '/display.webp')
+  assert.equal(data.photos[0].downloadSrc, base + '/media/' + key + '/display.webp?download=1')
+  assert.equal(data.photos[0].srcSet, base + '/media/' + key + '/thumb.webp 300w, ' + base + '/media/' + key + '/display.webp 480w')
+  assert.doesNotMatch(JSON.stringify(data), /private-/)
+  const rendered = publicArchive(data,later)
+  assert.equal(rendered.photos[0].src,data.photos[0].src)
+  assert.equal(rendered.photos[0].downloadSrc,data.photos[0].downloadSrc)
+  assert.equal(rendered.children[0].entries[0].text,'公开手记')
+})
+
+test('撤下相册或照片后相关图片和未来章节引用不会留在目录中', () => {
+  const chapter = row('chapter','future',{imageId:'p',href:'/photo/?id=p'})
+  for (const input of [[album,chapter],[photo,chapter],[album,chapter,{...photo,published_at:'2099-01-01'}],[album,chapter,{...photo,data:{...photo.data,visibility:'private'}}]]) {
+    const catalog = projectCatalog(input,base,later)
+    assert.equal(catalog.photos.length,0)
+    assert.equal(catalog.chapters[0].imageId,undefined)
+    assert.equal(catalog.chapters[0].href,undefined)
+  }
+  const catalog = projectCatalog([album,{...photo,data:{...photo.data,downloadAllowed:false}}],base,later)
+  assert.equal(catalog.photos[0].downloadSrc,undefined)
+})
+
+test('公开函数只开放读取目录与固定派生图，拒绝其他路径和写操作', async () => {
+  const handler = createArchiveHandler({supabaseUrl:'https://example.invalid',serverKey:'unused'})
+  for (const path of ['/archive/media/file/private.webp', '/archive/media/abc/display.webp', '/archive/sign', '/other']) {
+    const res = await handler(new Request('https://example.invalid' + path))
+    assert.equal(res.status,404)
+    assert.match(res.headers.get('cache-control'), /no-store/)
+  }
+  const res = await handler(new Request(base,{method:'POST'}))
+  assert.equal(res.status,405)
+  assert.equal((await handler(new Request(base,{method:'OPTIONS'}))).status,204)
+})
+
+test('开发环境仅接受 HTTP 回环地址，拒绝其他明文媒体地址', () => {
+  const options = {supabaseUrl:'http://kong:8000', serverKey:'unused'}
+  for (const host of ['localhost','127.0.0.1','[::1]']) {
+    assert.doesNotThrow(() => createArchiveHandler({...options,publicBase:'http://' + host + ':55321/functions/v1/archive'}))
+  }
+  assert.throws(() => createArchiveHandler({...options,publicBase:'http://example.invalid/functions/v1/archive'}))
+})

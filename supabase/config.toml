@@ -1,0 +1,45 @@
+project_id = "childhood-in-light"
+
+[api]
+enabled = true
+port = 55321
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 55322
+shadow_port = 55320
+major_version = 15
+
+[db.seed]
+enabled = false
+
+[studio]
+enabled = false
+
+[inbucket]
+enabled = false
+
+[realtime]
+enabled = false
+
+[storage]
+enabled = true
+file_size_limit = "25MiB"
+
+[auth]
+enabled = true
+site_url = "http://127.0.0.1:5173"
+enable_signup = false
+enable_anonymous_sign_ins = false
+
+[auth.email]
+# Enable password login. The global auth.enable_signup setting closes public registration.
+enable_signup = true
+
+[analytics]
+enabled = false
+
+[functions.archive]
+verify_jwt = false

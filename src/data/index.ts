@@ -70,7 +70,7 @@ export function createArchive(data: ArchiveData) {
   }
 
   return {
-    photos, albums, children, getChild,
+    photos, albums, children, chapters: data.chapters ?? [], getChild,
     getPhoto: (id: string) => byPhoto.get(id),
     getAlbum: (id: string) => byAlbum.get(id),
     photosForAlbum,
@@ -87,11 +87,14 @@ export function createArchive(data: ArchiveData) {
 
 const configuredEndpoint = import.meta.env?.VITE_PUBLIC_ARCHIVE_URL?.trim()
 export const publicArchiveEndpoint: string | undefined = configuredEndpoint || undefined
+export let usingSampleContent = !publicArchiveEndpoint
 let activeArchive = createArchive(publicArchiveEndpoint ? { photos: [], albums: [], children: [] } : mockArchive)
-export let { photos, albums, children } = activeArchive
+export let { photos, albums, children, chapters } = activeArchive
 
 export function setPublicArchive(data: ArchiveData) {
+  usingSampleContent = false
   activeArchive = createArchive(data)
+  chapters = activeArchive.chapters
   photos = activeArchive.photos
   albums = activeArchive.albums
   children = activeArchive.children

@@ -1,3 +1,5 @@
+import { publicChapters } from './chapters.ts'
+import { localDevelopmentUrl } from './localUrls.ts'
 import type { Album, ArchiveData, Child, Photo, Publication } from './types.ts'
 
 export function isDate(value: unknown): value is string {
@@ -19,7 +21,7 @@ function asset(value: unknown) {
   if (value.startsWith('/') && !value.startsWith('//')) return value
   try {
     const url = new URL(value)
-    if (url.protocol === 'https:' && !url.username && !url.password) return url.href
+    if ((url.protocol === 'https:' || localDevelopmentUrl(url)) && !url.username && !url.password) return url.href
   } catch { /* Invalid and non-public URLs are discarded. */ }
   return undefined
 }
@@ -72,6 +74,7 @@ export function publicArchive(input: unknown, now = Date.now()): ArchiveData {
       id: row.id, takenAt: row.takenAt, albumId: row.albumId, width: row.width, height: row.height, src,
       srcSet: sourceSet(row.srcSet), thumbSrc: asset(row.thumbSrc), focusSrc: asset(row.focusSrc), ambientSrc: asset(row.ambientSrc),
       originalSrc: asset(row.originalSrc), downloadAllowed: row.downloadAllowed === true,
+      downloadSrc: row.downloadAllowed === true ? asset(row.downloadSrc) : undefined,
       video: video ? { src: video, poster: asset(row.video?.poster), label: string(row.video?.label),
         captions: captions ? { src: captions, srcLang: string(row.video?.captions?.srcLang), label: string(row.video?.captions?.label) } : undefined } : undefined,
       openingCrop: row.openingCrop && Number.isFinite(row.openingCrop.x) && Number.isFinite(row.openingCrop.y) ? {
@@ -94,6 +97,7 @@ export function publicArchive(input: unknown, now = Date.now()): ArchiveData {
     photos,
     albums: albums.map(row => ({ ...row, coverId: byId.get(row.coverId)?.albumId === row.id ? row.coverId : firstByAlbum.get(row.id) ?? '' })),
     children: children.map(row => ({ ...row, coverId: byId.get(row.coverId)?.subjectIds.includes(row.id) ? row.coverId : '' })),
+    chapters: publicChapters(feed.chapters, new Set(byId.keys()), new Set(dates.keys()), childIds),
     futurePhotoId: feed.futurePhotoId && byId.has(feed.futurePhotoId) ? feed.futurePhotoId : undefined,
   }
 }

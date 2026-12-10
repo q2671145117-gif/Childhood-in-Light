@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { ArrowDown, ArrowUpRight, ChevronLeft, ChevronRight, ChevronUp, Expand } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { albums, children, photographerName, photos, type Photo } from '../data'
+import { albums, children, chapters, photographerName, photos, type Photo } from '../data'
 import { Atmosphere } from '../components/Atmosphere'
 import { openPhotoViewer, PhotoViewer, useRestorePhotoViewer } from '../components/PhotoGallery'
 import { buildJourney, type Beat } from '../motion/journey'
@@ -23,9 +23,9 @@ function DepthActions({ step, cinematic = false }: { step: Beat; cinematic?: boo
     : step.href.startsWith('/growth/') ? { href: '/growth', label: '全部成长小册' }
     : undefined
   return <div className="depth-actions">
-    {cinematic && step.id === 'opening' ?
+    {cinematic && step.id === 'opening' && !step.customAction ?
       <a className="depth-action reel-descend" href="#perspectives"><span>沿着光走<ArrowDown size={16} aria-hidden="true"/></span></a> :
-      <Link className="depth-action" to={step.href}>{step.action}<ArrowUpRight size={16} aria-hidden="true"/></Link>}
+      <Link className={cinematic && step.id === 'opening' ? 'depth-action reel-descend' : 'depth-action'} to={step.href}>{step.action}<ArrowUpRight size={16} aria-hidden="true"/></Link>}
     {companion && <Link className="depth-action depth-action-secondary reel-tools" to={companion.href}>
       {companion.label}<ArrowUpRight size={14} aria-hidden="true"/>
     </Link>}
@@ -64,7 +64,7 @@ function ChapterNavigation({ beats, active, progressBar }: { beats: readonly Bea
 }
 
 export function HomePage() {
-  const beats = useMemo(buildJourney, [photos, albums, children])
+  const beats = useMemo(buildJourney, [photos, albums, children, chapters])
   if (!beats.length) return <section className="page-wrap missing"><h1>童年有光</h1><p>影展作品将陆续开放。</p><Link to="/updates">查看最近更新</Link></section>
   return <HomeJourney beats={beats}/>
 }
@@ -75,6 +75,7 @@ function HomeJourney({ beats }: { beats: readonly Beat[] }) {
     moods: beats.map(beat => beat.mood),
   }), [beats])
   const first = beats[0]
+  const separateForeground = first.foreground && (first.foreground.id !== beats[1].image.id || first.foregroundCaption) ? first.foreground : undefined
   const journey = useRef<HTMLElement>(null)
   const progress = useRef(0)
   const heading = useRef<HTMLDivElement>(null)
@@ -94,10 +95,10 @@ function HomeJourney({ beats }: { beats: readonly Beat[] }) {
     const air = scope.querySelector<HTMLElement>('.depth-air-entrance')
     if (!view || !world) return
     const settings = compact ? lensProfiles.compact : lensProfiles.full
-    const plates = [...scope.querySelectorAll<HTMLElement>('.depth-print')].map((node, i) => {
-      const lead = i % 2 === 0
-      const index = Math.floor(i / 2)
-      const source = lead ? beats[index].image : beats[index].echo
+    const plates = [...scope.querySelectorAll<HTMLElement>('.depth-print')].map(node => {
+      const index = Number(node.dataset.plane)
+      const lead = node.dataset.slot !== '1'
+      const source = node.dataset.slot === '2' ? first.foreground! : lead ? beats[index].image : beats[index].echo
       return { node, lead, index, source, plateWidth: 0, soft: node.querySelector<HTMLElement>('.depth-focus') }
     })
     const clock = { depth: 0 }
@@ -129,7 +130,9 @@ function HomeJourney({ beats }: { beats: readonly Beat[] }) {
         const planeSize = lead ? beats[index].scale ?? 1 : settings.ghost
         const point = optics(index + (lead ? 0 : .46), time, perspective, ratio, size * planeSize, settings)
         const behindOpening = index > 1 || (index === 1 && !lead)
-        const opacity = point.shown * (lead ? 1 : .65) * (behindOpening ? 1 - opening : 1)
+        const isForeground = node.dataset.slot === '2'
+        const exposure = index === 1 && lead && separateForeground ? (isForeground ? opening : 1 - opening) : 1
+        const opacity = exposure * point.shown * (lead ? 1 : .65) * (behindOpening ? 1 - opening : 1)
         let x = (stacked ? (lead ? ax * .04 : ax * .76) : ax) * width + camera.x
         let y = (stacked ? (lead ? ay * .42 - .065 : ay * .85) : ay) * height
         const zoom = perspective / Math.max(point.distance, 1)
@@ -137,8 +140,8 @@ function HomeJourney({ beats }: { beats: readonly Beat[] }) {
         let scale = 1
         // The boots become the next lead. Ease the opening offsets away in
         // camera space so a reverse scroll reveals the same two prints.
-        const boots = index === 1 && lead && source.id === 'stream'
-        const curtain = index === 0 && !lead && source.id === 'prism'
+        const boots = index === 1 && lead && (!separateForeground || isForeground)
+        const curtain = index === 0 && !lead
         if (opening && !index && lead) {
           y += coverLift * opening
           angle *= 1 - opening
@@ -198,7 +201,9 @@ function HomeJourney({ beats }: { beats: readonly Beat[] }) {
         plate.plateWidth = Math.min(hint.width, width * (stacked ? .91 : .63))
         if (!index && lead) {
           const coverLimit = stacked ? Math.max(height * .28, captionLimit - 138) * source.width / source.height : width * .59
-          plate.plateWidth = Math.min(plate.plateWidth, coverLimit)
+          // A vertical replacement must leave room above and below for the masthead and chapter controls.
+          const portraitLimit = !stacked && source.height > source.width ? height * .73 * source.width / source.height : Infinity
+          plate.plateWidth = Math.min(plate.plateWidth, coverLimit, portraitLimit)
         }
         node.style.width = plate.plateWidth.toFixed(2) + 'px'
       }
@@ -255,12 +260,13 @@ function HomeJourney({ beats }: { beats: readonly Beat[] }) {
     <div className="depth-stage">
       <div className="depth-air-entrance"><Atmosphere mood={first.mood} moods={moods} progress={progress} className="journey-atmosphere"/></div>
       <div className="depth-world">
-        {beats.flatMap((step, index) => [step.image, step.echo].map((photo, slot) => {
+        {beats.flatMap((step, index) => [step.image, step.echo, ...(!index && separateForeground ? [separateForeground] : [])].map((photo, slot) => {
           const shown = slot === 0 && index === active
           const beginning = !index && !slot
           const props = { '--image-aspect': photo.width / photo.height } as CSSProperties
-          return <div key={step.id + '-' + slot} className={'depth-print' + (beginning ? ' depth-first' : '') + (slot ? ' depth-echo' : '')}
-            data-active-print={shown} data-first={beginning || undefined}>
+          const sideCaption = slot === 1 && step.echoCaption || slot === 2 && step.foregroundCaption
+          return <div key={step.id + '-' + slot} className={'depth-print' + (beginning ? ' depth-first' : '') + (slot === 1 ? ' depth-echo' : '')}
+            data-side-caption={Boolean(sideCaption && index === active) || undefined} data-plane={slot === 2 ? 1 : index} data-slot={slot} data-active-print={shown} data-first={beginning || undefined}>
             <figure className="depth-frame" style={props}>
               <button type="button" tabIndex={shown ? 0 : -1} aria-hidden={!shown} aria-label={'放大查看《' + photo.title + '》'}
                 onClick={event => openPhotoViewer(event.currentTarget, () => setViewing(photo.id))}>
@@ -276,7 +282,7 @@ function HomeJourney({ beats }: { beats: readonly Beat[] }) {
                 </span>
                 <span className="depth-open" aria-hidden="true"><Expand size={17}/></span>
               </button>
-              <figcaption><span>{photo.title}</span><span>{photographerName(photo)} 摄</span></figcaption>
+              <figcaption><span>{(slot === 0 ? step.caption : slot === 1 ? step.echoCaption : step.foregroundCaption) ?? photo.title}</span><span>{photographerName(photo)} 摄</span></figcaption>
             </figure>
           </div>
         }))}
@@ -300,7 +306,7 @@ function HomeJourney({ beats }: { beats: readonly Beat[] }) {
             onClick={event => openPhotoViewer(event.currentTarget, () => setViewing(step.image.id))}>
             <img src={step.image.src} srcSet={step.image.srcSet} sizes={coverSize} width={step.image.width}
               height={step.image.height} alt={step.image.alt} loading={index ? 'lazy' : 'eager'} data-photo-transition={step.image.id}/>
-          </button><figcaption>{step.image.title} · {photographerName(step.image)} 摄</figcaption></figure>
+          </button><figcaption>{step.caption ?? step.image.title} · {photographerName(step.image)} 摄</figcaption></figure>
           <p>{step.line}</p>
           <DepthActions step={step}/>
           {index === 0 && <nav className="depth-static-chapters" aria-label="记忆空间章节">

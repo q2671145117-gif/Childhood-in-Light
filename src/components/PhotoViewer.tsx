@@ -453,7 +453,7 @@ function Viewer({ photos, initialId, onClose, historyScope }: PhotoViewerProps) 
         </dl>
         <div className="photo-info-actions">
           <button type="button" onClick={copyShare}><Link2 size={15} aria-hidden="true"/>复制作品链接</button>
-          {photo.downloadAllowed === true && <a href={photo.originalSrc || photo.src} download><Download size={15} aria-hidden="true"/>下载照片</a>}
+          {photo.downloadAllowed === true && <a href={photo.downloadSrc || photo.originalSrc || photo.src} download><Download size={15} aria-hidden="true"/>下载照片</a>}
         </div>
         {showShare && <label className="photo-share-field">作品链接<input ref={shareField} type="url" readOnly value={shareUrl.href}/></label>}
       </aside>}

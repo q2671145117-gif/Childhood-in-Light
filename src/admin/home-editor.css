@@ -1,0 +1,19 @@
+.cms-home-editor {display:grid;gap:1rem}
+.cms-chapter-select {max-width:20rem}
+.cms-chapter-form {display:grid;gap:1.2rem}
+.cms-chapter-form header {display:flex;align-items:center;justify-content:space-between;gap:1rem}
+.cms-chapter-form fieldset {min-width:0;border:1px solid #d5ddd5;border-radius:8px;padding:1rem;margin:0}
+.cms-chapter-form legend {padding:0 .4rem;font-weight:600}
+.cms-chapter-images {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:.8rem}
+.cms-chapter-images fieldset {display:grid;align-content:start;gap:.8rem}
+.cms-editor-actions,.cms-chapter-colors {display:flex;align-items:center;flex-wrap:wrap;gap:.6rem}
+.cms-chapter-words {display:grid;gap:.8rem}
+.cms-chapter-form label,.cms-chapter-select {display:grid;gap:.4rem}
+.cms-chapter-form .cms-check {display:flex;gap:.5rem;align-items:center}
+.cms-chapter-form input[type=color] {width:4rem;padding:.15rem;height:2.55rem}
+.cms-photo-choices {margin:1rem 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,8rem),1fr));gap:.65rem}
+.cms-photo-choices button {display:grid;align-content:start;min-width:0;gap:.3rem;text-align:left;overflow-wrap:anywhere}
+.cms-photo-choices img {width:100%;height:5.2rem;object-fit:contain}
+.cms-draft-frame {display:block;width:100%;height:min(72dvh,900px);background:#151715;border:0}
+dialog:has(>.cms-draft-frame) {width:min(96vw,1400px);max-width:96vw}
+.cms-chapter-thumb {width:100%;height:8rem;object-fit:contain;background:#edf0e9;border-radius:3px}

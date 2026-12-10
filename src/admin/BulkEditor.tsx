@@ -1,0 +1,177 @@
+import { useState, type FormEvent } from 'react'
+import type { CmsItem } from './client'
+import { ContentDialog } from './ContentDialog'
+import { errorText, labelOf, photoGroups, runContentAction, splitThemes } from './contentActions'
+
+const fields: [string, string][] = [
+  ['takenAt', '拍摄日期'],
+  ['activity', '活动名称'],
+  ['category', '摄影分类'],
+  ['teacherGroup', '作品类别'],
+  ['themes', '摄影主题'],
+  ['photographer', '摄影来源及摄影者'],
+  ['featured', '精选作品'],
+  ['downloadAllowed', '公开下载按钮'],
+  ['visibility', '公开范围'],
+]
+export function BulkEditor({
+  rows,
+  children,
+  close,
+  saved,
+}: {
+  rows: CmsItem[]
+  children: CmsItem[]
+  close: () => void
+  saved: (message: string) => void
+}) {
+  const [enabled, setEnabled] = useState<string[]>([])
+  const [values, setValues] = useState<Record<string, string>>({ source: 'teacher' })
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  function change(key: string, value: string) {
+    setValues((old) => ({ ...old, [key]: value }))
+  }
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    if (busy || !enabled.length) return
+    setBusy(true)
+    setError('')
+    try {
+      const patch: Record<string, unknown> = {}
+      for (const key of enabled) {
+        const value = (values[key] || '').trim()
+        if (key === 'photographer') {
+          patch.photographerType = values.source
+          patch.photographerLabel = values.source === 'teacher' ? values.label?.trim() || '' : ''
+          patch.photographerId = values.source === 'child' ? values.author || '' : ''
+        } else if (key === 'themes') {
+          const themes = splitThemes(value)
+          patch.themes = themes
+          patch.theme = themes[0] || ''
+        } else if (key === 'visibility') patch[key] = value || 'private'
+        else if (key === 'featured' || key === 'downloadAllowed') patch[key] = value === 'yes'
+        else patch[key] = value
+      }
+      await runContentAction('cms_patch_items', {
+        p_kind: 'photo',
+        p_ids: rows.map((row) => row.id),
+        p_patch: patch,
+      })
+      saved('已将勾选的字段写入 ' + rows.length + ' 张照片的草稿。')
+    } catch (cause) {
+      setError(errorText(cause))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <ContentDialog title={'批量修改 ' + rows.length + ' 张照片'} close={close} busy={busy}>
+      <form onSubmit={submit}>
+        <fieldset disabled={busy} className="cms-bulk-fields">
+          <p>勾选要统一修改的字段。可选字段留空将清除原值。</p>
+          {fields.map(([key, label]) => (
+            <div key={key}>
+              <label className="cms-check">
+                <input
+                  type="checkbox"
+                  checked={enabled.includes(key)}
+                  onChange={(e) =>
+                    setEnabled(e.target.checked ? [...enabled, key] : enabled.filter((v) => v !== key))
+                  }
+                />
+                {label}
+              </label>
+              {enabled.includes(key) &&
+                (key === 'photographer' ? (
+                  <div className="cms-inline-inputs">
+                    <select
+                      aria-label="统一摄影来源"
+                      value={values.source}
+                      onChange={(e) => change('source', e.target.value)}
+                    >
+                      <option value="teacher">周老师的镜头</option>
+                      <option value="child">小小摄影师</option>
+                    </select>
+                    {values.source === 'teacher' ? (
+                      <input
+                        aria-label="统一摄影署名"
+                        placeholder="老师署名"
+                        value={values.label || ''}
+                        onChange={(e) => change('label', e.target.value)}
+                      />
+                    ) : (
+                      <select
+                        aria-label="统一摄影者"
+                        value={values.author || ''}
+                        onChange={(e) => change('author', e.target.value)}
+                      >
+                        <option value="">未指定</option>
+                        {children.map((row) => (
+                          <option key={row.id} value={row.id}>
+                            {labelOf(row)}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+                ) : key === 'teacherGroup' ? (
+                  <select
+                    aria-label={label + '的新值'}
+                    value={values[key] || ''}
+                    onChange={(e) => change(key, e.target.value)}
+                  >
+                    <option value="">未分类</option>
+                    {Object.entries(photoGroups).map(([value, name]) => (
+                      <option key={value} value={value}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                ) : key === 'visibility' ? (
+                  <select
+                    aria-label={label + '的新值'}
+                    value={values[key] || 'private'}
+                    onChange={(e) => change(key, e.target.value)}
+                  >
+                    <option value="private">私密 · 立即撤回公开版本</option>
+                    <option value="public">可在授权确认后发布</option>
+                  </select>
+                ) : key === 'featured' || key === 'downloadAllowed' ? (
+                  <select
+                    aria-label={label + '的新值'}
+                    value={values[key] || 'no'}
+                    onChange={(e) => change(key, e.target.value)}
+                  >
+                    <option value="no">关闭</option>
+                    <option value="yes">开启</option>
+                  </select>
+                ) : (
+                  <input
+                    aria-label={label + '的新值'}
+                    type={key === 'takenAt' ? 'date' : 'text'}
+                    required={key === 'takenAt'}
+                    value={values[key] || ''}
+                    onChange={(e) => change(key, e.target.value)}
+                  />
+                ))}
+            </div>
+          ))}
+        </fieldset>
+        {error && (
+          <p className="cms-record-error" role="alert">
+            {error}
+          </p>
+        )}
+        <footer>
+          <button type="button" disabled={busy} onClick={close}>
+            取消
+          </button>
+          <button className="cms-primary" disabled={busy || !enabled.length}>
+            {busy ? '正在保存…' : '保存所选字段'}
+          </button>
+        </footer>
+      </form>
+    </ContentDialog>
+  )
+}

@@ -37,3 +37,9 @@ npm run test:browser
 Depth Scroll Effects 的距离和焦带算法，及 Atmospheric Depth Gallery 的环境着色器按 MIT 许可改造使用。展厅采用 GSAP Flip 的公开接口。随站发布的版权声明见下方目录，案例的许可差异另有记录。 [许可证](public/licenses) · [源码核查](docs/v3-reference.md#下载与许可)
 
 公开查询、发布时间、轻量图源、授权昵称及下载开关共用同一份档案。[公开摄影档案与 CMS 接入](docs/public-catalog.md)
+
+## 摄影档案后台
+
+管理后台独立发布在 `/admin/`。使用 Supabase Auth、PostgreSQL、私有 Storage 和公开档案 Edge Function。首次开通、管理员绑定、批量上传、首页换图、发布和数据恢复见 [后台使用手册](docs/cms-setup.md)。V3.1.1 的代码与资源保存在 `pre-v3.2` 标签。
+
+V3.2 后台的真实服务测试、界面截图及云端验收范围见 [验收记录](docs/cms-verification.md)。
