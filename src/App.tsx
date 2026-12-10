@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
-import { Mail, Menu, X, ArrowUp } from 'lucide-react'
-import { Sunmark } from './components/Sunmark'
+import { ArrowUpRight, Menu, X, ArrowUp } from 'lucide-react'
+import { FolioMark } from './components/FolioMark'
 import { HomePage } from './pages/Home'
 import { TeacherPage, YoungPage } from './pages/Galleries'
 import { AlbumsPage, AlbumPage, GrowthPage, ChildPage } from './pages/Archives'
@@ -9,7 +9,7 @@ import { AlbumsPage, AlbumPage, GrowthPage, ChildPage } from './pages/Archives'
 const navigation = [['/', '首页'], ['/teacher', '周老师的镜头'], ['/young-photographers', '小小摄影师'], ['/albums', '时光相册'], ['/growth', '成长小册']]
 
 function Brand() {
-  return <Link className="brand" to="/" aria-label="童年有光 首页"><Sunmark/><span><strong>童年有光</strong><small>Childhood in Light</small></span></Link>
+  return <Link className="brand" to="/" aria-label="童年有光 首页"><FolioMark/><span><strong>童年有光</strong><small>Childhood in Light</small></span></Link>
 }
 
 export default function App() {
@@ -35,7 +35,7 @@ export default function App() {
       <nav aria-label="主导航" className={menuOpen ? 'main-nav open' : 'main-nav'} id="main-nav">
         {navigation.map(([url, name]) => <NavLink key={url} to={url} end={url === '/'} onClick={() => setMenuOpen(false)}>{name}</NavLink>)}
       </nav>
-      <div className="header-actions"><Link className="letter-link" to="/#future" onClick={() => document.getElementById('future')?.scrollIntoView()}><Mail size={16} strokeWidth={1.5}/>写给未来</Link>
+      <div className="header-actions"><Link className="letter-link" to="/#future" onClick={() => document.getElementById('future')?.scrollIntoView()}>写给未来<ArrowUpRight size={16} strokeWidth={1.5}/></Link>
       <button type="button" className="mobile-menu" aria-label={menuOpen ? '关闭导航' : '打开导航'} aria-expanded={menuOpen} aria-controls="main-nav" onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X/> : <Menu/>}</button></div>
     </div></header>
     <main id="main-content" tabIndex={-1}>

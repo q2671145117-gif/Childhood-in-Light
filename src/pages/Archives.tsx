@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, Camera } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowUpRight } from 'lucide-react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { PhotoGallery } from '../components/PhotoGallery'
 import { albums, children, getAlbum, getChild, getPhoto, photosByChild, photosForAlbum, photosForChild } from '../data'
@@ -50,21 +50,14 @@ const formatDay = (date: string) => {
 }
 const weekDay = new Intl.DateTimeFormat('zh-CN', { weekday: 'long', timeZone: 'UTC' })
 
-function ArchiveHeader({ title, english, text }: { title: string; english: string; text: string }) {
-  return <header className="arc-heading">
-    <p className="arc-english" lang="en">{english}</p>
-    <h1>{title}</h1>
-    <p className="arc-intro">{text}</p>
-  </header>
-}
-
 function ArchiveBack({ to, children: label }: { to: string; children: string }) {
   return <Link className="arc-back" to={to}><ArrowLeft size={16} aria-hidden="true"/>{label}</Link>
 }
 
 function MissingPage({ album }: { album: boolean }) {
   return <div className="arc-page page-wrap">
-    <ArchiveHeader title={album ? '找不到这本相册' : '找不到这本成长小册'} english="Page missing" text="这一页可能已经搬走了，可以回到目录再翻一翻。"/>
+    <h1>{album ? '找不到这本相册' : '找不到这本成长小册'}</h1>
+    <p className="arc-intro">这一页可能已经搬走了，可以回到目录再翻一翻。</p>
     <ArchiveBack to={album ? '/albums' : '/growth'}>{album ? '回到时光相册' : '回到成长小册'}</ArchiveBack>
   </div>
 }
@@ -84,9 +77,19 @@ export function AlbumsPage() {
     if (!months.has(month)) months.set(month, [])
     months.get(month)!.push({ album, cover, count: selected.length })
   }
-  return <div className="arc-page page-wrap">
-    <ArchiveHeader title="时光相册" english="The photo archive" text="沿着拍下照片的日子，翻回那一天。"/>
-    <SourceSwitch {...controls}/>
+  const yearRange = [...years.keys()].reverse()
+  return <div className="arc-page arc-catalogue page-wrap">
+    <header className="arc-catalogue-head">
+      <div className="arc-range" aria-label="拍摄年份">
+        <span>{yearRange[0]}</span>{yearRange.length > 1 && <><i aria-hidden="true">—</i><span>{yearRange.at(-1)}</span></>}
+      </div>
+      <h1>时光相册</h1>
+      <p>沿着拍下照片的日子，<br/>翻回那一天。</p>
+    </header>
+    <div className="arc-gallery-bar">
+      <SourceSwitch {...controls}/>
+      <span>按拍摄日归档</span>
+    </div>
     {years.size ? <div className="arc-index-layout">
       <nav className="arc-index" aria-label="按年月跳转">
         <span className="arc-index-label">按年月翻阅 <ArrowDown size={13} aria-hidden="true"/></span>
@@ -108,15 +111,20 @@ export function AlbumsPage() {
         {[...years].map(([year, months]) => <section className="arc-year" key={year} id={'year-' + year}>
           <h2>{year}<small>年</small></h2>
           {[...months].map(([month, rows]) => <section key={month} className="arc-month" id={'month-' + year + '-' + month}>
-            <h3><span/>{Number(month)} 月</h3>
+            <h3>{Number(month)} 月</h3>
             {rows.map(({album, cover, count}) => <Link key={album.id} to={'/albums/' + album.id + sourceSearch(controls.source)} className="arc-album-link">
-              <img className="arc-album-cover" src={cover.src} alt={cover.alt} width={cover.width} height={cover.height} loading="lazy"/>
-              <div className="arc-album-summary">
-                <time dateTime={album.date}>{album.date.replaceAll('-', '.')} <span>／</span> {weekDay.format(new Date(album.date + 'T12:00:00Z'))}</time>
-                <h4>{album.title}</h4>
-                <span className="arc-count"><Camera size={14} aria-hidden="true"/>{count} 张照片</span>
+              <div className="arc-day">
+                <time dateTime={album.date} aria-label={formatDay(album.date)}>{album.date.slice(-2)}</time>
+                <span>{weekDay.format(new Date(album.date + 'T12:00:00Z'))}</span>
               </div>
-              <ArrowUpRight size={22} className="arc-row-arrow" aria-hidden="true"/>
+              <div className="arc-index-photo">
+                <img src={cover.src} alt={cover.alt} width={cover.width} height={cover.height} loading="lazy"/>
+              </div>
+              <div className="arc-album-summary">
+                <h4>{album.title}</h4>
+                <p>{album.story}</p>
+                <span>{count} 张照片 <ArrowUpRight size={17} aria-hidden="true"/></span>
+              </div>
             </Link>)}
           </section>)}
         </section>)}
@@ -130,30 +138,52 @@ export function AlbumPage() {
   const controls = useSource()
   if (!album) return <MissingPage album/>
   const selected = sourcePhotos(album.id, controls.source)
-  return <div className="arc-page page-wrap">
+  const cover = selected.find(photo => photo.id === album.coverId) ?? selected[0]
+  const gallery = cover && selected.length > 1
+    ? [...selected.filter(photo => photo.id !== cover.id), cover]
+    : selected
+  return <div className="arc-page arc-issue page-wrap">
     <ArchiveBack to={'/albums' + sourceSearch(controls.source)}>时光相册</ArchiveBack>
-    <header className="arc-heading arc-detail-heading">
-      <time className="arc-english" dateTime={album.date}>{formatDay(album.date)} · {weekDay.format(new Date(album.date + 'T12:00:00Z'))}</time>
-      <h1>{album.title}</h1>
-      <p className="arc-intro">{album.story}</p>
+    <header className="arc-issue-head">
+      <time className="arc-datestamp" dateTime={album.date} aria-label={formatDay(album.date)}>
+        <span>{album.date.slice(0,4)}</span>
+        <strong>{album.date.slice(5).replace('-', '.')}</strong>
+        <span>{weekDay.format(new Date(album.date + 'T12:00:00Z'))}</span>
+      </time>
+      <div className="arc-issue-copy">
+        <h1>{album.title}</h1>
+        <p>{album.story}</p>
+      </div>
+      {cover && selected.length > 1 && <figure className="arc-issue-cover">
+        <img src={cover.src} alt={cover.alt} width={cover.width} height={cover.height}/>
+        <figcaption>封面 · {cover.title}</figcaption>
+      </figure>}
     </header>
-    <div className="arc-gallery-bar"><SourceSwitch {...controls}/><p aria-live="polite">{selected.length} 张照片</p></div>
-    {selected.length ? <PhotoGallery photos={selected}/> : <p className="arc-empty">这一天还没有收录{controls.source === 'teacher' ? '老师' : '孩子'}拍摄的照片。<button onClick={() => controls.setSource('all')}>查看当天全部照片</button></p>}
+    <div className="arc-gallery-bar"><SourceSwitch {...controls}/><span aria-live="polite">{selected.length} 张照片</span></div>
+    {selected.length ? <PhotoGallery photos={gallery}/> : <p className="arc-empty">这一天还没有收录{controls.source === 'teacher' ? '老师' : '孩子'}拍摄的照片。<button onClick={() => controls.setSource('all')}>查看当天全部照片</button></p>}
   </div>
 }
 
 export function GrowthPage() {
-  return <div className="arc-page page-wrap">
-    <ArchiveHeader title="成长小册" english="Growing journals" text="一人一本，把日子里小小的勇气、愿望和友谊收好。"/>
-    <div className="arc-book-grid">
-      {children.map(child => {
-        const cover = getPhoto(child.coverId)
-        return <Link to={'/growth/' + child.id} key={child.id} className="arc-book">
-          {cover && <div className="arc-book-image"><img src={cover.src} alt={cover.alt} width={cover.width} height={cover.height} loading="lazy"/></div>}
-          <div className="arc-book-name"><h2>{child.name}</h2><ArrowUpRight size={22} aria-hidden="true"/></div>
-          <p>“{child.wish}”</p>
-        </Link>
-      })}
+  return <div className="journal-library">
+    <div className="page-wrap">
+      <header className="journal-library-head">
+        <h1>成长小册</h1>
+        <p>一人一本，把日子里小小的勇气、愿望和友谊收好。</p>
+      </header>
+      <div className="journal-shelf">
+        {children.map(child => {
+          const cover = getPhoto(child.coverId)
+          return <article key={child.id} className="journal-edition">
+            <Link to={'/growth/' + child.id} className="journal-cover" aria-label={'翻开' + child.name + '的成长小册'}>
+              <h2>{child.name}</h2>
+              {cover && <img src={cover.src} alt={cover.alt} width={cover.width} height={cover.height}/>}
+              <span className="journal-cover-foot">成长手记 <ArrowUpRight size={18} aria-hidden="true"/></span>
+            </Link>
+            <p className="journal-caption">“{child.wish}”</p>
+          </article>
+        })}
+      </div>
     </div>
   </div>
 }
@@ -164,29 +194,37 @@ export function ChildPage() {
   const cover = getPhoto(child.coverId)
   const ownWorks = photosByChild(child.id)
   const related = photosForChild(child.id)
-  return <div className="arc-page page-wrap">
+  const frontispiece = ownWorks[0]
+  return <div className={children.indexOf(child) % 2 ? 'arc-page journal-entry journal-clay page-wrap' : 'arc-page journal-entry page-wrap'}>
     <ArchiveBack to="/growth">成长小册</ArchiveBack>
-    <header className="arc-child-lead">
-      {cover && <img className="arc-child-cover" src={cover.src} alt={cover.alt} width={cover.width} height={cover.height}/>}
-      <div>
-        <span className="arc-english" lang="en">A growing journal</span>
-        <h1>{child.name}的成长小册</h1>
-        <dl className="arc-wishes">
+    <header className="journal-spread">
+      <div className="journal-verso">
+        {cover && <figure>
+          <img src={cover.src} alt={cover.alt} width={cover.width} height={cover.height}/>
+          <figcaption>{cover.title}<time dateTime={cover.takenAt}>{cover.takenAt.replaceAll('-', '.')}</time></figcaption>
+        </figure>}
+      </div>
+      <div className="journal-recto">
+        <h1><strong>{child.name}</strong><span>的成长小册</span></h1>
+        <dl className="journal-wishes">
           <dt>今天的小愿望</dt><dd>{child.wish}</dd>
           <dt>写给未来的一句话</dt><dd>{child.letter}</dd>
         </dl>
-        {ownWorks.length > 0 && <Link className="arc-works" to={'/young-photographers?photographer=' + encodeURIComponent(child.id)}>
-          <Camera size={17} aria-hidden="true"/> 看{child.name}拍的照片 <ArrowRight size={16} aria-hidden="true"/>
-        </Link>}
       </div>
     </header>
-    <section className="arc-notes">
-      <h2><BookOpen size={22} strokeWidth={1.4} aria-hidden="true"/>成长手记</h2>
-      <ol>{[...child.entries].sort((a, b) => a.date.localeCompare(b.date)).map(entry => <li key={entry.date + entry.text}>
-        <time dateTime={entry.date}>{entry.date.replaceAll('-', '.')}</time><p>{entry.text}</p>
-      </li>)}</ol>
+    <section className="journal-notes">
+      <div>
+        <h2>成长手记</h2>
+        <ol>{[...child.entries].sort((a, b) => a.date.localeCompare(b.date)).map(entry => <li key={entry.date + entry.text}>
+          <time dateTime={entry.date}>{entry.date.replaceAll('-', '.')}</time><p>{entry.text}</p>
+        </li>)}</ol>
+      </div>
+      {frontispiece && <Link className="journal-authored" to={'/young-photographers?photographer=' + encodeURIComponent(child.id)}>
+        <img src={frontispiece.src} alt={frontispiece.alt} width={frontispiece.width} height={frontispiece.height} loading="lazy"/>
+        <span>看{child.name}拍的照片 <ArrowUpRight size={18} aria-hidden="true"/></span>
+      </Link>}
     </section>
-    <section className="arc-child-pictures">
+    <section className="journal-pictures">
       <h2>照片里的{child.name}</h2>
       <PhotoGallery photos={related}/>
     </section>

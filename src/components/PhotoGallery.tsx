@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, Maximize2, X } from 'lucide-react'
+import { ArrowUpRight, ArrowLeft, ArrowRight, Expand, Maximize2, Minimize2, X } from 'lucide-react'
 import { getChild, photographerName, type Photo } from '../data'
 import './gallery.css'
 
@@ -15,6 +15,9 @@ function PhotoViewer({ photos, initialId, onClose }: {
   onClose: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const surface = useRef<HTMLDivElement>(null)
+  const closeButton = useRef<HTMLButtonElement>(null)
+  const [immersive, setImmersive] = useState(false)
   const swipeStart = useRef<{ x: number; y: number } | null>(null)
   const [activeId, setActiveId] = useState(initialId)
   const index = Math.max(0, photos.findIndex(photo => photo.id === activeId))
@@ -28,6 +31,7 @@ function PhotoViewer({ photos, initialId, onClose }: {
     const before = document.activeElement instanceof HTMLElement ? document.activeElement : null
     const previousOverflow = document.body.style.overflow
     modal?.showModal()
+    closeButton.current?.focus({ preventScroll: true })
     document.body.style.overflow = 'hidden'
     return () => {
       modal?.close()
@@ -35,6 +39,24 @@ function PhotoViewer({ photos, initialId, onClose }: {
       before?.focus({ preventScroll: true })
     }
   }, [])
+
+  useEffect(() => {
+    function syncFullscreen() { setImmersive(document.fullscreenElement === surface.current) }
+    document.addEventListener('fullscreenchange', syncFullscreen)
+    return () => document.removeEventListener('fullscreenchange', syncFullscreen)
+  }, [])
+
+  async function toggleImmersive() {
+    if (document.fullscreenElement === surface.current) {
+      await document.exitFullscreen()
+    } else if (immersive) {
+      setImmersive(false)
+    } else {
+      setImmersive(true)
+      // Embedded browsers can deny native fullscreen; the photo still fills the dialog.
+      if (surface.current?.requestFullscreen) await surface.current.requestFullscreen().catch(() => {})
+    }
+  }
 
   function move(delta: number) {
     setActiveId(photos[(index + photos.length + delta) % photos.length].id)
@@ -49,39 +71,46 @@ function PhotoViewer({ photos, initialId, onClose }: {
           move(event.key === 'ArrowLeft' ? -1 : 1)
         }
       }}>
-      <div className="photo-viewer-toolbar">
-        <span className="photo-position" aria-live="polite">{String(index + 1).padStart(2, '0')} <i>/</i> {String(photos.length).padStart(2, '0')}</span>
-        <button autoFocus type="button" className="photo-viewer-btn" onClick={onClose} aria-label="关闭照片"><X size={23} /></button>
-      </div>
-      <div className="photo-stage"
-        onTouchStart={event => {
-          const point = event.touches[0]
-          swipeStart.current = event.touches.length === 1 ? { x: point.clientX, y: point.clientY } : null
-        }}
-        onTouchEnd={event => {
-          const start = swipeStart.current
-          swipeStart.current = null
-          if (!start || !multiple || event.touches.length > 0) return
-          const dx = event.changedTouches[0].clientX - start.x
-          const dy = event.changedTouches[0].clientY - start.y
-          if (Math.abs(dx) > 60 && Math.abs(dx) > 1.5 * Math.abs(dy)) move(dx < 0 ? 1 : -1)
-        }}
-        onTouchCancel={() => { swipeStart.current = null }}>
-        {multiple && <button className="photo-viewer-btn photo-prev" type="button" aria-label="上一张" onClick={() => move(-1)}><ChevronLeft /></button>}
-        <img key={photo.id} src={photo.src} alt={photo.alt} />
-        {multiple && <button className="photo-viewer-btn photo-next" type="button" aria-label="下一张" onClick={() => move(1)}><ChevronRight /></button>}
-      </div>
-      <div className="photo-viewer-details" aria-live="polite">
-        <div>
-          <div className="photo-viewer-meta"><time dateTime={photo.takenAt}>{photo.takenAt.replaceAll('-', '.')}</time><span>{photo.theme}</span></div>
-          <h2>{photo.title}</h2>
-          <p>{photo.story}</p>
+      <div ref={surface} className={'photo-viewer-surface' + (immersive ? ' is-immersive' : '')}>
+        <div className="photo-viewer-toolbar">
+          <span className="photo-position" aria-live="polite">{String(index + 1).padStart(2, '0')} <i>/</i> {String(photos.length).padStart(2, '0')}</span>
+          <div className="photo-viewer-actions">
+            <button type="button" className="photo-viewer-btn" onClick={toggleImmersive} aria-pressed={immersive} aria-label={immersive ? '退出全屏欣赏' : '全屏欣赏'}>
+              {immersive ? <Minimize2 size={20}/> : <Expand size={20}/>}
+            </button>
+            <button ref={closeButton} type="button" className="photo-viewer-btn" onClick={onClose} aria-label="关闭照片"><X size={22} /></button>
+          </div>
         </div>
-        <dl className="photo-byline">
-          <div><dt>{photo.photographerType === 'child' ? '小摄影师' : '摄影者'}</dt><dd>{photographerName(photo)}</dd></div>
-          {creator && <div><dt>作品创作者</dt><dd>{creator.name}</dd></div>}
-          {subjects.length > 0 && <div><dt>镜头里</dt><dd>{subjects.join('、')}</dd></div>}
-        </dl>
+        <div className="photo-stage"
+          onTouchStart={event => {
+            const point = event.touches[0]
+            swipeStart.current = event.touches.length === 1 ? { x: point.clientX, y: point.clientY } : null
+          }}
+          onTouchEnd={event => {
+            const start = swipeStart.current
+            swipeStart.current = null
+            if (!start || !multiple || event.touches.length > 0) return
+            const dx = event.changedTouches[0].clientX - start.x
+            const dy = event.changedTouches[0].clientY - start.y
+            if (Math.abs(dx) > 60 && Math.abs(dx) > 1.5 * Math.abs(dy)) move(dx < 0 ? 1 : -1)
+          }}
+          onTouchCancel={() => { swipeStart.current = null }}>
+          {multiple && <button className="photo-viewer-btn photo-prev" type="button" aria-label="上一张" onClick={() => move(-1)}><ArrowLeft size={22} /></button>}
+          <img key={photo.id} src={photo.src} alt={photo.alt} />
+          {multiple && <button className="photo-viewer-btn photo-next" type="button" aria-label="下一张" onClick={() => move(1)}><ArrowRight size={22} /></button>}
+        </div>
+        <div className="photo-viewer-details" aria-live="polite">
+          <div>
+            <div className="photo-viewer-meta"><time dateTime={photo.takenAt}>{photo.takenAt.replaceAll('-', '.')}</time><span>{photo.theme}</span></div>
+            <h2>{photo.title}</h2>
+            <p>{photo.story}</p>
+          </div>
+          <dl className="photo-byline">
+            <div><dt>{photo.photographerType === 'child' ? '小摄影师' : '摄影者'}</dt><dd>{photographerName(photo)}</dd></div>
+            {creator && <div><dt>作品创作者</dt><dd>{creator.name}</dd></div>}
+            {subjects.length > 0 && <div><dt>镜头里</dt><dd>{subjects.join('、')}</dd></div>}
+          </dl>
+        </div>
       </div>
     </dialog>
   )
@@ -93,7 +122,7 @@ export function PhotoGallery({ photos }: { photos: Photo[] }) {
   return (
     <>
       <ul className="photo-wall">
-        {photos.map(photo => (
+        {photos.map((photo, index) => (
           <li key={photo.id} className="photo-tile">
             <button className="photo-tile-button" aria-label={`放大查看《${photo.title}》`} type="button" onClick={() => setOpenId(photo.id)}>
               <span className="photo-tile-image">
@@ -101,7 +130,11 @@ export function PhotoGallery({ photos }: { photos: Photo[] }) {
                 <span className="photo-zoom-mark" aria-hidden="true"><Maximize2 size={17} /></span>
               </span>
               <span className="photo-tile-caption">
-                <span className="photo-tile-title">{photo.title}</span>
+                <span className="photo-title-line">
+                  <span className="photo-plate" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
+                  <span className="photo-tile-title">{photo.title}</span>
+                  <ArrowUpRight className="photo-caption-arrow" aria-hidden="true" size={16}/>
+                </span>
                 <span className="photo-caption-meta"><span>{credit(photo)}</span><time dateTime={photo.takenAt}>{photo.takenAt.replaceAll('-', '.')}</time></span>
               </span>
             </button>

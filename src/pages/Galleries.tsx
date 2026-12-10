@@ -1,13 +1,30 @@
-import { Camera, ChevronDown, RotateCcw } from 'lucide-react'
+import { ChevronDown, RotateCcw } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { children, photos, themes } from '../data'
 import { PhotoGallery } from '../components/PhotoGallery'
 
-function GalleryHeading({ young }: { young?: boolean }) {
-  return <header className="collection-heading">
-    <p className="collection-kicker" lang="en"><Camera aria-hidden="true" size={17} strokeWidth={1.5} />{young ? 'LITTLE PHOTOGRAPHERS' : 'THROUGH THE TEACHER’S LENS'}</p>
-    <h1>{young ? '小小摄影师' : '周老师的镜头'}</h1>
-    <p className="collection-intro">{young ? '把相机交给孩子，看看他们眼里的世界。' : '从一个眼神，到一场奔跑。收藏孩子们自在生长的模样。'}</p>
+function TeacherHeading() {
+  const years = photos.filter(photo => photo.photographerType === 'teacher' && photo.featured)
+    .map(photo => photo.takenAt.slice(0, 4)).sort()
+  return <header className="teacher-heading">
+    <div><h1>周老师的镜头</h1><p>从一个眼神，到一场奔跑。收藏孩子们自在生长的模样。</p></div>
+    {years.length > 0 && <span className="teacher-years" aria-label="拍摄年份">
+      {years[0]}<i aria-hidden="true">—</i>{years[years.length - 1]}
+    </span>}
+  </header>
+}
+
+function YoungHeading() {
+  const opening = photos.find(photo => photo.id === 'cosmos')
+  return <header className="young-heading">
+    <div className="young-title-block">
+      <h1 aria-label="小小摄影师">小<span>小</span>摄影师</h1>
+      <p>把相机交给孩子，看看他们眼里的世界。</p>
+    </div>
+    {opening && <figure className="young-note">
+      <blockquote>“{opening.story}”</blockquote>
+      <figcaption>《{opening.title}》／{children.find(child => child.id === opening.photographerId)?.name}</figcaption>
+    </figure>}
   </header>
 }
 
@@ -19,8 +36,8 @@ export function TeacherPage() {
   const [params, setParams] = useSearchParams()
   const selected = params.get('theme') || ''
   const visible = photos.filter(photo => photo.photographerType === 'teacher' && photo.featured && (!selected || photo.theme === selected))
-  return <div className="page-wrap collection-page">
-    <GalleryHeading />
+  return <div className="exhibition teacher-exhibition"><div className="page-wrap collection-page">
+    <TeacherHeading />
     <div className="collection-toolbar">
       <div className="collection-tabs" aria-label="按摄影主题筛选" role="group">
         {['', ...themes].map(theme => <button key={theme} type="button" aria-pressed={theme === selected} onClick={() => setParams(theme ? {theme} : {}, {preventScrollReset:true})}>{theme || '全部作品'}</button>)}
@@ -28,7 +45,7 @@ export function TeacherPage() {
       <Count total={visible.length} />
     </div>
     <PhotoGallery photos={visible} />
-  </div>
+  </div></div>
 }
 
 function FilterSelect({ label, allLabel, value, options, change }: {
@@ -66,8 +83,8 @@ export function YoungPage() {
     else next.delete(key)
     setParams(next, { preventScrollReset: true })
   }
-  return <div className="page-wrap collection-page young-page">
-    <GalleryHeading young />
+  return <div className="exhibition young-exhibition"><div className="page-wrap collection-page young-page">
+    <YoungHeading />
     <div className="collection-toolbar collection-young-toolbar">
       <div className="collection-filters">
         <FilterSelect label="小摄影师" allLabel="全部孩子" value={photographer} options={children.filter(child => childPhotos.some(photo => photo.photographerId === child.id)).map(child => ({value:child.id,label:child.name}))} change={value => setFilter('photographer', value)} />
@@ -78,5 +95,5 @@ export function YoungPage() {
       <Count total={visible.length} />
     </div>
     {visible.length ? <PhotoGallery photos={visible} /> : <p className="photo-empty">这个筛选组合还没有作品。可以更换条件，或清除筛选查看全部照片。</p>}
-  </div>
+  </div></div>
 }

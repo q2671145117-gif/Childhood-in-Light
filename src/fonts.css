@@ -1,0 +1,7 @@
+@font-face {
+  font-family: "Folio Song";
+  src: url("./assets/fonts/folio-song.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 200 900;
+  font-display: swap;
+}
