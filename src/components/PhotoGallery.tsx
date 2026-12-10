@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
+import { changeView, visiblePhoto } from './photoMotion'
 import { ArrowUpRight, ArrowLeft, ArrowRight, Expand, Maximize2, Minimize2, X } from 'lucide-react'
 import { getChild, photographerName, type Photo } from '../data'
 import './gallery.css'
@@ -9,14 +11,24 @@ function credit(photo: Photo) {
     : photographerName(photo)
 }
 
-function PhotoViewer({ photos, initialId, onClose }: {
+export function openPhotoViewer(opener: HTMLElement, open: () => void) {
+  const source = opener.querySelector<HTMLImageElement>('img[data-photo-transition]')
+  opener.focus({ preventScroll: true })
+  changeView(source, () => {
+    flushSync(open)
+    return document.querySelector<HTMLImageElement>('dialog.photo-viewer[open] .photo-stage img')
+  })
+}
+
+export function PhotoViewer({ photos, initialId, onClose }: {
   photos: Photo[]
   initialId: string
-  onClose: () => void
+  onClose: (currentPhotoId: string) => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const surface = useRef<HTMLDivElement>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
+  const opener = useRef<HTMLElement | null>(null)
   const [immersive, setImmersive] = useState(false)
   const swipeStart = useRef<{ x: number; y: number } | null>(null)
   const [activeId, setActiveId] = useState(initialId)
@@ -26,9 +38,10 @@ function PhotoViewer({ photos, initialId, onClose }: {
   const subjects = photo.subjectIds.map(id => getChild(id)?.name).filter(Boolean)
   const multiple = photos.length > 1
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const modal = dialog.current
     const before = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    opener.current = before
     const previousOverflow = document.body.style.overflow
     modal?.showModal()
     closeButton.current?.focus({ preventScroll: true })
@@ -58,13 +71,24 @@ function PhotoViewer({ photos, initialId, onClose }: {
     }
   }
 
+  function close() {
+    const print = dialog.current?.querySelector<HTMLImageElement>('.photo-stage img') ?? null
+    changeView(print, () => {
+      const previousOpener = opener.current
+      flushSync(() => onClose(photo.id))
+      const target = (previousOpener?.isConnected && visiblePhoto(photo.id, previousOpener)) || visiblePhoto(photo.id)
+      if (!previousOpener?.isConnected) target?.closest('button')?.focus({ preventScroll: true })
+      return target
+    })
+  }
+
   function move(delta: number) {
     setActiveId(photos[(index + photos.length + delta) % photos.length].id)
   }
 
   return (
     <dialog ref={dialog} className="photo-viewer" aria-label="照片放大浏览"
-      onCancel={event => { event.preventDefault(); onClose() }}
+      onCancel={event => { event.preventDefault(); close() }}
       onKeyDown={event => {
         if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
           event.preventDefault()
@@ -78,7 +102,7 @@ function PhotoViewer({ photos, initialId, onClose }: {
             <button type="button" className="photo-viewer-btn" onClick={toggleImmersive} aria-pressed={immersive} aria-label={immersive ? '退出全屏欣赏' : '全屏欣赏'}>
               {immersive ? <Minimize2 size={20}/> : <Expand size={20}/>}
             </button>
-            <button ref={closeButton} type="button" className="photo-viewer-btn" onClick={onClose} aria-label="关闭照片"><X size={22} /></button>
+            <button ref={closeButton} type="button" className="photo-viewer-btn" onClick={close} aria-label="关闭照片"><X size={22} /></button>
           </div>
         </div>
         <div className="photo-stage"
@@ -96,7 +120,10 @@ function PhotoViewer({ photos, initialId, onClose }: {
           }}
           onTouchCancel={() => { swipeStart.current = null }}>
           {multiple && <button className="photo-viewer-btn photo-prev" type="button" aria-label="上一张" onClick={() => move(-1)}><ArrowLeft size={22} /></button>}
-          <img key={photo.id} src={photo.src} alt={photo.alt} />
+          <div className="photo-stage-frame">
+            <img key={photo.id} data-photo-transition={photo.id} src={photo.src} alt={photo.alt}
+              style={{ aspectRatio: `${photo.width} / ${photo.height}`, width: `min(100cqw, calc(100cqh * ${photo.width / photo.height}))` }}/>
+          </div>
           {multiple && <button className="photo-viewer-btn photo-next" type="button" aria-label="下一张" onClick={() => move(1)}><ArrowRight size={22} /></button>}
         </div>
         <div className="photo-viewer-details" aria-live="polite">
@@ -124,9 +151,9 @@ export function PhotoGallery({ photos }: { photos: Photo[] }) {
       <ul className="photo-wall">
         {photos.map((photo, index) => (
           <li key={photo.id} className="photo-tile">
-            <button className="photo-tile-button" aria-label={`放大查看《${photo.title}》`} type="button" onClick={() => setOpenId(photo.id)}>
+            <button className="photo-tile-button" aria-label={`放大查看《${photo.title}》`} type="button" onClick={event => openPhotoViewer(event.currentTarget, () => setOpenId(photo.id))}>
               <span className="photo-tile-image">
-                <img src={photo.src} alt={photo.alt} width={photo.width} height={photo.height} loading="lazy" decoding="async" />
+                <img data-photo-transition={photo.id} src={photo.src} alt={photo.alt} width={photo.width} height={photo.height} loading="lazy" decoding="async" />
                 <span className="photo-zoom-mark" aria-hidden="true"><Maximize2 size={17} /></span>
               </span>
               <span className="photo-tile-caption">

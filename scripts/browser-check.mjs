@@ -69,6 +69,27 @@ try {
   assert.notEqual(await cover.locator('img[data-cover-photo]').getAttribute('src'), firstCover)
   await cover.getByRole('button', {name:'上一张封面'}).click()
   assert.equal(await cover.locator('img[data-cover-photo]').getAttribute('src'), firstCover)
+  // The upright work must keep its original bounds both on the wall and after a viewer round trip.
+  const upright = photos.find(photo => photo.home && photo.height > photo.width)
+  assert.ok(upright, '主展包含竖幅日常照片')
+  await cover.getByRole('button', { name: '选择《' + upright.title + '》' }).click()
+  const activeWork = cover.locator('[data-cover-photo]')
+  const uprightBounds = await activeWork.evaluate(async image => {
+    await image.decode()
+    const { width, height } = image.getBoundingClientRect()
+    return { width, height, ratio: image.naturalWidth / image.naturalHeight }
+  })
+  assert.ok(uprightBounds.width > 0 && Math.abs(uprightBounds.width / uprightBounds.height - uprightBounds.ratio) < .005)
+  await cover.getByRole('button', {name: '放大查看《' + upright.title + '》'}).click()
+  const coverViewer = desktop.getByRole('dialog', {name: '照片放大浏览'})
+  await coverViewer.waitFor()
+  await desktop.keyboard.press('ArrowRight')
+  const lastWork = await coverViewer.locator('.photo-stage img').getAttribute('data-photo-transition')
+  assert.notEqual(lastWork, upright.id)
+  await desktop.keyboard.press('Escape')
+  await coverViewer.waitFor({ state: 'hidden' })
+  assert.equal(await activeWork.getAttribute('data-photo-transition'), lastWork)
+  assert.ok(await activeWork.evaluate(image => image.closest('button') === document.activeElement))
   await desktop.getByRole('link', {name:'写给未来', exact:true}).click()
   await desktop.waitForURL('**/#future')
   await desktop.waitForFunction(() => {

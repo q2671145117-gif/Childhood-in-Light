@@ -118,7 +118,7 @@ export function AlbumsPage() {
                 <span>{weekDay.format(new Date(album.date + 'T12:00:00Z'))}</span>
               </div>
               <div className="arc-index-photo">
-                <img src={cover.src} alt={cover.alt} width={cover.width} height={cover.height} loading="lazy"/>
+                <img data-photo-transition={cover.id} src={cover.src} alt={cover.alt} width={cover.width} height={cover.height} loading="lazy"/>
               </div>
               <div className="arc-album-summary">
                 <h4>{album.title}</h4>
@@ -155,7 +155,7 @@ export function AlbumPage() {
         <p>{album.story}</p>
       </div>
       {cover && selected.length > 1 && <figure className="arc-issue-cover">
-        <img src={cover.src} alt={cover.alt} width={cover.width} height={cover.height}/>
+        <img data-photo-transition={cover.id} src={cover.src} alt={cover.alt} width={cover.width} height={cover.height}/>
         <figcaption>封面 · {cover.title}</figcaption>
       </figure>}
     </header>
@@ -177,7 +177,7 @@ export function GrowthPage() {
           return <article key={child.id} className="journal-edition">
             <Link to={'/growth/' + child.id} className="journal-cover" aria-label={'翻开' + child.name + '的成长小册'}>
               <h2>{child.name}</h2>
-              {cover && <img src={cover.src} alt={cover.alt} width={cover.width} height={cover.height}/>}
+              {cover && <img data-photo-transition={cover.id} src={cover.src} alt={cover.alt} width={cover.width} height={cover.height}/>}
               <span className="journal-cover-foot">成长手记 <ArrowUpRight size={18} aria-hidden="true"/></span>
             </Link>
             <p className="journal-caption">“{child.wish}”</p>
@@ -200,7 +200,7 @@ export function ChildPage() {
     <header className="journal-spread">
       <div className="journal-verso">
         {cover && <figure>
-          <img src={cover.src} alt={cover.alt} width={cover.width} height={cover.height}/>
+          <img data-photo-transition={cover.id} src={cover.src} alt={cover.alt} width={cover.width} height={cover.height}/>
           <figcaption>{cover.title}<time dateTime={cover.takenAt}>{cover.takenAt.replaceAll('-', '.')}</time></figcaption>
         </figure>}
       </div>
@@ -220,7 +220,7 @@ export function ChildPage() {
         </li>)}</ol>
       </div>
       {frontispiece && <Link className="journal-authored" to={'/young-photographers?photographer=' + encodeURIComponent(child.id)}>
-        <img src={frontispiece.src} alt={frontispiece.alt} width={frontispiece.width} height={frontispiece.height} loading="lazy"/>
+        <img data-photo-transition={frontispiece.id} src={frontispiece.src} alt={frontispiece.alt} width={frontispiece.width} height={frontispiece.height} loading="lazy"/>
         <span>看{child.name}拍的照片 <ArrowUpRight size={18} aria-hidden="true"/></span>
       </Link>}
     </section>

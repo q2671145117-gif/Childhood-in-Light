@@ -1,0 +1,20 @@
+@keyframes page-leaves { to { opacity: 0; } }
+@keyframes page-arrives { from { opacity: 0; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition { pointer-events: none; }
+  ::view-transition-old(root) { animation: page-leaves 155ms ease-out both; }
+  ::view-transition-new(root) { animation: page-arrives 215ms ease-out both; }
+  ::view-transition-group(selected-print) {
+    animation-duration: 450ms;
+    animation-timing-function: cubic-bezier(.22,.65,.28,1);
+  }
+  ::view-transition-old(selected-print), ::view-transition-new(selected-print) {
+    height: 100%;
+    object-fit: contain;
+    mix-blend-mode: normal;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 0s; }
+}

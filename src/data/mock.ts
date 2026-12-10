@@ -32,16 +32,18 @@ const children: Child[] = [
 ]
 
 // 日期相册以拍摄日为 ID。封面、人物和摄影者都通过 ID 引用同一张照片。
-type Shot = Omit<Photo, 'src' | 'albumId' | 'width' | 'height'>
-function photo(shot: Shot): Photo {
-  const [width, height] = shot.id === 'hero' ? [1942, 809] : [768, 512]
+type Shot = Omit<Photo, 'src' | 'albumId' | 'width' | 'height'> & {
+  dimensions?: readonly [width: number, height: number]
+}
+
+function photo({ dimensions: [width, height] = [768, 512], ...shot }: Shot): Photo {
   const base = import.meta.env?.BASE_URL ?? '/'
   return { ...shot, width, height, src: `${base}photos/${shot.id}.webp`, albumId: shot.takenAt }
 }
 
 const photos: Photo[] = [
   photo({
-    id: 'hero', takenAt: '2025-06-01', photographerType: 'teacher', photographerId: 'zhou', subjectIds: ['amu'],
+    id: 'hero', dimensions: [1942, 809], takenAt: '2025-06-01', photographerType: 'teacher', photographerId: 'zhou', subjectIds: ['amu'],
     theme: '奔跑与游戏', featured: true, home: true, title: '把风装进翅膀',
     story: '小飞机还在手里，风已经从翅膀下穿了过去。这一刻，比起飞还要令人期待。', alt: '阳光照过草地，孩子举起一架模型飞机。',
   }),
@@ -69,6 +71,12 @@ const photos: Photo[] = [
     id: 'stream', takenAt: '2025-04-19', photographerType: 'teacher', photographerId: 'zhou', subjectIds: ['amu'],
     theme: '奔跑与游戏', featured: true, home: true, title: '往水里迈一步',
     story: '靴子试探着落下去，水纹从脚边一圈圈荡开。阿木回头说，原来这条小溪这么浅。', alt: '孩子穿着雨靴站在浅浅的溪水里。',
+  }),
+  photo({
+    id: 'rain-boots', dimensions: [768, 1152], takenAt: '2025-04-19', photographerType: 'teacher', photographerId: 'zhou', subjectIds: [],
+    theme: '日常生活', featured: false, home: true, title: '雨停以后',
+    story: '雨停了，门边的两只小靴子还沾着水。地上的光晃了一下，又安静下来。',
+    alt: '一双砖红色雨靴和一把合拢的米色雨伞靠在墙边，湿地面映着门外的光。',
   }),
   photo({
     id: 'boat', takenAt: '2025-04-19', photographerType: 'child', photographerId: 'amu', creatorId: 'amu', subjectIds: [],
