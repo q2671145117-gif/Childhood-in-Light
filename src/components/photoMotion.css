@@ -1,12 +1,22 @@
-@keyframes page-arrives { from { opacity:0 } to { opacity:1 } }
+@keyframes room-exits {
+  0% { opacity:1; transform:none }
+  100% { opacity:.68; transform:scale(.987) }
+}
+@keyframes room-enters {
+  0% { opacity:0; transform:scale(1.012) }
+  100% { opacity:1; transform:none }
+}
+@keyframes page-arrives { from {opacity:0} to {opacity:1} }
 
 @media (prefers-reduced-motion:no-preference) {
-  ::view-transition { pointer-events:none }
-  /* Keep the departing exposure in place until the new room has covered it. */
-  ::view-transition-old(root) { animation:none; mix-blend-mode:normal }
-  ::view-transition-new(root) { animation:page-arrives var(--motion-page,350ms) ease-out both; mix-blend-mode:normal }
+  ::view-transition {pointer-events:none}
+  /* Keep the departing exposure beneath the new scene throughout the dissolve. */
+  ::view-transition-old(root) {animation:room-exits 400ms var(--motion-ease) both; mix-blend-mode:normal}
+  ::view-transition-new(root) {animation:room-enters 420ms var(--motion-ease) both; mix-blend-mode:normal}
+  html:is([data-view-cut="open-print"],[data-view-cut="close-print"])::view-transition-old(root) {animation:none}
+  html:is([data-view-cut="open-print"],[data-view-cut="close-print"])::view-transition-new(root) {animation:page-arrives 420ms var(--motion-ease) both}
   ::view-transition-group(selected-print) {
-    animation-duration:var(--motion-photo,480ms);
+    animation-duration:480ms;
     animation-timing-function:var(--motion-ease,cubic-bezier(.24,.68,.27,1))
   }
   ::view-transition-old(selected-print), ::view-transition-new(selected-print) {

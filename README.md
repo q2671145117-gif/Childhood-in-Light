@@ -2,7 +2,7 @@
 
 从木廊里跑出去的阿木，到水面上一只刚放下的纸船。这个简体中文影像展把老师拍到的童年和孩子自己看见的世界放在一起。摄影展、日期相册和成长记录共享同一组作品。公开展览使用合成影像，昵称、署名、拍摄日期与故事均为虚构。
 
-[进入正式展览](https://q2671145117-gif.github.io/Childhood-in-Light/) · [尼康 Z5II 专题现场研究](docs/v2-reference.md) · [本版艺术设计](docs/art-direction.md)
+[进入正式展览](https://q2671145117-gif.github.io/Childhood-in-Light/) · [尼康 Z5II 专题现场研究](docs/v2-reference.md) · [本版艺术设计](docs/art-direction.md) · [V2.1 开场与滚动](docs/v2.1-motion.md)
 
 ## 浏览展览
 
@@ -41,6 +41,6 @@ npm run dev
 
 仓库的 Pages Source 为 **GitHub Actions**。推送至 `main` 会自动执行 **Deploy to GitHub Pages**，安装锁定依赖、测试并构建，发布 `dist/`。也可以从 Actions 页面手动运行该工作流。生产基路径由 Vite 提供，构建为所有栏目、日期相册和个人小册生成静态入口，使深链接和刷新都能保留路由与筛选条件。
 
-重制前的代码、素材及依赖锁定在 `pre-v2.0`（`d94687d`）。在独立分支从该标签检出即可还原原版。若要回退正式站，将验证过的恢复提交合入 `main`，沿用同一发布流程。[重制前的完整版本](https://github.com/q2671145117-gif/Childhood-in-Light/tree/pre-v2.0)
+本轮重制前的代码、素材及依赖锁定在 `pre-v2.1`（`b673c89`）。在独立分支从该标签检出即可还原原版。若要回退正式站，将验证过的恢复提交合入 `main`，沿用同一发布流程。[重制前的完整版本](https://github.com/q2671145117-gif/Childhood-in-Light/tree/pre-v2.1)
 
 [开发约定](AGENTS.md)

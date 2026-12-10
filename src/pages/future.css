@@ -1,9 +1,18 @@
-.horizon-room { --horizon-floor:#e4ebe8; position:relative; isolation:isolate; overflow:clip; padding:clamp(100px,12vw,196px) 0 clamp(92px,11vw,190px); color:#1f3032; background:var(--horizon-floor); scroll-margin-top:0 }
-.horizon-air,.horizon-room::before { position:absolute; pointer-events:none; z-index:-1; inset:0 }
-.horizon-air { background-position:center 42%; background-size:cover; opacity:.58; mask-image:linear-gradient(to bottom,#000 18%,#000 48%,#0007 70%,transparent 97%) }
-.horizon-room::before { content:""; z-index:0; background:linear-gradient(180deg,#151715 0%,#151715f8 2%,#162225cf 7%,#243a44a6 12%,#55778040 23%,transparent 40%); }
+.horizon-room {
+  --horizon-floor:#e4ebe8;position:relative;isolation:isolate;overflow:clip;
+  padding:clamp(85px,10vw,178px) 0 clamp(85px,10vw,169px);color:#1f3032;scroll-margin-top:0;
+  background:linear-gradient(180deg,transparent 0%,#2c536600 14%,#6e97ac42 28%,#e4ebe8 73%);
+}
+.horizon-recede {
+  position:absolute;pointer-events:none;z-index:-1;inset:0;
+  background:linear-gradient(180deg,#1a211800,#1b302d75 9%,#1f3b4c8a 21%,transparent 51%);
+}
+.horizon-glint {
+  pointer-events:none;position:absolute;inset:0;opacity:0;
+  background:linear-gradient(103deg,transparent 29%,#b7dbd648 49%,#f8fff76b 54%,transparent 72%);
+}
 .horizon-room header { position:relative; z-index:1; width:min(84%,1540px); margin:auto }
-.horizon-room header h2 { font-size:clamp(17px,1.46vw,26px); color:#fcfcf3; text-shadow:0 1px 7px #10272a; font-weight:450; letter-spacing:.14em; text-align:center }
+.horizon-room header h2 { font-size:clamp(17px,1.46vw,26px); color:#fffaf0; text-shadow:0 1px 8px #10272a,0 2px 18px #152e33; font-weight:450; letter-spacing:.14em; text-align:center }
 .horizon-room .horizon-projection { width:100%; margin:clamp(30px,3vw,60px) auto 0; position:relative }
 .horizon-exposure { position:relative; width:100%; isolation:isolate; overflow:hidden; }
 .horizon-panorama { --open-width:min(86vw, calc(59svh * var(--sky-ratio)), 1090px); position:relative; width:var(--open-width); margin:auto; }
@@ -40,3 +49,13 @@
   .horizon-salute strong { font-size:clamp(35px,9vw,58px) }
   .horizon-letter .horizon-postscript { margin:19px 0 0 auto; width:fit-content; font-size:14px }
 }
+
+/* Dissolve the upper and lower edges of the opening instead of drawing a dark band across the glass. */
+.horizon-shutters {
+  mask-image:linear-gradient(180deg,transparent 0%,#0007 7%,#000 22%,#000 76%,#0009 93%,transparent 100%);
+}
+.horizon-wing {
+  mask-image:linear-gradient(180deg,transparent 0%,#0009 8%,#000 20%,#000 96%,transparent 100%);
+}
+.horizon-left {background:linear-gradient(108deg,#223d44 0%,#36575e 62%,#668590c2 96%,#66859000 100%)}
+.horizon-right {background:linear-gradient(252deg,#223d44 0%,#36575e 62%,#668590c2 96%,#66859000 100%)}

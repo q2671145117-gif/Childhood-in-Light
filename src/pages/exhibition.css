@@ -158,3 +158,19 @@
   .exhibit-result button {font-size:11px;}
 }
 @media(prefers-reduced-motion:reduce) {.exhibit *,.exhibit *::after {scroll-behavior:auto; transition-duration:0s!important;}}
+.exhibit-recede,.exhibit-develop {
+  position:absolute; inset:0; pointer-events:none;
+  background:no-repeat center / 100% 100%; opacity:0;
+}
+.exhibit-original:focus-visible .exhibit-recede {visibility:hidden}
+.exhibit-tools button:not([aria-pressed="true"]):hover {color:var(--signal)}
+@media(prefers-reduced-motion:no-preference) and (update:fast) {
+  .exhibit-prologue[data-scroll-profile] .exhibit-develop {animation:exhibit-takes-focus .74s var(--motion-ease) both}
+  .exhibit-young [data-scroll-profile] .exhibit-develop {animation-delay:.07s; animation-duration:.56s}
+  .exhibit-prologue[data-scroll-profile] .exhibit-intro h1 {animation:exhibit-inscription .63s var(--motion-ease) .10s both}
+  .exhibit-young [data-scroll-profile] .exhibit-lens {animation:exhibit-inspection .72s var(--motion-ease) both}
+  .exhibit-young .exhibit-lens-carriage[data-open=false] .exhibit-lens {animation:none}
+  @keyframes exhibit-takes-focus {from {opacity:.86} to {opacity:0}}
+  @keyframes exhibit-inscription {from {clip-path:inset(0 12% 0 0);opacity:.5;filter:blur(3px)} to {clip-path:inset(0);opacity:1;filter:none}}
+  @keyframes exhibit-inspection {from {clip-path:circle(21%);opacity:.15} to {clip-path:circle(50%);opacity:1}}
+}

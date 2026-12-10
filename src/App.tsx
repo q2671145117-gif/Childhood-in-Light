@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { Link, Route, useLocation } from 'react-router-dom'
 import { ArrowUp, ArrowUpRight, X } from 'lucide-react'
 import { FolioMark } from './components/FolioMark'
@@ -24,17 +24,42 @@ function Brand() {
 function Directory({ initial, onClose }: { initial: number; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [selected, setSelected] = useState(initial)
+  const exit = useRef<Animation | null>(null)
   const photo = getPhoto(navigation[selected].photo)
+  function closeDirectory() {
+    const room = dialog.current
+    if (exit.current || !room) return
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      onClose()
+      return
+    }
+    const animation = room.animate([{ opacity:1 }, { opacity:0 }], {
+      duration:220, easing:'cubic-bezier(.4,0,.2,1)', fill:'forwards',
+    })
+    exit.current = animation
+    animation.finished.then(onClose).catch(() => {})
+  }
   const { pathname, hash } = useLocation()
   useLayoutEffect(() => {
     const el = dialog.current
     const overflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     el?.showModal()
-    return () => { el?.close(); document.body.style.overflow = overflow }
+    return () => {
+      exit.current?.cancel()
+      el?.close()
+      document.body.style.overflow = overflow
+    }
   }, [])
-  return <dialog className="site-directory" ref={dialog} aria-label="展览目录" onCancel={event => { event.preventDefault(); onClose() }}>
-    <div className="directory-top"><Brand/><button autoFocus type="button" aria-label="关闭导航" onClick={onClose}>关闭<X size={22}/></button></div>
+  return <dialog className="site-directory" ref={dialog} aria-label="展览目录" onCancel={event => { event.preventDefault(); closeDirectory() }}>
+    <div className="directory-air" aria-hidden="true">
+      {navigation.map((item, index) => {
+        const ambient = getPhoto(item.photo)?.ambientSrc
+        return ambient && <span key={item.url} data-current={selected === index}
+          style={{ '--directory-light': 'url("' + ambient + '")' } as CSSProperties}/>
+      })}
+    </div>
+    <div className="directory-top"><Brand/><button autoFocus type="button" aria-label="关闭导航" onClick={closeDirectory}>关闭<X size={22}/></button></div>
     <div className="directory-spread">
       <nav id="main-nav" aria-label="主导航">
         {navigation.map((item, index) => <Link to={item.url} key={item.url}
@@ -46,7 +71,10 @@ function Directory({ initial, onClose }: { initial: number; onClose: () => void 
           }}>{item.name}<ArrowUpRight size={20} aria-hidden="true"/></Link>)}
       </nav>
       {photo && <figure key={photo.id} className="directory-print" aria-hidden="true">
-        <img src={photo.src} srcSet={photo.srcSet} sizes="38vw" width={photo.width} height={photo.height} alt=""/>
+        <div className="directory-image">
+          <img src={photo.src} srcSet={photo.srcSet} sizes="38vw" width={photo.width} height={photo.height} alt=""/>
+          {photo.focusSrc && <i style={{ '--directory-focus': 'url("' + photo.focusSrc + '")' } as CSSProperties}/>}
+        </div>
         <figcaption>{photo.title}<time>{photo.takenAt.replaceAll('-', '.')}</time></figcaption>
       </figure>}
     </div>

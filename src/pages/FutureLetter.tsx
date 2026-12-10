@@ -11,27 +11,54 @@ export function FutureLetter() {
   useScrollScene(chapter, (scope, { gsap, compact }) => {
     const screen = scope.querySelector('.horizon-exposure')
     if (!screen) return
-    const open = gsap.timeline({ defaults: { ease: 'sine.inOut' }, scrollTrigger: {
-      trigger: screen, start: 'clamp(top 98%)', end: 'clamp(center 52%)', scrub: true,
-    } })
-    open.fromTo('.horizon-left', { scaleX: compact ? .62 : .84 }, { scaleX: 0, duration: .86 }, 0)
-      .fromTo('.horizon-right', { scaleX: compact ? .7 : .94 }, { scaleX: 0, duration: .85 }, .12)
+    const open = gsap.timeline({
+      defaults: { ease: 'sine.inOut' },
+      scrollTrigger: { trigger: screen, start: 'clamp(top 96%)', end: 'clamp(center 46%)', scrub: compact ? .22 : .60 },
+    })
+    open
+      .fromTo('.horizon-panorama', { yPercent: compact ? -3 : -7, scale: compact ? 1.035 : 1.09 },
+        { yPercent: 0, scale: 1, duration: 1 }, 0)
+      .fromTo('.horizon-left', { scaleX: compact ? .86 : .91 }, { scaleX: 0, duration: .61 }, .04)
+      .fromTo('.horizon-right', { scaleX: compact ? .96 : .97 }, { scaleX: 0, duration: .80 }, .12)
+      .fromTo('.horizon-glint', { xPercent: -24, opacity: .53 }, { xPercent: 42, opacity: 0, duration: .55 }, .44)
     const focus = scope.querySelector('.horizon-soft')
-    if (focus) open.fromTo(focus, { opacity: .86 }, { opacity: 0, duration: .46 }, .12)
-    const line = scope.querySelector('.horizon-letter')
-    if (line) gsap.fromTo(line, { y: compact ? 8 : 16, opacity: .73 }, { y: 0, opacity: 1, ease: 'none',
-      scrollTrigger: { trigger: line, start:'clamp(top 98%)', end:'clamp(top 77%)', scrub:true } })
+    if (focus) open.fromTo(focus, { opacity: .91 }, { opacity: 0, duration: .63 }, .23)
+    gsap.fromTo('.horizon-recede', { opacity: 1 }, { opacity: 0, duration: 1, ease: 'none',
+      scrollTrigger: { trigger: scope, start:'clamp(top 98%)', end:'clamp(center 66%)', scrub: compact ? .20 : .52 } })
+    gsap.fromTo('.horizon-letter', { x: compact ? 9 : 19, opacity: .60 }, { x: 0, opacity: 1, ease: 'power1.out',
+      scrollTrigger: { trigger: '.horizon-letter', start:'clamp(top 98%)', end:'clamp(top 79%)', scrub: compact ? .20 : .52 } })
   }, [photo?.id])
-  return <section id="future" tabIndex={-1} ref={chapter} className="horizon-room" aria-labelledby="horizon-title">
-    {photo?.ambientSrc && <div className="horizon-air" aria-hidden="true" style={{ backgroundImage:`url("${photo.ambientSrc}")` }}/>}
+  const optics = photo ? {
+    '--sky-ratio':photo.width / photo.height,
+    '--sky-fringe': `url("${photo.ambientSrc ?? photo.focusSrc ?? photo.src}")`,
+    '--sky-edge': `url("${photo.src}")`,
+  } as CSSProperties : undefined
+
+  return <section id="future" tabIndex={-1} ref={chapter} className="horizon-room" aria-labelledby="horizon-title"
+    data-active-photo={photo?.id} data-ambient={photo?.ambientSrc} style={optics}>
+    <div className="horizon-recede" aria-hidden="true"/>
     <header><h2 id="horizon-title">写给未来</h2></header>
-    {photo && <figure className="horizon-projection" style={{ '--sky-ratio':photo.width / photo.height, '--sky-fringe': `url("${photo.ambientSrc ?? photo.focusSrc ?? photo.src}")`, '--sky-edge':`url("${photo.src}")` } as CSSProperties}>
-      <div className="horizon-exposure"><div className="horizon-panorama"><span aria-hidden="true" className="horizon-wing horizon-wing-left"/><Link className="horizon-screen" aria-label={'浏览《' + photo.title + '》的拍摄日'} to={'/albums/' + photo.albumId}>
-        <img data-photo-transition={photo.id} src={photo.src} srcSet={photo.srcSet} sizes="(max-width:700px) 92vw, 56vw" width={photo.width} height={photo.height} alt={photo.alt} loading="lazy" decoding="async"/>
-        {photo.focusSrc && <span className="horizon-soft" aria-hidden="true" style={{ backgroundImage:`url("${photo.focusSrc}")` }}/>}</Link><span aria-hidden="true" className="horizon-wing horizon-wing-right"/></div>
-      <div aria-hidden="true" className="horizon-shutters"><span className="horizon-door horizon-left"/><span className="horizon-door horizon-right"/></div></div>
-      <figcaption><span>{photo.title}</span><Link to={photo.photographerType === 'child' ? '/young-photographers?photographer=' + photo.photographerId : '/teacher'}>{photographerName(photo)} 摄<ArrowUpRight size={12}/></Link></figcaption>
+    {photo && <figure className="horizon-projection">
+      <div className="horizon-exposure">
+        <div className="horizon-panorama">
+          <span aria-hidden="true" className="horizon-wing horizon-wing-left"/>
+          <Link className="horizon-screen" aria-label={'浏览《' + photo.title + '》的拍摄日'} to={'/albums/' + photo.albumId}>
+            <img data-photo-transition={photo.id} src={photo.src} srcSet={photo.srcSet} sizes="(max-width:700px) 100vw, 58vw"
+              width={photo.width} height={photo.height} alt={photo.alt} loading="lazy" decoding="async"/>
+            {photo.focusSrc && <span className="horizon-soft" aria-hidden="true" style={{ backgroundImage:`url("${photo.focusSrc}")` }}/>}
+          </Link>
+          <span aria-hidden="true" className="horizon-wing horizon-wing-right"/>
+        </div>
+        <div aria-hidden="true" className="horizon-shutters"><span className="horizon-door horizon-left"/><span className="horizon-door horizon-right"/></div>
+        <div className="horizon-glint" aria-hidden="true"/>
+      </div>
+      <figcaption><span>{photo.title}</span>
+        <Link to={photo.photographerType === 'child' ? '/young-photographers?photographer=' + photo.photographerId : '/teacher'}>{photographerName(photo)} 摄<ArrowUpRight size={12}/></Link>
+      </figcaption>
     </figure>}
-    <div className="horizon-letter"><p className="horizon-salute">长大以后，<br/><strong>再抬一次头吧。</strong></p><p className="horizon-postscript">小时候等过的那朵云，<br/>也许正经过另一片天空。</p></div>
+    <div className="horizon-letter">
+      <p className="horizon-salute">长大以后，<br/><strong>再抬一次头吧。</strong></p>
+      <p className="horizon-postscript">小时候等过的那朵云，<br/>也许正经过另一片天空。</p>
+    </div>
   </section>
 }

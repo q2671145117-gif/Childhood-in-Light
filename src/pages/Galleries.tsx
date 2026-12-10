@@ -57,6 +57,10 @@ function Exposure({ photo, young, works }: { photo: Photo; young: boolean; works
         onPointerMove={aim} onPointerLeave={() => lens.current?.style.removeProperty('background-position')}>
         <img data-photo-transition={photo.id} src={photo.src} srcSet={photo.srcSet}
           sizes="(max-width:720px) 94vw, 59vw" width={photo.width} height={photo.height} alt={photo.alt} fetchPriority="high"/>
+        {photo.focusSrc && <span aria-hidden="true" className="exhibit-recede" style={{
+          backgroundImage: `url("${photo.focusSrc}")`,
+        }}/>}
+        {photo.focusSrc && <span className="exhibit-develop" aria-hidden="true" style={{backgroundImage: `url("${photo.focusSrc}")`}}/>}
         <span className="exhibit-expand" aria-hidden="true"><Maximize2 size={16}/></span>
       </button>
       {young && <div className="exhibit-lens-carriage" data-open={detail} aria-hidden="true">
@@ -83,14 +87,27 @@ function Exhibition({ young = false, list = false, works, filters, filtered, cle
   const title = young ? '小小摄影师' : '周老师的镜头'
   useScrollScene(section, (scope, {gsap, compact}) => {
     if (!cover) return
-    const scene = gsap.timeline({
-      defaults: {ease: 'none'},
-      scrollTrigger: {trigger: scope, start: 'top top', end: 'bottom top', scrub: true},
+    const photography = gsap.timeline({
+      defaults: { ease: 'sine.inOut' },
+      scrollTrigger: {
+        trigger: scope, start: 'top top', end: 'bottom 18%', scrub: compact ? .22 : .52,
+      },
     })
-    scene.fromTo('.exhibit-air', {y: 0}, {y: compact ? 15 : 52}, 0)
-    scene.fromTo('.exhibit-intro', {y: 0}, {y: compact ? 0 : 26}, 0)
-    scene.fromTo('.exhibit-image-plane', {y: 0}, {y: compact ? -6 : -26}, 0)
-    if (young) scene.fromTo('.exhibit-lens-carriage', {x: 0}, {x: compact ? -8 : -30}, 0)
+    const soft = scope.querySelector('.exhibit-recede')
+    photography.to('.exhibit-air', { yPercent: compact ? 3 : 7, scale: compact ? 1 : 1.065 }, 0)
+    if (young) {
+      photography.to('.exhibit-image-plane', { y: compact ? -8 : -28, scale: compact ? .99 : .968 }, 0)
+        .to('.exhibit-lens-carriage', {
+          xPercent: compact ? 9 : 22, yPercent: compact ? -5 : 15, scale: compact ? .88 : .76, opacity: .14,
+        }, .08)
+      if (soft) photography.to(soft, { opacity: .45 }, .11)
+    } else {
+      photography.to('.exhibit-image-plane', {
+        x: compact ? 0 : 30, y: compact ? 5 : 23, scale: compact ? .98 : .938,
+      }, 0)
+        .to('.exhibit-intro', { y: compact ? -6 : -18 }, 0)
+      if (soft) photography.to(soft, { opacity: .59 }, .1)
+    }
   }, [cover?.id, young])
   return <article className={`exhibit ${young ? 'exhibit-young' : 'exhibit-teacher'}`} style={{
     '--exhibit-light': ambient ? `url("${ambient}")` : 'none',

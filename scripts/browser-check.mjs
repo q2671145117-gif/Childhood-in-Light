@@ -68,6 +68,47 @@ async function checkLayout(page, screenshotName) {
   }
 }
 
+async function checkCinematicOpening() {
+  const page = await browser.newPage({ baseURL, viewport: { width: 1366, height: 768 } })
+  // Hold the sharp exposure after HTML and CSS have loaded, as on a cold connection.
+  const firstPhoto = photos.find(photo => photo.openingCrop)
+  assert.ok(firstPhoto)
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'hardwareConcurrency', { configurable: true, value: 4 })
+    Object.defineProperty(navigator, 'deviceMemory', { configurable: true, value: 8 })
+  })
+  let releasePhoto
+  const heldPhoto = new Promise(resolve => { releasePhoto = resolve })
+  const imageRoute = url => url.pathname.endsWith('/' + firstPhoto.id + '.webp')
+  await page.route(imageRoute, async route => {
+    await heldPhoto
+    await route.continue()
+  })
+  try {
+    await page.goto(sitePath('/'), { waitUntil: 'domcontentloaded' })
+    assert.equal(await page.locator('html').getAttribute('data-film-opening'), 'waiting')
+    assert.equal(await page.locator('#root').evaluate(node => getComputedStyle(node).visibility), 'hidden')
+    releasePhoto()
+    // Observe an actual intermediate optical state before any visibility assertion scrolls.
+    await page.waitForFunction(() => {
+      const soft = document.querySelector('.intro-soft-focus')
+      const title = document.querySelector('.reel-name')
+      return document.documentElement.dataset.filmOpening === 'playing' && soft && title &&
+        Number(getComputedStyle(soft).opacity) >= .13 &&
+        Number(getComputedStyle(title).opacity) < .12
+    })
+    await page.waitForFunction(() => !document.documentElement.dataset.filmOpening)
+    assert.ok(await page.getByRole('button', { name: '打开导航' }).isVisible())
+    assert.equal(await page.locator('.intro-lens').evaluate(node => getComputedStyle(node).transform), 'none')
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await page.getByRole('region', { name: '封面摄影作品' }).waitFor()
+    assert.equal(await page.locator('html').getAttribute('data-film-opening'), null)
+  } finally {
+    releasePhoto()
+    await page.close()
+  }
+}
+
 // Verify reversal on a known motion-capable profile even when the CI runner reports few cores.
 async function checkScrollFocus(page) {
   await page.emulateMedia({ reducedMotion: 'no-preference' })
@@ -91,6 +132,8 @@ async function checkScrollFocus(page) {
 }
 
 try {
+  await checkCinematicOpening()
+  console.log('✓ 冷启动开场等待原图解码，暗处显影，同一会话刷新时直接进入')
   await desktop.addInitScript(() => {
     Object.defineProperty(navigator, 'hardwareConcurrency', { configurable: true, value: 4 })
     Object.defineProperty(navigator, 'deviceMemory', { configurable: true, value: 8 })

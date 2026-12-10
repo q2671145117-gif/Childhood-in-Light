@@ -7,6 +7,56 @@
     <meta name="description" content="从追风的下午，到寄给未来的一张照片。周老师和小小摄影师一起记录的童年影像展。" />
     <title>童年有光 · Childhood in Light</title>
     <link rel="icon" href="/folio.svg" type="image/svg+xml"/>
+    <style>
+      html { background:#151715 }
+      html[data-film-opening] { background:#0a0b09 }
+      html[data-film-opening="waiting"] #root { visibility:hidden }
+      @media(prefers-reduced-motion:reduce) {
+        html[data-film-opening="waiting"] #root { visibility:visible }
+      }
+    </style>
+    <script>
+      (() => {
+        const base = '%BASE_URL%'
+        if (location.pathname.replace(/\/$/, '') !== base.replace(/\/$/, '') || location.hash) return
+        const find = path => base + path
+        const cover = document.createElement('link')
+        cover.rel = 'preload'
+        cover.as = 'image'
+        cover.fetchPriority = 'high'
+        cover.imageSrcset = find('exhibit/thumbs/pinwheel.webp') + ' 768w, ' + find('photos/pinwheel.webp') + ' 1672w'
+        cover.imageSizes = 'max(100vw, 177.68svh)'
+        cover.href = find('photos/pinwheel.webp')
+        document.head.appendChild(cover)
+
+        try { if (sessionStorage.getItem('childhood-film-intro-v2.1')) return } catch {}
+        if (matchMedia('(prefers-reduced-motion: reduce), (update: slow), print').matches ||
+            navigator.connection?.saveData || (navigator.deviceMemory ?? 8) <= 2 ||
+            (navigator.hardwareConcurrency || 4) <= 2) return
+        document.documentElement.dataset.filmOpening = 'waiting'
+        const focus = document.createElement('link')
+        focus.rel = 'preload'
+        focus.as = 'image'
+        focus.href = find('exhibit/atmosphere/pinwheel-focus.webp')
+        document.head.appendChild(focus)
+        let deadline
+        const stopWaiting = event => {
+          window.clearTimeout(deadline)
+          window.removeEventListener('pointerdown', stopWaiting, true)
+          window.removeEventListener('wheel', stopWaiting, true)
+          window.removeEventListener('keydown', stopWaiting, true)
+          if (document.documentElement.dataset.filmOpening !== 'waiting') return
+          if (event) {
+            try { sessionStorage.setItem('childhood-film-intro-v2.1', '1') } catch {}
+          }
+          delete document.documentElement.dataset.filmOpening
+        }
+        window.addEventListener('pointerdown', stopWaiting, { once:true, capture:true, passive:true })
+        window.addEventListener('wheel', stopWaiting, { once:true, capture:true, passive:true })
+        window.addEventListener('keydown', stopWaiting, { once:true, capture:true })
+        deadline = window.setTimeout(stopWaiting, 4000)
+      })()
+    </script>
   </head>
   <body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body>
 </html>

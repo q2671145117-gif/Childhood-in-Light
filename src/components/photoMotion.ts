@@ -1,12 +1,12 @@
 import './photoMotion.css'
 
 export function allowsMotion() {
-  return !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  return !window.matchMedia('(prefers-reduced-motion: reduce), (update: slow), print').matches
 }
 
 export function canCaptureView() {
   const device = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } }
-  return Boolean(document.startViewTransition) && !document.hidden && allowsMotion() &&
+  return Boolean(document.startViewTransition) && !document.hidden && !document.fullscreenElement && allowsMotion() &&
     !window.matchMedia('(max-width: 640px), (pointer: coarse), (update: slow)').matches &&
     !device.connection?.saveData && (device.deviceMemory ?? 8) > 2 && (device.hardwareConcurrency || 4) > 2
 }
@@ -29,10 +29,28 @@ export function visiblePhoto(id: string, scope: ParentNode = document) {
   }) ?? null
 }
 
+export async function decodePrint(src: string, srcSet?: string, sizes?: string) {
+  const image = new Image()
+  if (sizes) image.sizes = sizes
+  if (srcSet) image.srcset = srcSet
+  image.src = src
+  let timer: number | undefined
+  try {
+    return await Promise.race([
+      image.decode().then(() => Boolean(image.naturalWidth), () => false),
+      new Promise<boolean>(resolve => { timer = window.setTimeout(() => resolve(false), 4500) }),
+    ])
+  } finally {
+    window.clearTimeout(timer)
+  }
+}
+
+type Cut = 'room' | 'open-print' | 'close-print'
+
 let active: { transition: ViewTransition; clean: () => void } | undefined
 
 // Name just the two involved prints; the same photo can appear several times on an archive page.
-export function changeView(source: HTMLImageElement | null, update: () => HTMLImageElement | null) {
+export function changeView(source: HTMLImageElement | null, update: () => HTMLImageElement | null, cut: Cut = 'room') {
   active?.transition.skipTransition()
   active?.clean()
   if (!canCaptureView()) {
@@ -40,6 +58,8 @@ export function changeView(source: HTMLImageElement | null, update: () => HTMLIm
     return
   }
 
+  const root = document.documentElement
+  root.dataset.viewCut = cut
   const named = new Set<HTMLImageElement>()
   function mark(element: HTMLImageElement | null) {
     if (!element) return
@@ -51,18 +71,22 @@ export function changeView(source: HTMLImageElement | null, update: () => HTMLIm
     named.clear()
   }
 
-  mark(source)
+  const exposed = source?.isConnected && source.naturalWidth ? source : null
+  mark(exposed)
   const transition = document.startViewTransition(() => {
     clean()
     const target = update()
-    if (source && active?.transition === transition) mark(target)
+    if (exposed && active?.transition === transition) mark(target)
   })
   active = { transition, clean }
   // Skipping an in-flight animation rejects ready even when the DOM update succeeds.
   transition.ready.catch(() => {})
   transition.finished.finally(() => {
     clean()
-    if (active?.transition === transition) active = undefined
+    if (active?.transition === transition) {
+      active = undefined
+      delete root.dataset.viewCut
+    }
   }).catch(() => {})
   return transition
 }

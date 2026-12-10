@@ -3,27 +3,33 @@ import { ArrowDown, ArrowUpRight, ChevronLeft, ChevronRight, Expand, Pause, Play
 import { Link } from 'react-router-dom'
 import { homeExhibits, photographerName, type Photo } from '../data'
 import { openPhotoViewer, PhotoViewer } from '../components/PhotoGallery'
+import { useCinematicOpening } from '../motion/useCinematicOpening'
 import { useScrollScene } from '../motion/useScrollScene'
+import { Cinema } from './Cinema'
 import { HomeChapters } from './HomeChapters'
 import './home.css'
 
 const number = (value: number) => String(value).padStart(2, '0')
 
-function Projection({ photo, active, high, onReady }: {
-  photo: Photo; active: boolean; high: boolean; onReady?: () => void
+function Projection({ photo, active, high, opening, onReady }: {
+  photo: Photo; active: boolean; high: boolean; opening?: boolean; onReady?: () => void
 }) {
+  const [unavailable, setUnavailable] = useState(false)
   const crop = photo.openingCrop
   const format = { '--work-ratio': photo.width / photo.height,
     '--subject-position': crop ? crop.x + '% ' + crop.y + '%' : undefined } as CSSProperties
-  return <div className="projection" data-composed={Boolean(crop)} style={format}>
-    {!crop && photo.ambientSrc && <img className="projection-air" src={photo.ambientSrc} alt="" aria-hidden="true"/>}
+  return <div className="projection" data-composed={Boolean(crop)} data-photo-unavailable={unavailable || undefined} style={format}>
+    {photo.ambientSrc && (!crop || opening) && <img className={crop ? 'intro-glow' : 'projection-air'} src={photo.ambientSrc} alt="" aria-hidden="true"/>}
     <img className="projection-image" src={photo.src} srcSet={photo.srcSet}
       sizes={crop ? 'max(100vw, ' + (100 * photo.width / photo.height).toFixed(2) + 'svh)' : '(max-width: 700px) 91vw, 60vw'}
       width={photo.width} height={photo.height} alt={active ? photo.alt : ''}
       data-cover-photo={active || undefined} data-photo-transition={active ? photo.id : undefined}
-      fetchPriority={high ? 'high' : 'auto'} onLoad={onReady}/>
-    {crop && photo.focusSrc && <span className="projection-first-light" aria-hidden="true"
-      style={{ backgroundImage: 'url("' + photo.focusSrc + '")' }}/>}
+      fetchPriority={high ? 'high' : 'auto'} onLoad={onReady}
+      onError={() => { setUnavailable(true); onReady?.() }}/>
+    {(opening || unavailable) && photo.focusSrc && <img className="intro-soft-focus" src={photo.focusSrc}
+      width={photo.width} height={photo.height} alt="" aria-hidden="true"/>}
+    {active && photo.focusSrc && <img className="reel-outgoing-focus" src={photo.focusSrc}
+      width={photo.width} height={photo.height} alt="" aria-hidden="true"/>}
   </div>
 }
 
@@ -39,10 +45,13 @@ function OpeningReel({ works }: { works: Photo[] }) {
   const [ready, setReady] = useState('')
   const [playing, setPlaying] = useState(false)
   const [opened, setOpened] = useState<string | null>(null)
+  const [firstVisit] = useState(() => document.documentElement.dataset.filmOpening === 'waiting')
   const reel = useRef<HTMLElement>(null)
   const opener = useRef<HTMLButtonElement>(null)
   const shot = works[index]
   const onCover = Boolean(shot.openingCrop)
+
+  useCinematicOpening(reel)
 
   useScrollScene(reel, (stage, { gsap, compact }) => {
     const exit = gsap.timeline({ defaults: { ease: 'none' },
@@ -58,6 +67,13 @@ function OpeningReel({ works }: { works: Photo[] }) {
     if (compact && wide) {
       exit.to('.film-carrier', { autoAlpha: 0, duration: .4 }, .3)
         .fromTo(wide, { autoAlpha: 0, y: 13 }, { autoAlpha: 1, y: 0, duration: .43 }, .36)
+    }
+
+    // The last trace of this exposure stays visible while light from the next room arrives.
+    const haze = stage.querySelectorAll('.reel-outgoing-focus')
+    if (haze.length) {
+      gsap.to(haze, { opacity: compact ? .56 : .74, ease: 'sine.inOut',
+        scrollTrigger: { trigger: stage, start: 'bottom 100%', end: 'bottom 22%', scrub: compact ? .22 : .42, invalidateOnRefresh: true } })
     }
   }, [shot.id])
 
@@ -96,14 +112,18 @@ function OpeningReel({ works }: { works: Photo[] }) {
     <div className="reel-screen" data-composed={onCover}>
       <div className="film-carrier">
         <button ref={opener} className="reel-enlarge" type="button" onClick={() => open()} aria-label={'放大查看《' + shot.title + '》'}>
-          {last && <div className="former-projection" aria-hidden="true"><Projection photo={last} active={false} high={false}/></div>}
-          <div key={shot.id} className="current-projection" data-appearing={Boolean(last)} data-ready={ready === shot.id}>
-            <Projection photo={shot} active high={index === 0} onReady={() => setReady(shot.id)}/>
+          <div className="intro-lens">
+            {last && <div className="former-projection" aria-hidden="true"><Projection photo={last} active={false} high={false}/></div>}
+            <div key={shot.id} className="current-projection" data-appearing={Boolean(last)} data-ready={ready === shot.id}>
+              <Projection photo={shot} active high={index === 0} opening={firstVisit && index === 0} onReady={() => setReady(shot.id)}/>
+            </div>
           </div>
         </button>
       </div>
       {onCover && <button className="reel-wide-memory" type="button" aria-label="观看开场全幅" onClick={event => open(event.currentTarget)}>
-        <img data-photo-transition={shot.id} alt={shot.alt} src={shot.src} srcSet={shot.srcSet} sizes="90vw" width={shot.width} height={shot.height}/>
+        <img data-photo-transition={shot.id} alt={shot.alt} src={shot.src} srcSet={shot.srcSet}
+          sizes="90vw" width={shot.width} height={shot.height}/>
+        {shot.focusSrc && <img className="reel-outgoing-focus" src={shot.focusSrc} width={shot.width} height={shot.height} alt="" aria-hidden="true"/>}
       </button>}
       <header className="reel-titling" key={shot.id} aria-live={playing ? 'off' : 'polite'}>
         <p className="reel-date"><i aria-hidden="true"/><time dateTime={shot.takenAt}>{shot.takenAt.replaceAll('-', '.')}</time></p>
@@ -140,8 +160,8 @@ function OpeningReel({ works }: { works: Photo[] }) {
 
 export function HomePage() {
   const [works] = useState(() => homeExhibits(5))
-  return <div className="light-exhibition">
+  return <Cinema>
     {works.length ? <OpeningReel works={works}/> : <h1>童年有光</h1>}
     <HomeChapters/>
-  </div>
+  </Cinema>
 }

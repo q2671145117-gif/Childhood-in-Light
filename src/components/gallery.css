@@ -57,8 +57,10 @@
 .photo-viewer-surface {
   width:100%; height:100%; min-height:0; padding:clamp(12px,3vh,36px) clamp(20px,3vw,70px);
   display:grid; grid-template-columns:minmax(0,1fr) minmax(190px,19%); grid-template-rows:auto minmax(0,1fr);
-  column-gap:clamp(26px,3vw,80px); background:#111411; color:#f5f2e8;
+  position:relative; isolation:isolate; column-gap:clamp(26px,3vw,80px); background:#111411; color:#f5f2e8;
 }
+.photo-viewer-light {position:absolute; inset:0; z-index:-1; pointer-events:none; opacity:.42; mask-image:radial-gradient(ellipse 56% 60% at 40% 57%,#000 0%,transparent 95%)}
+.photo-viewer-light > span {position:absolute; inset:0; background:no-repeat center / cover}
 .photo-viewer-toolbar {grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; gap:10px; padding-bottom:12px;}
 .photo-position {font:500 14px/1.4 var(--mono,monospace); font-variant-numeric:tabular-nums;}
 .photo-position i {font-style:normal; color:#aeb3a9; margin:0 4px;}
@@ -78,6 +80,20 @@
 .photo-stage-frame {grid-area:1/1/2/-1; min-height:0; height:100%; width:100%; container-type:size; display:grid; place-items:center;}
 .photo-stage :is(img,video) {max-width:100%; max-height:100%; height:auto; object-fit:contain;}
 .photo-stage-frame video {width:100%; height:100%;}
+.photo-stage-frame > :is(.photo-film-plate,.photo-film-outgoing) {grid-area:1/1; max-width:100%; max-height:100%}
+.photo-film-plate {display:block; position:relative; z-index:1; overflow:clip; transform-origin:center; background:no-repeat center / contain}
+.photo-stage .photo-film-plate img {width:100%; height:100%; object-fit:contain}
+.photo-film-outgoing,.photo-film-soft {
+  background:no-repeat center / contain; pointer-events:none;
+}
+.photo-film-outgoing {display:block}
+.photo-film-soft {position:absolute; inset:0; opacity:0}
+.photo-status {
+  position:absolute; z-index:3; top:10px; left:50%; transform:translateX(-50%);
+  padding:8px 13px; background:#2f332a; font-size:12px; border-radius:3px; margin:1.5em 0 0;
+}
+.photo-prev,.photo-next {z-index:2}
+
 .photo-prev {grid-area:2/2;}
 .photo-next {grid-area:2/3;}
 .photo-viewer-details {align-self:center; padding:16px 0; max-height:100%; overflow:auto;}
@@ -125,7 +141,31 @@
   .wall-list .photo-tile-caption {align-items:start;}
   .wall-observations .photo-tile-caption {padding-top:10px;}
 }
-@media(prefers-reduced-motion:no-preference) {
-  .photo-stage img {animation:print-exposure .24s ease-out both;}
-  @keyframes print-exposure {from {opacity:.82;} to {opacity:1;}}
+@media(prefers-reduced-motion:no-preference) and (update:fast) {
+  .photo-stage-frame[data-print-direction="forward"] {--incoming-offset:4%; --outgoing-offset:-3%; --app-curtain:inset(0 0 0 12%)}
+  .photo-stage-frame[data-print-direction="backward"] {--incoming-offset:-4%; --outgoing-offset:3%; --app-curtain:inset(0 12% 0 0)}
+  .photo-film-plate[data-changing] {animation:print-enters .46s var(--motion-ease) both}
+  .photo-film-outgoing {animation:print-recedes .46s var(--motion-ease) both}
+  .photo-film-soft {animation:print-focus .40s var(--motion-ease) both}
+  .photo-viewer-light span[data-entering] {animation:print-ambient .44s var(--motion-ease) both}
+  @keyframes print-ambient {from {opacity:0} to {opacity:1}}
+  .photo-viewer[data-aperture="local"][open] .photo-stage-frame {animation:view-open .36s var(--motion-ease) both}
+  .photo-viewer[data-aperture="local"][open]::backdrop {animation:view-shade .28s ease-out both}
+  .is-immersive .photo-stage-frame {animation:full-aperture .37s var(--motion-ease) both}
+  .photo-viewer-btn,.photo-video-toggle {transition:background .22s ease}
+  @keyframes print-enters {
+    0% {opacity:.2;transform:translateX(var(--incoming-offset)) scale(.967);clip-path:var(--app-curtain)}
+    100% {opacity:1;transform:none;clip-path:inset(0)}
+  }
+  @keyframes print-recedes {
+    0% {opacity:1;transform:none}
+    100% {opacity:0;transform:translateX(var(--outgoing-offset)) scale(.97)}
+  }
+  @keyframes print-focus {from {opacity:.62} to {opacity:0}}
+  @keyframes view-open {
+    from {opacity:.35;clip-path:inset(7% 3%);transform:scale(.974)}
+    to {opacity:1;clip-path:inset(0);transform:none}
+  }
+  @keyframes view-shade {from {opacity:.62} to {opacity:1}}
+  @keyframes full-aperture {from {opacity:.72;transform:scale(.984)} to {opacity:1;transform:none}}
 }

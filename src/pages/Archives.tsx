@@ -1,7 +1,8 @@
-import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { openPhotoViewer, PhotoViewer } from '../components/PhotoGallery'
+import { allowsMotion, decodePrint } from '../components/photoMotion'
 import {
   albums,
   children,
@@ -76,22 +77,22 @@ function Missing({ album }: { album: boolean }) {
     </section>
   )
 }
-function Print({ photo, eager, soft = false }: { photo: Photo; eager?: boolean; soft?: boolean }) {
+function Print({ photo, eager, soft = false, identified = true }: { photo: Photo; eager?: boolean; soft?: boolean; identified?: boolean }) {
   return (
     <span className="memory-print" style={imageRatio(photo)}>
       <img
         src={photo.src}
         srcSet={photo.srcSet}
         sizes="(max-width: 700px) 92vw, 54vw"
-        alt={photo.alt}
+        alt={identified ? photo.alt : ''}
         width={photo.width}
         height={photo.height}
         decoding="async"
         loading={eager ? 'eager' : 'lazy'}
-        data-photo-transition={photo.id}
+        data-photo-transition={identified ? photo.id : undefined}
       />
       {soft && photo.focusSrc && (
-        <span className="archive-soft" aria-hidden="true" style={{ backgroundImage: `url("${photo.focusSrc}")` }} />
+        <span className={eager ? "archive-opening-focus" : "archive-soft"} aria-hidden="true" style={{ backgroundImage: `url("${photo.focusSrc}")` }} />
       )}
     </span>
   )
@@ -102,12 +103,19 @@ function imageRatio(photo: Photo) {
 function reflectedLight(photo?: Photo) {
   return photo?.ambientSrc ? ({ '--reflected-light': `url("${photo.ambientSrc}")` } as CSSProperties) : undefined
 }
-function Air({ photo }: { photo?: Photo }) {
+function Air({ photo, before }: { photo?: Photo; before?: Photo }) {
+  return <div className="archive-lights" aria-hidden="true">
+    {before?.ambientSrc && <AirExposure photo={before}/>}
+    {photo?.ambientSrc && <AirExposure key={photo.id} photo={photo} entering={Boolean(before)}/>}
+  </div>
+}
+
+function AirExposure({ photo, entering }: { photo: Photo; entering?: boolean }) {
   return photo?.ambientSrc ? (
     <div
       className="archive-air"
       aria-hidden="true"
-      key={photo.id}
+      data-entering={entering || undefined}
       style={{ backgroundImage: `url("${photo.ambientSrc}")` }}
     />
   ) : null
@@ -149,15 +157,30 @@ function ArchiveScene({
     ref,
     (scope, { gsap, compact }) => {
       const opening = scope.querySelector<HTMLElement>('[data-memory-opening]')
-      const ambient = opening?.querySelector('.archive-air')
+      const ambient = opening?.querySelector('.archive-lights')
       if (opening && ambient) {
         const exposure = gsap.timeline({
           defaults: { ease: 'none' },
-          scrollTrigger: { trigger: opening, start: 'top top', end: 'bottom 8%', scrub: true },
+          scrollTrigger: { trigger: opening, start: 'top top', end: 'bottom 12%', scrub: compact ? .20 : .48 },
         })
-        exposure.fromTo(ambient, { yPercent: 0 }, { yPercent: compact ? 3 : 8, duration: 1 }, 0)
+        exposure.to(ambient, { yPercent: compact ? 3 : 8, scale: compact ? 1 : 1.075, duration: 1 }, 0)
         const print = opening.querySelector('.memory-screen, .memory-day-cover, .growing-cover-layout > figure')
-        if (print) exposure.fromTo(print, { y: 0 }, { y: compact ? -7 : -28, duration: 1 }, 0)
+        if (print) exposure.to(print, {
+          y: compact ? -5 : -18,
+          scale: scope.classList.contains('growing-journal') ? (compact ? .96 : .924) : (compact ? .98 : .963),
+          duration: 1,
+        }, 0)
+      }
+      for (const spread of Array.from(scope.querySelectorAll('.growing-voice,.growing-moment')).slice(0, 7)) {
+        const light = spread.querySelector('.archive-side-light')
+        const image = spread.querySelector('.growing-portrait,.growing-pictures')
+        if (!image || !light) continue
+        const passage = gsap.timeline({
+          scrollTrigger: { trigger: spread, start: 'top 94%', end: 'top 28%', scrub: compact ? .18 : .46 },
+          defaults: { ease: 'sine.inOut' },
+        })
+        passage.fromTo(light, { opacity: .08, xPercent: compact ? 2 : 9 }, { opacity: .88, xPercent: 0 }, 0)
+          .fromTo(image, { scale: compact ? .982 : .945, x: compact ? 0 : 17 }, { scale: 1, x: 0 }, 0)
       }
       for (const observation of Array.from(scope.querySelectorAll('.growing-observation')).slice(0, 4)) {
         gsap.fromTo(
@@ -170,7 +193,7 @@ function ArchiveScene({
               trigger: observation.closest('article'),
               start: 'top 85%',
               end: 'bottom 30%',
-              scrub: true,
+              scrub: compact ? .18 : .44,
             },
           },
         )
@@ -239,6 +262,29 @@ function JumpDates({ years }: { years: YearIndex }) {
     </nav>
   )
 }
+function useProjectedPrint(photo: Photo | undefined) {
+  const [exposure, setExposure] = useState<{ active?: Photo; leaving?: Photo }>({ active: photo })
+  const active = exposure.active
+  useEffect(() => {
+    if (active?.id === photo?.id) return
+    if (!photo || !active || !allowsMotion()) {
+      setExposure({ active: photo })
+      return
+    }
+    let current = true
+    void decodePrint(photo.src, photo.srcSet, '(max-width: 700px) 92vw, 54vw').then(ready => {
+      if (current && ready) setExposure({ active: photo, leaving: active })
+    })
+    return () => { current = false }
+  }, [active, photo])
+  useEffect(() => {
+    if (!exposure.leaving) return
+    const timer = window.setTimeout(() => setExposure({ active }), 530)
+    return () => window.clearTimeout(timer)
+  }, [active, exposure.leaving])
+  return exposure
+}
+
 export function AlbumsPage() {
   const filters = useSource()
   const [selectedId, setSelectedId] = useState('')
@@ -265,14 +311,15 @@ export function AlbumsPage() {
     dates.findIndex((row) => row.album.id === selectedId),
   )
   const current = dates[index]
+  const { active: projected, leaving } = useProjectedPrint(current?.cover)
   const path = (album: Album) => '/albums/' + album.id + sourceSuffix(filters.source)
   function step(delta: number) {
     setSelectedId(dates[(index + delta + dates.length) % dates.length].album.id)
   }
   return (
-    <ArchiveScene className="memory-index" sceneKey={current?.cover?.id}>
+    <ArchiveScene className="memory-index" sceneKey={String(Boolean(current?.cover))}>
       <section className="memory-projector" data-memory-opening aria-label="日期相册预览">
-        <Air photo={current?.cover} />
+        <Air photo={projected} before={leaving} />
         <div className="archive-frame memory-projector-inner">
           <h1>时光相册</h1>
           {current && (
@@ -282,7 +329,15 @@ export function AlbumsPage() {
                 to={path(current.album)}
                 aria-label={'打开' + longDate(current.album.date) + '相册'}
               >
-                {current.cover && <Print key={current.cover.id} photo={current.cover} eager />}
+                {leaving && <span className="memory-projector-outgoing memory-print" style={{
+                  ...imageRatio(leaving), backgroundImage: `url("${leaving.src}")`,
+                }} aria-hidden="true"/>}
+                {projected && <span className="memory-projector-plate" style={imageRatio(projected)}
+                  data-changing={Boolean(leaving) || undefined} key={projected.id}>
+                  <Print photo={projected} eager soft={!leaving} identified={projected.id === current.cover?.id}/>
+                  {leaving && projected.focusSrc && <span className="memory-projector-soft" aria-hidden="true"
+                    style={{backgroundImage:`url("${projected.focusSrc}")`}}/>}
+                </span>}
               </Link>
               <div className="memory-projection-type" aria-live="polite">
                 <time dateTime={current.album.date}>
@@ -389,7 +444,7 @@ export function AlbumPage() {
           </div>
           {cover && (
             <figure className="memory-day-cover" style={imageRatio(cover)}>
-              <OpenPrint photo={cover} open={setOpenId} eager />
+              <OpenPrint photo={cover} open={setOpenId} eager soft />
               <figcaption>
                 <span>{cover.title}</span>
                 <span>{photographerName(cover)} 摄</span>
@@ -451,6 +506,7 @@ export function GrowthPage() {
           const own = photosByChild(child.id)[0]
           return (
             <article className="growing-voice" key={child.id} style={reflectedLight(own ?? portrait)}>
+              <div className="archive-side-light" aria-hidden="true"/>
               <Link to={'/growth/' + child.id} aria-label={child.name + '的成长小册'}>
                 <div className="growing-voice-copy">
                   <h2>{child.name}</h2>
@@ -520,7 +576,7 @@ export function ChildPage() {
           </div>
           {portrait && (
             <figure>
-              <Print photo={portrait} eager />
+              <Print photo={portrait} eager soft />
               <figcaption>
                 {portrait.title}　·　{photographerName(portrait)} 摄
               </figcaption>
@@ -539,6 +595,7 @@ export function ChildPage() {
               style={reflectedLight(moment.pictures[0])}
               aria-label={longDate(date)}
             >
+              <div className="archive-side-light" aria-hidden="true"/>
               <div className="growing-entry">
                 {album ? (
                   <Link to={'/albums/' + album.id} aria-label={'翻开' + longDate(date) + '的相册'}>

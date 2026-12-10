@@ -1,8 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { flushSync } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { useScrollScene } from '../motion/useScrollScene'
-import { changeView, visiblePhoto } from './photoMotion'
+import { allowsMotion, changeView, decodePrint, visiblePhoto } from './photoMotion'
 import { ArrowLeft, ArrowRight, ArrowUpRight, Expand, Film, Maximize2, Minimize2, X } from 'lucide-react'
 import { getChild, photographerName, type Photo } from '../data'
 import './gallery.css'
@@ -13,13 +13,36 @@ function credit(photo: Photo) {
     : photographerName(photo)
 }
 
+let triggerForViewer: HTMLElement | null = null
+
 export function openPhotoViewer(opener: HTMLElement, open: () => void) {
   const source = opener.querySelector<HTMLImageElement>('img[data-photo-transition]')
   opener.focus({ preventScroll: true })
   changeView(source, () => {
-    flushSync(open)
-    return document.querySelector<HTMLImageElement>('dialog.photo-viewer[open] .photo-stage img')
-  })
+    triggerForViewer = opener
+    try {
+      flushSync(open)
+      return document.querySelector<HTMLImageElement>('dialog.photo-viewer[open] .photo-stage img')
+    } finally {
+      triggerForViewer = null
+    }
+  }, 'open-print')
+}
+
+type LeavingPrint = {
+  src: string
+  ratio: number
+  soft?: string
+  ambient?: string
+  direction: 'forward' | 'backward'
+  serial: number
+}
+
+function plateSize(photo: Photo): CSSProperties {
+  return {
+    aspectRatio: photo.width / photo.height,
+    width: `min(100cqw, calc(100cqh * ${photo.width / photo.height}))`,
+  }
 }
 
 export function PhotoViewer({ photos, initialId, onClose }: {
@@ -31,6 +54,11 @@ export function PhotoViewer({ photos, initialId, onClose }: {
   const surface = useRef<HTMLDivElement>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
   const opener = useRef<HTMLElement | null>(null)
+  const displayImage = useRef<HTMLImageElement>(null)
+  const request = useRef(0)
+  const requested = useRef(initialId)
+  const [leaving, setLeaving] = useState<LeavingPrint | null>(null)
+  const [failed, setFailed] = useState(false)
   const [immersive, setImmersive] = useState(false)
   const [videoId, setVideoId] = useState<string | null>(null)
   const swipeStart = useRef<{ x: number; y: number } | null>(null)
@@ -43,13 +71,17 @@ export function PhotoViewer({ photos, initialId, onClose }: {
 
   useLayoutEffect(() => {
     const modal = dialog.current
-    const before = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const before = triggerForViewer ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null)
     opener.current = before
     const previousOverflow = document.body.style.overflow
-    modal?.showModal()
+    if (modal) {
+      modal.dataset.aperture = document.documentElement.dataset.viewCut === 'open-print' ? 'shared' : 'local'
+      modal.showModal()
+    }
     closeButton.current?.focus({ preventScroll: true })
     document.body.style.overflow = 'hidden'
     return () => {
+      request.current += 1
       modal?.close()
       document.body.style.overflow = previousOverflow
       before?.focus({ preventScroll: true })
@@ -61,6 +93,12 @@ export function PhotoViewer({ photos, initialId, onClose }: {
     document.addEventListener('fullscreenchange', syncFullscreen)
     return () => document.removeEventListener('fullscreenchange', syncFullscreen)
   }, [])
+
+  useEffect(() => {
+    if (!leaving) return
+    const timer = window.setTimeout(() => setLeaving(null), 525)
+    return () => window.clearTimeout(timer)
+  }, [leaving])
 
   async function toggleImmersive() {
     if (document.fullscreenElement === surface.current) {
@@ -76,18 +114,67 @@ export function PhotoViewer({ photos, initialId, onClose }: {
 
   function close() {
     const print = dialog.current?.querySelector<HTMLImageElement>('.photo-stage img') ?? null
+    request.current += 1
     changeView(print, () => {
       const previousOpener = opener.current
       flushSync(() => onClose(photo.id))
       const target = (previousOpener?.isConnected && visiblePhoto(photo.id, previousOpener)) || visiblePhoto(photo.id)
-      if (!previousOpener?.isConnected) target?.closest('button')?.focus({ preventScroll: true })
+      const returnButton = previousOpener?.isConnected ? previousOpener : target?.closest('button')
+      // Mobile fullscreen may restore focus after the close click's default action.
+      const restoreFocus = () => {
+        if (returnButton?.isConnected && !document.querySelector('dialog[open]')) returnButton.focus({ preventScroll: true })
+      }
+      restoreFocus()
+      requestAnimationFrame(restoreFocus)
       return target
-    })
+    }, 'close-print')
   }
 
-  function move(delta: number) {
+  async function move(delta: number) {
+    if (!multiple) return
+    const current = Math.max(0, photos.findIndex(work => work.id === requested.current))
+    const next = photos[(current + photos.length + delta) % photos.length]
+    const serial = ++request.current
+    requested.current = next.id
+    setFailed(false)
+    if (!allowsMotion()) {
+      setLeaving(null)
+      setVideoId(null)
+      setActiveId(next.id)
+      return
+    }
+    if (photo.id === next.id && !videoId) return
+    const src = next.originalSrc ?? next.src
+    const decoded = await decodePrint(src, next.originalSrc ? undefined : next.srcSet, '100vw')
+    if (serial !== request.current) return
+    if (!decoded) {
+      requested.current = photo.id
+      setFailed(true)
+      return
+    }
+
+    const outgoing = displayImage.current
+    if (outgoing?.naturalWidth) {
+      setLeaving({
+        src: outgoing.currentSrc || outgoing.src,
+        soft: next.focusSrc,
+        ambient: photo.ambientSrc,
+        ratio: photo.width / photo.height,
+        direction: delta > 0 ? 'forward' : 'backward',
+        serial,
+      })
+    } else {
+      setLeaving(null)
+    }
     setVideoId(null)
-    setActiveId(photos[(index + photos.length + delta) % photos.length].id)
+    setActiveId(next.id)
+  }
+
+  function toggleVideo() {
+    request.current += 1
+    requested.current = photo.id
+    setLeaving(null)
+    setVideoId(videoId === photo.id ? null : photo.id)
   }
 
   return (
@@ -100,10 +187,16 @@ export function PhotoViewer({ photos, initialId, onClose }: {
         }
       }}>
       <div ref={surface} className={'photo-viewer-surface' + (immersive ? ' is-immersive' : '')}>
+        <div className="photo-viewer-light" aria-hidden="true">
+          {leaving?.ambient && <span style={{ backgroundImage: `url("${leaving.ambient}")` }}/>}
+          {photo.ambientSrc && <span key={photo.id} data-entering={Boolean(leaving) || undefined}
+            style={{ backgroundImage: `url("${photo.ambientSrc}")` }}/>}
+        </div>
         <div className="photo-viewer-toolbar">
+          {failed && <span className="photo-status" role="status">照片暂时无法载入，仍可继续浏览。</span>}
           <span className="photo-position" aria-live="polite">{String(index + 1).padStart(2, '0')} <i>/</i> {String(photos.length).padStart(2, '0')}</span>
           <div className="photo-viewer-actions">
-            {photo.video && <button type="button" className="photo-video-toggle" onClick={() => setVideoId(videoId === photo.id ? null : photo.id)}>
+            {photo.video && <button type="button" className="photo-video-toggle" onClick={toggleVideo}>
               <Film size={17} aria-hidden="true" />{videoId === photo.id ? '查看照片' : '查看短片'}
             </button>}
             <button type="button" className="photo-viewer-btn" onClick={toggleImmersive} aria-pressed={immersive} aria-label={immersive ? '退出全屏欣赏' : '全屏欣赏'}>
@@ -115,7 +208,9 @@ export function PhotoViewer({ photos, initialId, onClose }: {
         <div className="photo-stage"
           onTouchStart={event => {
             const point = event.touches[0]
-            swipeStart.current = event.touches.length === 1 ? { x: point.clientX, y: point.clientY } : null
+            swipeStart.current = event.touches.length === 1 && !(event.target instanceof HTMLVideoElement)
+              ? { x: point.clientX, y: point.clientY }
+              : null
           }}
           onTouchEnd={event => {
             const start = swipeStart.current
@@ -127,13 +222,23 @@ export function PhotoViewer({ photos, initialId, onClose }: {
           }}
           onTouchCancel={() => { swipeStart.current = null }}>
           {multiple && <button className="photo-viewer-btn photo-prev" type="button" aria-label="上一张" onClick={() => move(-1)}><ArrowLeft size={22} /></button>}
-          <div className="photo-stage-frame">
+          <div className="photo-stage-frame" data-print-direction={leaving?.direction}>
             {photo.video && videoId === photo.id
               ? <video key={photo.video.src} controls playsInline preload="metadata" src={photo.video.src} poster={photo.video.poster || photo.src} aria-label={photo.video.label}>
                 {photo.video.captions && <track kind="captions" src={photo.video.captions.src} srcLang={photo.video.captions.srcLang} label={photo.video.captions.label} default />}
               </video>
-              : <img key={photo.id} data-photo-transition={photo.id} src={photo.originalSrc || photo.src} srcSet={photo.originalSrc ? undefined : photo.srcSet} sizes="100vw" alt={photo.alt}
-                style={{ aspectRatio: `${photo.width} / ${photo.height}`, width: `min(100cqw, calc(100cqh * ${photo.width / photo.height}))` }}/>}
+              : <>
+                {leaving && <span key={'leaving-' + leaving.serial} className="photo-film-outgoing" aria-hidden="true" style={{
+                  aspectRatio: leaving.ratio, width: `min(100cqw, calc(100cqh * ${leaving.ratio}))`, backgroundImage: `url("${leaving.src}")`,
+                }}/>}
+                <span className="photo-film-plate" key={photo.id} style={{ ...plateSize(photo), backgroundImage: photo.focusSrc ? `url("${photo.focusSrc}")` : undefined }} data-changing={leaving ? true : undefined}>
+                  <img ref={displayImage} data-photo-transition={photo.id} src={photo.originalSrc || photo.src}
+                    srcSet={photo.originalSrc ? undefined : photo.srcSet} sizes="100vw" alt={photo.alt}
+                    width={photo.width} height={photo.height}/>
+                  {leaving?.soft && <span className="photo-film-soft" aria-hidden="true"
+                    style={{ backgroundImage: `url("${leaving.soft}")` }}/>}
+                </span>
+              </>}
           </div>
           {multiple && <button className="photo-viewer-btn photo-next" type="button" aria-label="下一张" onClick={() => move(1)}><ArrowRight size={22} /></button>}
         </div>

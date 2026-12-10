@@ -23,6 +23,7 @@ export function MotionRoutes({ children }: { children: ReactNode }) {
   const action = useNavigationType()
   const [displayed, setDisplayed] = useState({ location, action })
   const displayedRef = useRef(displayed)
+  const mobileExposure = useRef<Animation | undefined>(undefined)
   const previousLocation = useRef<Location | null>(null)
   const positions = useRef(new Map<string, ScrollPoint>())
   const clicked = useRef<{ href: string; image?: HTMLImageElement | null; position: ScrollPoint } | null>(null)
@@ -65,8 +66,13 @@ export function MotionRoutes({ children }: { children: ReactNode }) {
     const queryChanged = prior !== null && prior.search !== current.search
     if (pathChanged && !canCaptureView() && allowsMotion() && !document.hidden) {
       const motion = getComputedStyle(document.documentElement)
-      document.getElementById('main-content')?.animate?.([{ opacity: .72 }, { opacity: 1 }], {
-        duration: parseFloat(motion.getPropertyValue('--motion-quick')) || 160,
+      mobileExposure.current?.cancel()
+      const stage = document.querySelector<HTMLElement>('.exhibit-prologue, [data-memory-opening], .opening-reel, .memory-missing, .missing')
+      mobileExposure.current = stage?.animate?.([
+        { opacity: .58, transform: 'scale(.989)' },
+        { opacity: 1, transform: 'none' },
+      ], {
+        duration: 290,
         easing: motion.getPropertyValue('--motion-ease').trim() || 'ease-out',
       })
     }
