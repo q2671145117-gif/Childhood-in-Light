@@ -1,15 +1,38 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
-import { Routes, useLocation } from 'react-router-dom'
-import { allowsMotion, changeView, visiblePhoto } from './photoMotion'
+import { Routes, useLocation, useNavigationType, type Location } from 'react-router-dom'
+import { allowsMotion, canCaptureView, changeView, visiblePhoto } from './photoMotion'
+
+type ScrollPoint = { left: number; top: number }
+
+export function revealAnchor(id: string) {
+  const target = document.getElementById(id)
+  if (!target) return false
+  if (target.tabIndex < 0 && !target.hasAttribute('tabindex')) target.tabIndex = -1
+  target.scrollIntoView({ behavior: 'instant' })
+  target.focus({ preventScroll: true })
+  return true
+}
+
+function entryKey({ key, pathname, search, hash }: Location) {
+  return key + ':' + pathname + search + hash
+}
 
 export function MotionRoutes({ children }: { children: ReactNode }) {
   const location = useLocation()
-  const [displayed, setDisplayed] = useState(location)
+  const action = useNavigationType()
+  const [displayed, setDisplayed] = useState({ location, action })
   const displayedRef = useRef(displayed)
-  const previousPath = useRef(displayed.pathname)
-  const clicked = useRef<{ href: string; image: HTMLImageElement } | null>(null)
+  const previousLocation = useRef<Location | null>(null)
+  const positions = useRef(new Map<string, ScrollPoint>())
+  const clicked = useRef<{ href: string; image?: HTMLImageElement | null; position: ScrollPoint } | null>(null)
   const lastPair = useRef<{ from: string; to: string; photo: string } | null>(null)
+
+  useLayoutEffect(() => {
+    const restoration = window.history.scrollRestoration
+    window.history.scrollRestoration = 'manual'
+    return () => { window.history.scrollRestoration = restoration }
+  }, [])
 
   useEffect(() => {
     function remember(event: MouseEvent) {
@@ -19,8 +42,8 @@ export function MotionRoutes({ children }: { children: ReactNode }) {
       const link = event.target.closest<HTMLAnchorElement>('a[href]')
       const image = event.target.closest<HTMLImageElement>('img[data-photo-transition]') ??
         link?.querySelector<HTMLImageElement>('img[data-photo-transition]')
-      if (link && image && link.origin === window.location.origin && (!link.target || link.target === '_self')) {
-        clicked.current = { href: link.href, image }
+      if (link && link.origin === window.location.origin && (!link.target || link.target === '_self')) {
+        clicked.current = { href: link.href, image, position: { left: window.scrollX, top: window.scrollY } }
       }
     }
     document.addEventListener('click', remember, true)
@@ -32,28 +55,57 @@ export function MotionRoutes({ children }: { children: ReactNode }) {
   }, [displayed])
 
   useLayoutEffect(() => {
-    const pathChanged = previousPath.current !== displayed.pathname
-    previousPath.current = displayed.pathname
-    if (pathChanged && !document.startViewTransition && allowsMotion()) {
-      document.getElementById('main-content')?.animate?.([{ opacity: .72 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' })
+    const { location: current, action: arrival } = displayed
+    const prior = previousLocation.current
+    if (prior === current) return
+    previousLocation.current = current
+
+    const pathChanged = prior !== null && prior.pathname !== current.pathname
+    const hashChanged = prior?.hash !== current.hash
+    const queryChanged = prior !== null && prior.search !== current.search
+    if (pathChanged && !canCaptureView() && allowsMotion() && !document.hidden) {
+      const motion = getComputedStyle(document.documentElement)
+      document.getElementById('main-content')?.animate?.([{ opacity: .72 }, { opacity: 1 }], {
+        duration: parseFloat(motion.getPropertyValue('--motion-quick')) || 160,
+        easing: motion.getPropertyValue('--motion-ease').trim() || 'ease-out',
+      })
     }
-    const hashTarget = document.getElementById(displayed.hash.slice(1))
-    if (hashTarget) hashTarget.scrollIntoView({ behavior: 'instant' })
-    else window.scrollTo({ top: 0, behavior: 'instant' })
-  }, [displayed.pathname, displayed.hash])
+
+    // Native fragment links also emit POP; give an explicit in-page anchor priority.
+    if (prior && !pathChanged && hashChanged && revealAnchor(current.hash.slice(1))) return
+    const saved = arrival === 'POP' ? positions.current.get(entryKey(current)) : undefined
+    if (saved) {
+      window.scrollTo({ ...saved, behavior: 'instant' })
+    } else if ((!prior || pathChanged || (hashChanged && !queryChanged)) && !revealAnchor(current.hash.slice(1))) {
+      window.scrollTo({ left: 0, top: 0, behavior: 'instant' })
+    }
+  }, [displayed])
 
   useLayoutEffect(() => {
-    const old = displayedRef.current
+    const old = displayedRef.current.location
     if (old === location) return
-    const intent = clicked.current
+    const intent = clicked.current?.href === window.location.href ? clicked.current : null
     clicked.current = null
-    if (old.pathname === location.pathname || !allowsMotion() || !document.startViewTransition || document.hidden) {
-      setDisplayed(location)
+    const entry = entryKey(old)
+    const saved = positions.current
+    saved.delete(entry)
+    if (action !== 'REPLACE') {
+      const departure = action === 'POP' && intent ? intent.position : { left: window.scrollX, top: window.scrollY }
+      saved.set(entry, departure)
+      if (saved.size > 100) {
+        const oldest = saved.keys().next()
+        if (!oldest.done) saved.delete(oldest.value)
+      }
+    }
+
+    const next = { location, action }
+    if (old.pathname === location.pathname || !canCaptureView()) {
+      setDisplayed(next)
       return
     }
 
     let source: HTMLImageElement | null = null
-    if (intent?.href === window.location.href && intent.image.isConnected) {
+    if (intent?.image?.isConnected) {
       source = intent.image
       if (source.dataset.photoTransition) {
         lastPair.current = { from: old.key, to: location.key, photo: source.dataset.photoTransition }
@@ -67,7 +119,7 @@ export function MotionRoutes({ children }: { children: ReactNode }) {
     let current = true
     const transition = changeView(source, () => {
       if (!current) return null
-      flushSync(() => setDisplayed(location))
+      flushSync(() => setDisplayed(next))
       const id = source?.dataset.photoTransition
       return id ? visiblePhoto(id) : null
     })
@@ -75,7 +127,7 @@ export function MotionRoutes({ children }: { children: ReactNode }) {
       current = false
       transition?.skipTransition()
     }
-  }, [location])
+  }, [location, action])
 
-  return <Routes location={displayed}>{children}</Routes>
+  return <Routes location={displayed.location}>{children}</Routes>
 }

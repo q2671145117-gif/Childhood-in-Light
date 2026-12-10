@@ -4,12 +4,28 @@ export function allowsMotion() {
   return !window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
+export function canCaptureView() {
+  const device = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } }
+  return Boolean(document.startViewTransition) && !document.hidden && allowsMotion() &&
+    !window.matchMedia('(max-width: 640px), (pointer: coarse), (update: slow)').matches &&
+    !device.connection?.saveData && (device.deviceMemory ?? 8) > 2 && (device.hardwareConcurrency || 4) > 2
+}
+
+function photoIsVisible(image: HTMLImageElement) {
+  if (image.checkVisibility) return image.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+  if (getComputedStyle(image).visibility !== 'visible') return false
+  for (let element: HTMLElement | null = image; element; element = element.parentElement) {
+    if (getComputedStyle(element).opacity === '0') return false
+  }
+  return true
+}
+
 export function visiblePhoto(id: string, scope: ParentNode = document) {
   const candidates = scope.querySelectorAll<HTMLImageElement>(`img[data-photo-transition="${CSS.escape(id)}"]`)
   return Array.from(candidates).find(image => {
     const rect = image.getBoundingClientRect()
     return rect.width > 0 && rect.height > 0 &&
-      rect.top < window.innerHeight && rect.bottom > 0 && rect.left < window.innerWidth && rect.right > 0
+      rect.top < window.innerHeight && rect.bottom > 0 && rect.left < window.innerWidth && rect.right > 0 && photoIsVisible(image)
   }) ?? null
 }
 
@@ -19,7 +35,7 @@ let active: { transition: ViewTransition; clean: () => void } | undefined
 export function changeView(source: HTMLImageElement | null, update: () => HTMLImageElement | null) {
   active?.transition.skipTransition()
   active?.clean()
-  if (!allowsMotion() || !document.startViewTransition || document.hidden) {
+  if (!canCaptureView()) {
     update()
     return
   }

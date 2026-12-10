@@ -1,7 +1,7 @@
 export function FolioMark() {
-  return <svg className="folio-mark" width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-    <ellipse cx="16" cy="16" rx="13" ry="8.5" transform="rotate(-28 16 16)" stroke="currentColor" strokeWidth="1.55"/>
-    <circle cx="16" cy="16" r="4" fill="currentColor"/>
-    <circle cx="24.4" cy="8.3" r="2.5" fill="#A47749"/>
+  return <svg className="folio-mark" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <path d="M20.3 7.8a8.5 8.5 0 1 1-5.5-4.2" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round"/>
+    <circle cx="12" cy="12" r="2.9" fill="currentColor"/>
+    <circle cx="18.3" cy="4.9" r="1.35" fill="currentColor"/>
   </svg>
 }

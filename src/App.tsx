@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
 import { Link, NavLink, Route, useLocation } from 'react-router-dom'
-import { ArrowUpRight, Menu, X, ArrowUp } from 'lucide-react'
+import { Menu, X, ArrowUp } from 'lucide-react'
 import { FolioMark } from './components/FolioMark'
-import { MotionRoutes } from './components/MotionRoutes'
+import { MotionRoutes, revealAnchor } from './components/MotionRoutes'
 import { HomePage } from './pages/Home'
 import { TeacherPage, YoungPage } from './pages/Galleries'
 import { AlbumsPage, AlbumPage, GrowthPage, ChildPage } from './pages/Archives'
@@ -11,7 +11,7 @@ import { AlbumsPage, AlbumPage, GrowthPage, ChildPage } from './pages/Archives'
 const navigation = [['/', '首页'], ['/teacher', '周老师的镜头'], ['/young-photographers', '小小摄影师'], ['/albums', '时光相册'], ['/growth', '成长小册']]
 
 function Brand() {
-  return <Link className="brand" to="/" aria-label="童年有光 首页"><FolioMark/><span><strong>童年有光</strong><small>Childhood in Light</small></span></Link>
+  return <Link className="brand" to="/" aria-label="童年有光 首页"><FolioMark/><span>童年有光</span></Link>
 }
 
 function SiteHeader() {
@@ -19,14 +19,30 @@ function SiteHeader() {
   const header = useRef<HTMLElement>(null)
   const menuButton = useRef<HTMLButtonElement>(null)
   const [menuOpen, setMenuOpen] = useState(false)
-  const [scrolled, setScrolled] = useState(false)
+  const [pastOpening, setPastOpening] = useState(false)
 
   useEffect(() => {
-    const updateScroll = () => setScrolled(window.scrollY > 18)
-    updateScroll()
-    window.addEventListener('scroll', updateScroll, { passive: true })
-    return () => window.removeEventListener('scroll', updateScroll)
-  }, [])
+    if (pathname !== '/') return
+    let frame = 0
+    const updateTone = () => {
+      frame = 0
+      const opening = document.querySelector('[data-opening-canvas]')
+      const edge = header.current?.getBoundingClientRect().bottom ?? 0
+      setPastOpening(Boolean(opening && opening.getBoundingClientRect().bottom <= edge + 2))
+    }
+    const schedule = () => {
+      if (!frame) frame = window.requestAnimationFrame(updateTone)
+    }
+    updateTone()
+    schedule()
+    window.addEventListener('scroll', schedule, { passive: true })
+    window.addEventListener('resize', schedule)
+    return () => {
+      window.cancelAnimationFrame(frame)
+      window.removeEventListener('scroll', schedule)
+      window.removeEventListener('resize', schedule)
+    }
+  }, [pathname, hash])
 
   useEffect(() => {
     setMenuOpen(false)
@@ -60,20 +76,20 @@ function SiteHeader() {
     closeAfterNavigation(event)
     if (pathname !== '/' || hash !== '#future' || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     event.preventDefault()
-    document.getElementById('future')?.scrollIntoView()
+    revealAnchor('future')
   }
 
-  return <header ref={header} className="masthead" data-home={pathname === '/'} data-scrolled={scrolled}>
+  return <header ref={header} className="masthead" data-opening={pathname === '/' && !pastOpening}>
     <div className="header-inner">
       <Brand/>
       <button ref={menuButton} type="button" className="mobile-menu" aria-label={menuOpen ? '关闭导航' : '打开导航'}
         aria-expanded={menuOpen} aria-controls="main-nav" onClick={() => setMenuOpen(open => !open)}>
-        {menuOpen ? <X size={21} aria-hidden="true"/> : <Menu size={21} aria-hidden="true"/>}
+        {menuOpen ? <X size={19} strokeWidth={1.6} aria-hidden="true"/> : <Menu size={19} strokeWidth={1.6} aria-hidden="true"/>}
       </button>
       <nav aria-label="主导航" className={menuOpen ? 'main-nav open' : 'main-nav'} id="main-nav">
         {navigation.map(([url, name]) => <NavLink key={url} to={url} end={url === '/'} onClick={closeAfterNavigation}>{name}</NavLink>)}
       </nav>
-      <Link className="letter-link" to="/#future" onClick={openLetter}>写给未来<ArrowUpRight size={14} strokeWidth={1.6} aria-hidden="true"/></Link>
+      <Link className="letter-link" to="/#future" onClick={openLetter}>写给未来</Link>
     </div>
   </header>
 }
@@ -96,6 +112,14 @@ export default function App() {
         <Route path="*" element={<section className="page-wrap missing"><h1>没有找到这一页</h1><Link to="/">回到首页 →</Link></section>}/>
       </MotionRoutes>
     </main>
-    <footer className="site-footer"><div className="page-wrap"><Brand/><span>第一辑 · 虚构人物与合成示例影像</span><button type="button" onClick={() => window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })}>回到顶部 <ArrowUp size={14}/></button></div></footer>
+    <footer className="site-footer"><div className="page-wrap">
+      <Brand/>
+      <span>虚构人物与合成示例影像</span>
+      <button type="button" onClick={() => {
+        const instant = matchMedia('(prefers-reduced-motion: reduce), (update: slow)').matches
+        window.scrollTo({ top: 0, behavior: instant ? 'instant' : 'smooth' })
+        document.querySelector<HTMLElement>('.masthead .brand')?.focus({ preventScroll: true })
+      }}>回到顶部 <ArrowUp size={14} strokeWidth={1.6} aria-hidden="true"/></button>
+    </div></footer>
   </>
 }

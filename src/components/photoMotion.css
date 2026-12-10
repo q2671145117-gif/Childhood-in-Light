@@ -3,11 +3,11 @@
 
 @media (prefers-reduced-motion: no-preference) {
   ::view-transition { pointer-events: none; }
-  ::view-transition-old(root) { animation: page-leaves 155ms ease-out both; }
-  ::view-transition-new(root) { animation: page-arrives 215ms ease-out both; }
+  ::view-transition-old(root) { animation: page-leaves var(--motion-quick, 160ms) ease-out both; }
+  ::view-transition-new(root) { animation: page-arrives var(--motion-page, 280ms) ease-out both; }
   ::view-transition-group(selected-print) {
-    animation-duration: 450ms;
-    animation-timing-function: cubic-bezier(.22,.65,.28,1);
+    animation-duration: var(--motion-photo, 440ms);
+    animation-timing-function: var(--motion-ease, cubic-bezier(.22,.65,.28,1));
   }
   ::view-transition-old(selected-print), ::view-transition-new(selected-print) {
     height: 100%;

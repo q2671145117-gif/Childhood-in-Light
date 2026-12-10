@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { changeView, visiblePhoto } from './photoMotion'
-import { ArrowUpRight, ArrowLeft, ArrowRight, Expand, Maximize2, Minimize2, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Expand, Film, Maximize2, Minimize2, X } from 'lucide-react'
 import { getChild, photographerName, type Photo } from '../data'
 import './gallery.css'
 
@@ -30,6 +30,7 @@ export function PhotoViewer({ photos, initialId, onClose }: {
   const closeButton = useRef<HTMLButtonElement>(null)
   const opener = useRef<HTMLElement | null>(null)
   const [immersive, setImmersive] = useState(false)
+  const [videoId, setVideoId] = useState<string | null>(null)
   const swipeStart = useRef<{ x: number; y: number } | null>(null)
   const [activeId, setActiveId] = useState(initialId)
   const index = Math.max(0, photos.findIndex(photo => photo.id === activeId))
@@ -83,6 +84,7 @@ export function PhotoViewer({ photos, initialId, onClose }: {
   }
 
   function move(delta: number) {
+    setVideoId(null)
     setActiveId(photos[(index + photos.length + delta) % photos.length].id)
   }
 
@@ -90,7 +92,7 @@ export function PhotoViewer({ photos, initialId, onClose }: {
     <dialog ref={dialog} className="photo-viewer" aria-label="照片放大浏览"
       onCancel={event => { event.preventDefault(); close() }}
       onKeyDown={event => {
-        if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && !(event.target instanceof HTMLVideoElement)) {
           event.preventDefault()
           move(event.key === 'ArrowLeft' ? -1 : 1)
         }
@@ -99,6 +101,9 @@ export function PhotoViewer({ photos, initialId, onClose }: {
         <div className="photo-viewer-toolbar">
           <span className="photo-position" aria-live="polite">{String(index + 1).padStart(2, '0')} <i>/</i> {String(photos.length).padStart(2, '0')}</span>
           <div className="photo-viewer-actions">
+            {photo.video && <button type="button" className="photo-video-toggle" onClick={() => setVideoId(videoId === photo.id ? null : photo.id)}>
+              <Film size={17} aria-hidden="true" />{videoId === photo.id ? '查看照片' : '查看短片'}
+            </button>}
             <button type="button" className="photo-viewer-btn" onClick={toggleImmersive} aria-pressed={immersive} aria-label={immersive ? '退出全屏欣赏' : '全屏欣赏'}>
               {immersive ? <Minimize2 size={20}/> : <Expand size={20}/>}
             </button>
@@ -121,8 +126,12 @@ export function PhotoViewer({ photos, initialId, onClose }: {
           onTouchCancel={() => { swipeStart.current = null }}>
           {multiple && <button className="photo-viewer-btn photo-prev" type="button" aria-label="上一张" onClick={() => move(-1)}><ArrowLeft size={22} /></button>}
           <div className="photo-stage-frame">
-            <img key={photo.id} data-photo-transition={photo.id} src={photo.src} alt={photo.alt}
-              style={{ aspectRatio: `${photo.width} / ${photo.height}`, width: `min(100cqw, calc(100cqh * ${photo.width / photo.height}))` }}/>
+            {photo.video && videoId === photo.id
+              ? <video key={photo.video.src} controls playsInline preload="metadata" src={photo.video.src} poster={photo.video.poster || photo.src} aria-label={photo.video.label}>
+                {photo.video.captions && <track kind="captions" src={photo.video.captions.src} srcLang={photo.video.captions.srcLang} label={photo.video.captions.label} default />}
+              </video>
+              : <img key={photo.id} data-photo-transition={photo.id} src={photo.originalSrc || photo.src} srcSet={photo.originalSrc ? undefined : photo.srcSet} sizes="100vw" alt={photo.alt}
+                style={{ aspectRatio: `${photo.width} / ${photo.height}`, width: `min(100cqw, calc(100cqh * ${photo.width / photo.height}))` }}/>}
           </div>
           {multiple && <button className="photo-viewer-btn photo-next" type="button" aria-label="下一张" onClick={() => move(1)}><ArrowRight size={22} /></button>}
         </div>
@@ -143,30 +152,41 @@ export function PhotoViewer({ photos, initialId, onClose }: {
   )
 }
 
-export function PhotoGallery({ photos }: { photos: Photo[] }) {
+type GalleryLayout = 'collection' | 'portfolio' | 'list' | 'observations'
+
+function imageSizes(layout: GalleryLayout, index: number) {
+  if (layout === 'list') return '(max-width: 640px) 78px, 130px'
+  if (layout === 'observations') return '(max-width: 640px) 94vw, 55vw'
+  if (layout === 'portfolio' && index === 0) return '(max-width: 850px) 94vw, 72vw'
+  return '(max-width: 640px) 94vw, 50vw'
+}
+
+export function PhotoGallery({ photos, layout = 'collection' }: { photos: Photo[]; layout?: GalleryLayout }) {
   const [openId, setOpenId] = useState<string | null>(null)
   if (!photos.length) return <p className="photo-empty">这一页还没有照片。</p>
   return (
     <>
-      <ul className="photo-wall">
-        {photos.map((photo, index) => (
-          <li key={photo.id} className="photo-tile">
-            <button className="photo-tile-button" aria-label={`放大查看《${photo.title}》`} type="button" onClick={event => openPhotoViewer(event.currentTarget, () => setOpenId(photo.id))}>
-              <span className="photo-tile-image">
-                <img data-photo-transition={photo.id} src={photo.src} alt={photo.alt} width={photo.width} height={photo.height} loading="lazy" decoding="async" />
-                <span className="photo-zoom-mark" aria-hidden="true"><Maximize2 size={17} /></span>
-              </span>
-              <span className="photo-tile-caption">
-                <span className="photo-title-line">
-                  <span className="photo-plate" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
-                  <span className="photo-tile-title">{photo.title}</span>
-                  <ArrowUpRight className="photo-caption-arrow" aria-hidden="true" size={16}/>
-                </span>
-                <span className="photo-caption-meta"><span>{credit(photo)}</span><time dateTime={photo.takenAt}>{photo.takenAt.replaceAll('-', '.')}</time></span>
-              </span>
-            </button>
+      <ul className={'photo-wall wall-' + layout} aria-label="摄影作品">
+        {photos.map((photo, index) => {
+          const creator = photo.creatorId ? getChild(photo.creatorId) : undefined
+          return <li key={photo.id} className="photo-tile" data-portrait={photo.height > photo.width || undefined}>
+            <figure>
+              <button className="photo-tile-button" aria-label={`放大查看《${photo.title}》`} type="button" onClick={event => openPhotoViewer(event.currentTarget, () => setOpenId(photo.id))}>
+                <img data-photo-transition={photo.id} src={photo.src} srcSet={photo.srcSet} sizes={imageSizes(layout, index)} alt={photo.alt} width={photo.width} height={photo.height}
+                  loading={index === 0 ? 'eager' : 'lazy'} decoding="async" />
+                <span className="photo-zoom-mark" aria-hidden="true"><Maximize2 size={16} /></span>
+              </button>
+              <figcaption className="photo-tile-caption">
+                {layout === 'observations' && <blockquote>“{photo.story}”</blockquote>}
+                <div className="photo-tile-info">
+                  <p className="photo-tile-title">{photo.title}</p>
+                  <span className="photo-tile-credit">{credit(photo)}{creator && <span>作品创作 · {creator.name}</span>}</span>
+                </div>
+                <time dateTime={photo.takenAt}>{photo.takenAt.replaceAll('-', '.')}</time>
+              </figcaption>
+            </figure>
           </li>
-        ))}
+        })}
       </ul>
       {openId && photos.some(photo => photo.id === openId) && <PhotoViewer photos={photos} initialId={openId} onClose={() => setOpenId(null)} />}
     </>

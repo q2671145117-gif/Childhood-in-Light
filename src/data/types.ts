@@ -1,8 +1,20 @@
 export type PhotographerType = 'teacher' | 'child'
+export type TeacherGroup = 'daily' | 'activity' | 'portrait' | 'painting' | 'handcraft'
+
+export interface DocumentaryVideo {
+  src: string
+  poster?: string
+  label: string
+  captions?: { src: string; srcLang: string; label: string }
+}
 
 export interface Photo {
   id: string
   src: string
+  originalSrc?: string
+  /** 响应式副本使用原生 srcset 格式，展示组件按容器提供 sizes。 */
+  srcSet?: string
+  video?: DocumentaryVideo
   width: number
   height: number
   takenAt: string
@@ -11,9 +23,12 @@ export interface Photo {
   creatorId?: string
   subjectIds: string[]
   theme: string
+  teacherGroup?: TeacherGroup
   albumId: string
   featured: boolean
   home: boolean
+  homeRank?: number
+  homePerspective?: boolean
   title: string
   story: string
   alt: string
@@ -25,6 +40,7 @@ export interface Album {
   title: string
   coverId: string
   story: string
+  homeStory?: boolean
 }
 
 export interface Child {
@@ -37,6 +53,7 @@ export interface Child {
 }
 
 export interface ArchiveData {
+  futurePhotoId?: string
   photos: Photo[]
   albums: Album[]
   children: Child[]

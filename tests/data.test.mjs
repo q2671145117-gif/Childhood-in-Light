@@ -2,8 +2,9 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import {
-  albums, children, createArchive, getChild, getPhoto, mockRepository, photos, photosByChild,
-  photosForAlbum, photosForChild, photographerName, recentAlbums, themes,
+  albums, children, createArchive, getChild, getPhoto, homeExhibits, homePerspectives, mockRepository,
+  photos, photosByChild, photosForAlbum, photosForChild, photographerName, recentAlbums,
+  teacherGroups, teacherPhotos, themes,
 } from '../src/data/index.ts'
 
 test('规范照片、相册和昵称 ID 唯一，封面与具体拍摄日对应', () => {
@@ -69,5 +70,75 @@ test('本地示例的每个图片地址都能解析为独立的 WebP 文件', as
     const image = await readFile(new URL(`../public${photo.src}`, import.meta.url))
     assert.equal(image.toString('ascii', 0, 4), 'RIFF', photo.id)
     assert.equal(image.toString('ascii', 8, 12), 'WEBP', photo.id)
+    if (photo.originalSrc) {
+      assert.notEqual(photo.originalSrc, photo.src)
+      const original = await readFile(new URL(`../public${photo.originalSrc}`, import.meta.url))
+      assert.equal(original.toString('ascii', 8, 12), 'WEBP', photo.originalSrc)
+    }
+    for (const candidate of photo.srcSet?.split(', ') ?? []) {
+      const [path, width] = candidate.split(' ')
+      assert.match(width, /^\d+w$/)
+      const derivative = await readFile(new URL(`../public${path}`, import.meta.url))
+      assert.equal(derivative.toString('ascii', 8, 12), 'WEBP', path)
+    }
   }
+})
+
+test('老师作品可按五类检索，手工创作者与摄影者分开', () => {
+  assert.deepEqual(teacherPhotos(), photos.filter(photo => photo.photographerType === 'teacher'))
+  for (const { id } of teacherGroups) {
+    const collection = teacherPhotos(id)
+    assert.ok(collection.length, id)
+    assert.ok(collection.every(photo => photo.teacherGroup === id && photo.photographerType === 'teacher'))
+  }
+  const [handcraft] = teacherPhotos('handcraft')
+  assert.equal(photographerName(handcraft), '周老师')
+  assert.ok(getChild(handcraft.creatorId))
+  assert.ok(!photosByChild(handcraft.creatorId).includes(handcraft))
+  assert.ok(!photosForChild(handcraft.creatorId).includes(handcraft))
+})
+
+test('首页展品支持加入新记录，并为未选择首页展品的旧数据提供后备结果', () => {
+  const [first] = homeExhibits(1)
+  const future = { ...first, id: 'new-photo', homeRank: 0, srcSet: undefined }
+  const archive = createArchive({ albums, children, photos: [...photos].reverse().concat(future) })
+  assert.deepEqual(archive.homeExhibits(2).map(photo => photo.id), [future.id, first.id])
+  assert.equal(archive.homeExhibits(1)[0].srcSet, undefined)
+  const legacy = { ...first, home: false, homeRank: undefined, srcSet: undefined }
+  const unfeatured = { ...legacy, id: 'old-photo', featured: false }
+  assert.deepEqual(createArchive({ albums, children, photos: [unfeatured, legacy] }).homeExhibits(), [legacy])
+  assert.deepEqual(createArchive({ albums, children, photos: [unfeatured] }).homeExhibits(), [unfeatured])
+  assert.deepEqual(createArchive({ albums, children, photos: [] }).homeExhibits(), [])
+})
+
+test('首页两种视角优先选择指定相册数据，并始终来自同一天', () => {
+  const preferred = homePerspectives()
+  assert.ok(preferred.album.homeStory)
+  assert.equal(preferred.teacher.id, 'stream')
+  assert.equal(preferred.child.id, 'boat')
+  const remaining = photos.filter(photo => photo.albumId !== preferred.album.id || photo.photographerType !== 'child')
+  const fallback = createArchive({ albums, children, photos: remaining }).homePerspectives()
+  assert.ok(fallback && fallback.album.id !== preferred.album.id)
+  assert.equal(fallback.teacher.albumId, fallback.child.albumId)
+  assert.equal(fallback.teacher.takenAt, fallback.album.date)
+  assert.equal(fallback.child.takenAt, fallback.album.date)
+  assert.equal(createArchive({ albums, children, photos: [preferred.teacher, fallback.child] }).homePerspectives(), undefined)
+})
+
+test('照片可保留高清原图、响应式图源和带海报字幕的纪实视频', () => {
+  const original = getPhoto('hero')
+  const future = {
+    ...original,
+    originalSrc: '/media/original.webp',
+    srcSet: '/media/640.webp 640w, /media/1280.webp 1280w',
+    video: {
+      src: '/media/documentary.mp4', poster: '/media/poster.webp', label: '当日影像',
+      captions: { src: '/media/captions.vtt', srcLang: 'zh-CN', label: '中文字幕' },
+    },
+  }
+  const archive = createArchive({ albums, children, photos: photos.map(photo => photo.id === original.id ? future : photo) })
+  assert.deepEqual(archive.getPhoto(future.id), future)
+  assert.deepEqual(archive.photosForAlbum(future.albumId).find(photo => photo.id === future.id)?.video, future.video)
+  assert.equal(archive.getPhoto('boat').originalSrc, undefined)
+  assert.equal(archive.getPhoto('boat').video, undefined)
 })
