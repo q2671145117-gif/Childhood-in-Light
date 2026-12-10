@@ -5,7 +5,9 @@ import { join } from 'node:path'
 import { chromium } from 'playwright-core'
 import { mockArchive, themes } from '../src/data/mock.ts'
 
-const baseURL = process.env.BASE_URL || 'http://127.0.0.1:5173'
+const site = new URL(process.env.BASE_URL || 'http://127.0.0.1:5173')
+const baseURL = site.origin
+const sitePath = route => site.pathname.replace(/\/$/, '') + route
 const screenshots = process.env.ARTIFACT_DIR
 const executablePath = process.env.CHROMIUM_PATH || [
   chromium.executablePath(), '/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome',
@@ -20,7 +22,10 @@ for (const page of [desktop, mobile]) {
   page.setDefaultTimeout(8000)
   page.on('pageerror', error => errors.push(error.message))
   page.on('response', response => {
-    if (response.url().startsWith(baseURL) && response.status() >= 400) errors.push(response.status() + ' ' + response.url())
+    const url = new URL(response.url())
+    if (url.origin === baseURL && (response.status() >= 400 || !url.pathname.startsWith(sitePath('/')))) {
+      errors.push(response.status() + ' ' + response.url())
+    }
   })
 }
 
@@ -52,9 +57,12 @@ async function checkLayout(page, screenshotName) {
 }
 
 try {
-  await desktop.goto('/')
+  await desktop.goto(sitePath('/'))
   await desktop.getByRole('heading', { name: '童年有光', exact: true }).waitFor()
   await checkLayout(desktop, 'desktop-home')
+  const favicon = await desktop.locator('link[rel="icon"]').getAttribute('href')
+  assert.equal(favicon, sitePath('/sun.svg'))
+  assert.ok((await desktop.request.get(favicon)).ok())
   const cover = desktop.getByRole('region', { name: '封面摄影作品' })
   const firstCover = await cover.locator('img').getAttribute('src')
   await cover.getByRole('button', {name:'下一张封面'}).click()
@@ -70,8 +78,8 @@ try {
   await desktop.getByRole('button', {name:'回到顶部'}).click()
   await desktop.waitForFunction(() => scrollY === 0)
   const recentSection = desktop.locator('section').filter({has: desktop.getByRole('heading', {name:'最近的时光',exact:true})})
-  const recent = await recentSection.locator('a[href^="/albums/"]').evaluateAll(links => links.map(link => link.getAttribute('href')))
-  assert.deepEqual(recent, [...albums].sort((a,b) => b.date.localeCompare(a.date)).slice(0,3).map(album => '/albums/' + album.id))
+  const recent = await recentSection.locator(`a[href^="${sitePath('/albums/')}"]`).evaluateAll(links => links.map(link => link.getAttribute('href')))
+  assert.deepEqual(recent, [...albums].sort((a,b) => b.date.localeCompare(a.date)).slice(0,3).map(album => sitePath('/albums/' + album.id)))
   const nav = desktop.locator('nav').filter({ has: desktop.getByRole('link', { name: '首页', exact: true }) }).first()
   for (const label of ['首页', '周老师的镜头', '小小摄影师', '时光相册', '成长小册']) {
     assert.ok(await nav.getByRole('link', { name: label, exact: true }).isVisible(), label)
@@ -135,11 +143,14 @@ try {
     }, hash.slice(1))
   }
   await desktop.getByRole('button', {name:'孩子拍摄'}).click()
-  const albumLink = desktop.locator('a[href^="/albums/"]').first()
+  const albumLink = desktop.locator(`a[href^="${sitePath('/albums/')}"]`).first()
   await albumLink.click()
   const selected = new URL(desktop.url())
   const id = selected.pathname.split('/').at(-1)
   assert.equal(selected.searchParams.get('source'), 'child')
+  await assertGallery(desktop, childPhotos.filter(photo => photo.albumId === id))
+  assert.ok((await desktop.reload()).ok())
+  assert.equal(new URL(desktop.url()).searchParams.get('source'), 'child')
   await assertGallery(desktop, childPhotos.filter(photo => photo.albumId === id))
   await desktop.getByRole('button', {name:'全部照片'}).click()
   await assertGallery(desktop, photos.filter(photo => photo.albumId === id))
@@ -147,16 +158,17 @@ try {
 
   await nav.getByRole('link', { name: '成长小册' }).click()
   const child = children[0]
-  await desktop.locator('a[href="/growth/' + child.id + '"]').click()
+  await desktop.locator(`a[href="${sitePath('/growth/' + child.id)}"]`).click()
+  assert.ok((await desktop.reload()).ok())
   await desktop.getByText(child.wish, {exact:true}).waitFor()
   await desktop.getByText(child.letter, {exact:true}).waitFor()
   await assertGallery(desktop, photos.filter(photo => photo.subjectIds.includes(child.id)))
-  await desktop.locator('a[href^="/young-photographers?photographer="]').click()
+  await desktop.locator(`a[href^="${sitePath('/young-photographers?photographer=')}"]`).click()
   assert.equal(await photographer.inputValue(), child.id)
   await assertGallery(desktop, childPhotos.filter(photo => photo.photographerId === child.id))
   console.log('✓ 个人成长页、人物关联、小愿望及自己的作品入口')
 
-  await mobile.goto('/')
+  await mobile.goto(sitePath('/'))
   await mobile.getByRole('heading', { name: '童年有光', exact:true }).waitFor()
   await checkLayout(mobile, 'mobile-home')
   const mobileMenu = mobile.getByRole('button', { name: /菜单|导航/ }).first()
@@ -166,15 +178,19 @@ try {
   await tiles(mobile).first().click()
   await checkLayout(mobile, 'mobile-viewer')
   await mobile.getByRole('button', {name:'关闭照片'}).click()
-  const routes = ['/teacher', '/young-photographers', '/albums', '/growth', '/growth/' + child.id, '/albums/' + albums[0].id]
+  const routes = [
+    '/teacher', '/young-photographers', '/albums', '/growth',
+    ...children.map(item => '/growth/' + item.id),
+    ...albums.map(album => '/albums/' + album.id),
+  ]
   for (const route of routes) {
-    await mobile.goto(route)
+    assert.ok((await mobile.goto(sitePath(route))).ok(), route)
     await mobile.locator('h1').waitFor()
     await checkLayout(mobile, 'mobile-' + route.slice(1).replaceAll('/', '-'))
   }
   console.log('✓ 390px 手机导航、灯箱、五个页面及两类详情页布局与图片解码')
   await mobile.setViewportSize({ width: 320, height: 700 })
-  await mobile.goto('/')
+  await mobile.goto(sitePath('/'))
   await mobile.getByRole('heading', {name:'童年有光', exact:true}).waitFor()
   await checkLayout(mobile, 'mobile-home-narrow')
   console.log('✓ 320px 窄屏首页无横向溢出')

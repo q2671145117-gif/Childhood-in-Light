@@ -13,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-本机浏览器打开 `http://localhost:5173/`。开发服务监听所有网络接口并固定使用 5173 端口。Codex 云工作区可在 **Edit Environment → HTTP Previews** 添加 5173，选择 **Apply to this chat** 后打开平台生成的预览。
+本机浏览器打开 `http://localhost:5173/`。开发服务监听所有网络接口并固定使用 5173 端口。
 
 ## 检查与构建
 
@@ -23,7 +23,7 @@ npm run build
 npm run preview
 ```
 
-单元测试检查媒体文件、人物角色、跨相册引用和日期排序。构建先执行严格 TypeScript 检查，然后将可部署的静态文件写入 `dist/`。本地生产预览地址以终端输出为准。将来托管时，需将不存在的页面路径回退至 `index.html` 以支持详情页直达。
+单元测试检查媒体文件、人物角色、跨相册引用和日期排序。构建先执行严格 TypeScript 检查，然后将静态文件写入 `dist/`。生产构建和生产预览使用 `/Childhood-in-Light/` 子路径，预览端口以终端输出为准。
 
 开发预览运行期间，可在另一个终端执行浏览器检查：
 
@@ -32,6 +32,12 @@ npm run test:browser
 ```
 
 脚本使用 Playwright Core，自动寻找本机 Chromium 或 Chrome。自定义浏览器路径可设置 `CHROMIUM_PATH`，自定义站点地址可设置 `BASE_URL`。通过 `ARTIFACT_DIR=/tmp/childhood-preview npm run test:browser` 保存桌面及手机截图。
+
+## GitHub Pages 部署
+
+在 GitHub 仓库的 **Settings → Pages → Build and deployment → Source** 中选择 **GitHub Actions**。推送到 `main` 后，**Deploy to GitHub Pages** 工作流会安装锁定依赖、运行测试、构建并发布 `dist/`。首次启用后，也可以在 **Actions** 中选择该工作流并从 `main` 手动运行。
+
+构建会为各页面、日期相册和成长详情生成静态入口，直接打开或刷新时保留链接中的筛选条件和锚点。发布内容使用当前项目的虚构记录和合成示例影像。
 
 ## 页面与交互
 

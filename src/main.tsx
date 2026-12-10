@@ -4,4 +4,6 @@ import { BrowserRouter } from 'react-router-dom'
 import App from './App'
 import './style.css'
 
-createRoot(document.getElementById('root')!).render(<StrictMode><BrowserRouter><App/></BrowserRouter></StrictMode>)
+createRoot(document.getElementById('root')!).render(
+  <StrictMode><BrowserRouter basename={import.meta.env.BASE_URL}><App/></BrowserRouter></StrictMode>,
+)

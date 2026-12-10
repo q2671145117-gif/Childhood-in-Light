@@ -35,7 +35,8 @@ const children: Child[] = [
 type Shot = Omit<Photo, 'src' | 'albumId' | 'width' | 'height'>
 function photo(shot: Shot): Photo {
   const [width, height] = shot.id === 'hero' ? [1942, 809] : [768, 512]
-  return { ...shot, width, height, src: `/photos/${shot.id}.webp`, albumId: shot.takenAt }
+  const base = import.meta.env?.BASE_URL ?? '/'
+  return { ...shot, width, height, src: `${base}photos/${shot.id}.webp`, albumId: shot.takenAt }
 }
 
 const photos: Photo[] = [
