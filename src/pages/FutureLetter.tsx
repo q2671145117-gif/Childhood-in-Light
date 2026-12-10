@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { ArrowUpRight } from 'lucide-react'
 import { futurePhoto, photographerName } from '../data'
 import { useScrollScene } from '../motion/useScrollScene'
+import cloudsSurround from '../assets/cinema/clouds-surround.webp'
 import './future.css'
 
 export function FutureLetter() {
@@ -30,8 +31,7 @@ export function FutureLetter() {
   }, [photo?.id])
   const optics = photo ? {
     '--sky-ratio':photo.width / photo.height,
-    '--sky-fringe': `url("${photo.ambientSrc ?? photo.focusSrc ?? photo.src}")`,
-    '--sky-edge': `url("${photo.src}")`,
+    '--sky-surround': `url("${photo.id === 'clouds' ? cloudsSurround : photo.ambientSrc ?? photo.focusSrc ?? photo.src}")`,
   } as CSSProperties : undefined
 
   return <section id="future" tabIndex={-1} ref={chapter} className="horizon-room" aria-labelledby="horizon-title"
@@ -40,14 +40,13 @@ export function FutureLetter() {
     <header><h2 id="horizon-title">写给未来</h2></header>
     {photo && <figure className="horizon-projection">
       <div className="horizon-exposure">
+        <span className="horizon-surround" aria-hidden="true"/>
         <div className="horizon-panorama">
-          <span aria-hidden="true" className="horizon-wing horizon-wing-left"/>
           <Link className="horizon-screen" aria-label={'浏览《' + photo.title + '》的拍摄日'} to={'/albums/' + photo.albumId}>
             <img data-photo-transition={photo.id} src={photo.src} srcSet={photo.srcSet} sizes="(max-width:700px) 100vw, 58vw"
               width={photo.width} height={photo.height} alt={photo.alt} loading="lazy" decoding="async"/>
             {photo.focusSrc && <span className="horizon-soft" aria-hidden="true" style={{ backgroundImage:`url("${photo.focusSrc}")` }}/>}
           </Link>
-          <span aria-hidden="true" className="horizon-wing horizon-wing-right"/>
         </div>
         <div aria-hidden="true" className="horizon-shutters"><span className="horizon-door horizon-left"/><span className="horizon-door horizon-right"/></div>
         <div className="horizon-glint" aria-hidden="true"/>

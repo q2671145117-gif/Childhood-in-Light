@@ -1,6 +1,16 @@
 import { useRef, type CSSProperties, type ReactNode } from 'react'
 import { getPhoto, homeExhibits, homePerspectives, futurePhoto, type Photo } from '../data'
 import { useScrollScene } from '../motion/useScrollScene'
+import pinwheelField from '../assets/cinema/pinwheel-field.webp'
+import streamField from '../assets/cinema/stream-field.webp'
+import boatField from '../assets/cinema/boat-field.webp'
+import friendsField from '../assets/cinema/friends-field.webp'
+import windowField from '../assets/cinema/window-field.webp'
+import cloudsField from '../assets/cinema/clouds-field.webp'
+import waterPassage from '../assets/cinema/water-passage.webp'
+import datesPassage from '../assets/cinema/dates-passage.webp'
+import windowPassage from '../assets/cinema/window-passage.webp'
+import skyPassage from '../assets/cinema/sky-passage.webp'
 import './cinema.css'
 
 const doubleGaze = homePerspectives()
@@ -24,12 +34,26 @@ const joins = [
 function imageURL(src: string | undefined) {
   return src ? 'url("' + src + '")' : undefined
 }
-function fieldStyle(act: typeof acts[number]) {
-  return { '--field-tone': act.color, '--field-light': act.light, '--field-center': act.position,
-    '--field-image': imageURL(act.photo?.ambientSrc) } as CSSProperties
+const precomposed: Record<string, string> = {
+  pinwheel: pinwheelField, stream: streamField, boat: boatField,
+  friends: friendsField, window: windowField, clouds: cloudsField,
 }
-function joinLight(photo?: Photo) {
-  return imageURL(photo?.focusSrc ?? photo?.ambientSrc)
+const passages: Record<string, { id: string; source: string }> = {
+  water: { id: 'stream', source: waterPassage }, dates: { id: 'friends', source: datesPassage },
+  window: { id: 'window', source: windowPassage }, sky: { id: 'clouds', source: skyPassage },
+}
+function fieldStyle(act: typeof acts[number]) {
+  const plate = act.photo && precomposed[act.photo.id]
+  return { backgroundColor: act.color, '--field-light': plate ? 1 : act.light, '--field-center': act.position,
+    '--field-image': imageURL(plate ?? act.photo?.ambientSrc) } as CSSProperties
+}
+function crossingStyle(join: typeof joins[number]) {
+  const passage = passages[join.form]
+  const baked = join.photo?.id === passage.id
+  return {
+    backgroundImage: imageURL(baked ? passage.source : join.photo?.focusSrc ?? join.photo?.ambientSrc),
+    maskImage: baked ? undefined : 'radial-gradient(ellipse at center,#000,transparent 72%)',
+  }
 }
 
 export function Cinema({ children }: { children: ReactNode }) {
@@ -132,8 +156,8 @@ export function Cinema({ children }: { children: ReactNode }) {
     {children}
     <div className="cinema-joins" aria-hidden="true">
       {joins.map((join, index) => <div className={'cinema-join cinema-join-' + join.form} key={join.form}
-        data-cinema-join={index} style={{ backgroundImage: joinLight(join.photo) }}>
-        <span className="cinema-echo" style={{ backgroundImage: joinLight(join.photo) }}/>
+        data-cinema-join={index}>
+        <span className="cinema-echo" style={crossingStyle(join)}/>
       </div>)}
     </div>
   </div>

@@ -13,18 +13,15 @@
 .cinema-field {
   position:absolute;
   inset:0;
-  overflow:clip;
-  background:var(--field-tone,#171c16);
   opacity:0;
   visibility:hidden;
 }
 .cinema-field:first-child {opacity:1;visibility:visible}
 .cinema-glow {
   position:absolute;
-  inset:-5%;
-  background:var(--field-image) var(--field-center,center) / cover;
+  inset:0;
+  background:var(--field-image) var(--field-center,center) / cover no-repeat;
   opacity:var(--field-light);
-  mask-image:radial-gradient(ellipse 88% 76% at var(--field-center,center),#000 11%,#000b 55%,transparent 100%);
 }
 .cinema[data-scroll-profile] :is(.opening-reel,.reel-screen,.film-chapters,.water-room,.dayframe-room,.growth-sequence) {background-color:transparent}
 .cinema[data-scroll-profile] .water-air {opacity:.21}
@@ -47,25 +44,18 @@
   visibility:hidden;
   opacity:0;
   transform:translateY(-77%);
-  background-size:cover;
-  background-position:center;
-  mask-image:linear-gradient(180deg,transparent 0%,#0005 22%,#000 50%,#0008 72%,transparent 100%);
 }
 .cinema-echo {
   display:block;
   height:100%;
-  background-size:cover;
+  background-size:100% 100%;
   background-position:center;
-  mask-image:radial-gradient(ellipse 55% 62% at 55% 55%,#000 23%,transparent 91%);
+  background-repeat:no-repeat;
 }
-.cinema-join-water {height:58svh;background-size:100% 165%;background-position:50% 64%;mask-image:radial-gradient(ellipse 86% 48% at 63% 57%,#000 5%,#000d 35%,#0005 72%,transparent 100%)}
-.cinema-join-water .cinema-echo {background-position:52% 63%;background-size:100% 155%}
-.cinema-join-dates {height:42svh;background-position:28% 46%;transform:translateY(-80%);mask-image:radial-gradient(ellipse 85% 46% at 42% 51%,#000,#0009 42%,transparent 100%)}
-.cinema-join-dates .cinema-echo {background-position:40% 32%;mask-image:linear-gradient(90deg,transparent 5%,#000 34%,#000a 62%,transparent 100%)}
-.cinema-join-window {height:55svh;transform:translateY(-72%);background-position:70% 43%;mask-image:radial-gradient(ellipse 68% 50% at 65% 52%,#000 12%,#000a 40%,transparent 100%)}
-.cinema-join-window .cinema-echo {background-position:75% 40%;mask-image:radial-gradient(ellipse 50% 72% at 68% 47%,#000 21%,transparent 98%)}
-.cinema-join-sky {background-position:50% 33%;height:59svh;transform:translateY(-54%);mask-image:linear-gradient(0deg,transparent,#000 42%,#000c 61%,transparent 98%)}
-.cinema-join-sky .cinema-echo {background-position:54% 43%}
+.cinema-join-water {height:58svh}
+.cinema-join-dates {height:42svh;transform:translateY(-80%)}
+.cinema-join-window {height:55svh;transform:translateY(-72%)}
+.cinema-join-sky {height:59svh;transform:translateY(-54%)}
 @media (max-width:850px) {
   .cinema-join {height:38svh}
   .cinema-join-dates {height:30svh}

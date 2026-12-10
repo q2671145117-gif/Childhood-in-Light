@@ -18,16 +18,9 @@
 .horizon-panorama { --open-width:min(86vw, calc(59svh * var(--sky-ratio)), 1090px); position:relative; width:var(--open-width); margin:auto; }
 .horizon-screen { position:relative; display:block; width:100%; aspect-ratio:var(--sky-ratio); }
 .horizon-screen img { display:block; width:100%; height:100%; object-fit:contain }
-.horizon-soft,.horizon-wing,.horizon-wing::after { position:absolute; inset:0; pointer-events:none }
-.horizon-soft { opacity:0; background-position:center; background-size:100% 100% }
-/* Reflect a short, naturally proportioned fringe alongside the complete print.
-   Dissolve it into the preprocessed light field before another subject appears. */
-.horizon-wing { width:50vw; background-image:var(--sky-fringe); background-size:245% 100%; }
-.horizon-wing-left { left:auto; right:100%; background-position:left center; }
-.horizon-wing-right { left:calc(100% - var(--open-width) * .005); right:auto; background-position:right center; }
-.horizon-wing::after { content:""; background-image:var(--sky-edge); background-repeat:no-repeat; background-size:var(--open-width) 100%; transform:scaleX(-1) }
-.horizon-wing-left::after { background-position:left center; mask-image:linear-gradient(to right,#000 0%,#000d 1%,#0008 4%,transparent 11%) }
-.horizon-wing-right::after { background-position:calc(100% + var(--open-width) * .006) center; mask-image:linear-gradient(to left,#000 0%,#000d 1%,#0008 4%,transparent 11%) }
+.horizon-surround,.horizon-soft {position:absolute;inset:0;pointer-events:none}
+.horizon-surround {background:var(--sky-surround) center / 100% 100%}
+.horizon-soft {opacity:0;background-position:center;background-size:100% 100%}
 .horizon-shutters { position:absolute; inset:0; pointer-events:none; overflow:hidden; }
 .horizon-door { position:absolute; inset-block:-1px; width:calc(50% + 1px); transform:scaleX(0) }
 .horizon-left { left:-1px; transform-origin:0 50%; background:linear-gradient(115deg,#172321,#41575b) }
@@ -53,9 +46,6 @@
 /* Dissolve the upper and lower edges of the opening instead of drawing a dark band across the glass. */
 .horizon-shutters {
   mask-image:linear-gradient(180deg,transparent 0%,#0007 7%,#000 22%,#000 76%,#0009 93%,transparent 100%);
-}
-.horizon-wing {
-  mask-image:linear-gradient(180deg,transparent 0%,#0009 8%,#000 20%,#000 96%,transparent 100%);
 }
 .horizon-left {background:linear-gradient(108deg,#223d44 0%,#36575e 62%,#668590c2 96%,#66859000 100%)}
 .horizon-right {background:linear-gradient(252deg,#223d44 0%,#36575e 62%,#668590c2 96%,#66859000 100%)}

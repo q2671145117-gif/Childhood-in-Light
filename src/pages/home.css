@@ -12,7 +12,6 @@
 .intro-lens {transform-origin:65% 56%;pointer-events:none}
 .intro-glow,.projection-air,.intro-soft-focus,.reel-outgoing-focus {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
 .intro-glow,.intro-soft-focus,.reel-outgoing-focus {opacity:0;object-position:var(--subject-position,center)}
-.reel-outgoing-focus {filter:brightness(.81)}
 .projection-air {opacity:.36}
 .projection[data-photo-unavailable] .projection-image {opacity:0}
 .projection[data-photo-unavailable] .intro-soft-focus {opacity:.84}
