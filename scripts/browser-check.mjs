@@ -1,0 +1,184 @@
+import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
+import { mkdir } from 'node:fs/promises'
+import { join } from 'node:path'
+import { chromium } from 'playwright-core'
+import { mockArchive, themes } from '../src/data/mock.ts'
+
+const baseURL = process.env.BASE_URL || 'http://127.0.0.1:5173'
+const screenshots = process.env.ARTIFACT_DIR
+const executablePath = process.env.CHROMIUM_PATH || [
+  chromium.executablePath(), '/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome',
+].find(existsSync)
+if (screenshots) await mkdir(screenshots, { recursive: true })
+const browser = await chromium.launch({ executablePath, headless: true })
+const errors = []
+const { children, photos, albums } = mockArchive
+const desktop = await browser.newPage({ baseURL, viewport: { width: 1920, height: 1080 }, locale: 'zh-CN', reducedMotion: 'reduce' })
+const mobile = await browser.newPage({ baseURL, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'zh-CN', reducedMotion: 'reduce' })
+for (const page of [desktop, mobile]) {
+  page.setDefaultTimeout(8000)
+  page.on('pageerror', error => errors.push(error.message))
+  page.on('response', response => {
+    if (response.url().startsWith(baseURL) && response.status() >= 400) errors.push(response.status() + ' ' + response.url())
+  })
+}
+
+const tiles = page => page.getByRole('button', { name: /^放大查看/ })
+
+async function assertGallery(page, expected) {
+  if (expected.length) {
+    await page.getByRole('button', {name:'放大查看《' + expected[0].title + '》', exact:true}).waitFor()
+  }
+  await page.waitForFunction(count => document.querySelectorAll('button[aria-label^="放大查看"]').length === count, expected.length)
+  const labels = await tiles(page).evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label')))
+  assert.deepEqual(labels.sort(), expected.map(photo => '放大查看《' + photo.title + '》').sort(), page.url())
+}
+
+async function checkLayout(page, screenshotName) {
+  await page.evaluate(async () => {
+    await document.fonts.ready
+    await Promise.all(Array.from(document.images, async img => {
+      img.loading = 'eager'
+      await img.decode()
+      if (!img.naturalWidth) throw new Error('照片无法载入 ' + img.src)
+    }))
+  })
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  assert.ok(overflow <= 1, page.url() + ' 横向溢出 ' + overflow + 'px')
+  if (screenshots && screenshotName) {
+    await page.screenshot({ path: join(screenshots, screenshotName + '.png'), animations: 'disabled' })
+  }
+}
+
+try {
+  await desktop.goto('/')
+  await desktop.getByRole('heading', { name: '童年有光', exact: true }).waitFor()
+  await checkLayout(desktop, 'desktop-home')
+  const cover = desktop.getByRole('region', { name: '封面摄影作品' })
+  const firstCover = await cover.locator('img').getAttribute('src')
+  await cover.getByRole('button', {name:'下一张封面'}).click()
+  assert.notEqual(await cover.locator('img').getAttribute('src'), firstCover)
+  await cover.getByRole('button', {name:'上一张封面'}).click()
+  assert.equal(await cover.locator('img').getAttribute('src'), firstCover)
+  await desktop.getByRole('link', {name:'写给未来', exact:true}).click()
+  await desktop.waitForURL('**/#future')
+  await desktop.waitForFunction(() => {
+    const r = document.getElementById('future')?.getBoundingClientRect()
+    return r && r.top >= -1 && r.top < innerHeight
+  })
+  await desktop.getByRole('button', {name:'回到顶部'}).click()
+  await desktop.waitForFunction(() => scrollY === 0)
+  const recentSection = desktop.locator('section').filter({has: desktop.getByRole('heading', {name:'最近的时光',exact:true})})
+  const recent = await recentSection.locator('a[href^="/albums/"]').evaluateAll(links => links.map(link => link.getAttribute('href')))
+  assert.deepEqual(recent, [...albums].sort((a,b) => b.date.localeCompare(a.date)).slice(0,3).map(album => '/albums/' + album.id))
+  const nav = desktop.locator('nav').filter({ has: desktop.getByRole('link', { name: '首页', exact: true }) }).first()
+  for (const label of ['首页', '周老师的镜头', '小小摄影师', '时光相册', '成长小册']) {
+    assert.ok(await nav.getByRole('link', { name: label, exact: true }).isVisible(), label)
+  }
+
+  await nav.getByRole('link', { name: '周老师的镜头' }).click()
+  await desktop.waitForURL('**/teacher')
+  const teachers = photos.filter(photo => photo.photographerType === 'teacher' && photo.featured)
+  await assertGallery(desktop, teachers)
+  await checkLayout(desktop, 'desktop-teacher')
+  await tiles(desktop).first().click()
+  const viewer = desktop.getByRole('dialog', { name: '照片放大浏览' })
+  await viewer.waitFor()
+  const firstTitle = await viewer.getByRole('heading').innerText()
+  await desktop.keyboard.press('ArrowRight')
+  assert.notEqual(await viewer.getByRole('heading').innerText(), firstTitle)
+  await viewer.getByRole('button', { name: '上一张' }).click()
+  assert.equal(await viewer.getByRole('heading').innerText(), firstTitle)
+  await desktop.keyboard.press('Escape')
+  await viewer.waitFor({ state: 'hidden' })
+  for (const theme of themes) {
+    await desktop.getByRole('button', { name: theme, exact: true }).click()
+    await assertGallery(desktop, teachers.filter(photo => photo.theme === theme))
+  }
+  const creation = teachers.find(photo => photo.creatorId)
+  assert.ok(creation, '示例包含有创作者署名的作品')
+  await desktop.getByRole('button', {name:creation.theme, exact:true}).click()
+  await desktop.getByRole('button', {name:'放大查看《' + creation.title + '》', exact:true}).click()
+  assert.ok(await viewer.getByText('作品创作者', { exact: true }).isVisible())
+  await viewer.getByRole('button', {name: '关闭照片'}).click()
+  console.log('✓ 五项导航、老师六类作品、放大浏览、左右切换、键盘关闭、创作者署名')
+
+  await nav.getByRole('link', { name: '小小摄影师' }).click()
+  const childPhotos = photos.filter(photo => photo.photographerType === 'child')
+  await assertGallery(desktop, childPhotos)
+  const work = childPhotos[0]
+  const photographer = desktop.getByRole('combobox', { name: /小摄影师/ })
+  const date = desktop.getByRole('combobox', { name: /拍摄日期/ })
+  const theme = desktop.getByRole('combobox', { name: /作品主题/ })
+  await photographer.selectOption(work.photographerId)
+  await date.selectOption(work.takenAt)
+  await theme.selectOption(work.theme)
+  await assertGallery(desktop, childPhotos.filter(photo => photo.photographerId === work.photographerId && photo.takenAt === work.takenAt && photo.theme === work.theme))
+  await desktop.reload()
+  assert.equal(await date.inputValue(), work.takenAt)
+  await desktop.getByRole('button', {name:'清除筛选'}).click()
+  await assertGallery(desktop, childPhotos)
+  console.log('✓ 孩子的独立作品、组合筛选、刷新恢复及清除筛选')
+
+  await nav.getByRole('link', { name: '时光相册' }).click()
+  await checkLayout(desktop, 'desktop-albums')
+  const dates = desktop.locator('nav[aria-label="按年月跳转"]')
+  for (const prefix of ['year-', 'month-']) {
+    const jump = dates.locator('a[href^="#' + prefix + '"]').last()
+    const hash = await jump.getAttribute('href')
+    await jump.click()
+    assert.equal(new URL(desktop.url()).hash, hash)
+    await desktop.waitForFunction(id => {
+      const rect = document.getElementById(id)?.getBoundingClientRect()
+      return rect && rect.top >= -1 && rect.top < innerHeight
+    }, hash.slice(1))
+  }
+  await desktop.getByRole('button', {name:'孩子拍摄'}).click()
+  const albumLink = desktop.locator('a[href^="/albums/"]').first()
+  await albumLink.click()
+  const selected = new URL(desktop.url())
+  const id = selected.pathname.split('/').at(-1)
+  assert.equal(selected.searchParams.get('source'), 'child')
+  await assertGallery(desktop, childPhotos.filter(photo => photo.albumId === id))
+  await desktop.getByRole('button', {name:'全部照片'}).click()
+  await assertGallery(desktop, photos.filter(photo => photo.albumId === id))
+  console.log('✓ 年月跳转、日期相册、来源切换及完整照片数量')
+
+  await nav.getByRole('link', { name: '成长小册' }).click()
+  const child = children[0]
+  await desktop.locator('a[href="/growth/' + child.id + '"]').click()
+  await desktop.getByText(child.wish, {exact:true}).waitFor()
+  await desktop.getByText(child.letter, {exact:true}).waitFor()
+  await assertGallery(desktop, photos.filter(photo => photo.subjectIds.includes(child.id)))
+  await desktop.locator('a[href^="/young-photographers?photographer="]').click()
+  assert.equal(await photographer.inputValue(), child.id)
+  await assertGallery(desktop, childPhotos.filter(photo => photo.photographerId === child.id))
+  console.log('✓ 个人成长页、人物关联、小愿望及自己的作品入口')
+
+  await mobile.goto('/')
+  await mobile.getByRole('heading', { name: '童年有光', exact:true }).waitFor()
+  await checkLayout(mobile, 'mobile-home')
+  const mobileMenu = mobile.getByRole('button', { name: /菜单|导航/ }).first()
+  await mobileMenu.click()
+  await mobile.getByRole('navigation').getByRole('link', { name: '周老师的镜头', exact:true }).first().click()
+  await mobile.waitForURL('**/teacher')
+  await tiles(mobile).first().click()
+  await checkLayout(mobile, 'mobile-viewer')
+  await mobile.getByRole('button', {name:'关闭照片'}).click()
+  const routes = ['/teacher', '/young-photographers', '/albums', '/growth', '/growth/' + child.id, '/albums/' + albums[0].id]
+  for (const route of routes) {
+    await mobile.goto(route)
+    await mobile.locator('h1').waitFor()
+    await checkLayout(mobile, 'mobile-' + route.slice(1).replaceAll('/', '-'))
+  }
+  console.log('✓ 390px 手机导航、灯箱、五个页面及两类详情页布局与图片解码')
+  await mobile.setViewportSize({ width: 320, height: 700 })
+  await mobile.goto('/')
+  await mobile.getByRole('heading', {name:'童年有光', exact:true}).waitFor()
+  await checkLayout(mobile, 'mobile-home-narrow')
+  console.log('✓ 320px 窄屏首页无横向溢出')
+  assert.deepEqual(errors, [], '浏览器错误')
+} finally {
+  await browser.close()
+}

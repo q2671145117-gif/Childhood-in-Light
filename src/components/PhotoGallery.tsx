@@ -1,0 +1,114 @@
+import { useEffect, useRef, useState } from 'react'
+import { ChevronLeft, ChevronRight, Maximize2, X } from 'lucide-react'
+import { getChild, photographerName, type Photo } from '../data'
+import './gallery.css'
+
+function credit(photo: Photo) {
+  return photo.photographerType === 'child'
+    ? `小摄影师 · ${photographerName(photo)}`
+    : photographerName(photo)
+}
+
+function PhotoViewer({ photos, initialId, onClose }: {
+  photos: Photo[]
+  initialId: string
+  onClose: () => void
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const swipeStart = useRef<{ x: number; y: number } | null>(null)
+  const [activeId, setActiveId] = useState(initialId)
+  const index = Math.max(0, photos.findIndex(photo => photo.id === activeId))
+  const photo = photos[index]
+  const creator = photo.creatorId ? getChild(photo.creatorId) : undefined
+  const subjects = photo.subjectIds.map(id => getChild(id)?.name).filter(Boolean)
+  const multiple = photos.length > 1
+
+  useEffect(() => {
+    const modal = dialog.current
+    const before = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const previousOverflow = document.body.style.overflow
+    modal?.showModal()
+    document.body.style.overflow = 'hidden'
+    return () => {
+      modal?.close()
+      document.body.style.overflow = previousOverflow
+      before?.focus({ preventScroll: true })
+    }
+  }, [])
+
+  function move(delta: number) {
+    setActiveId(photos[(index + photos.length + delta) % photos.length].id)
+  }
+
+  return (
+    <dialog ref={dialog} className="photo-viewer" aria-label="照片放大浏览"
+      onCancel={event => { event.preventDefault(); onClose() }}
+      onKeyDown={event => {
+        if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+          event.preventDefault()
+          move(event.key === 'ArrowLeft' ? -1 : 1)
+        }
+      }}>
+      <div className="photo-viewer-toolbar">
+        <span className="photo-position" aria-live="polite">{String(index + 1).padStart(2, '0')} <i>/</i> {String(photos.length).padStart(2, '0')}</span>
+        <button autoFocus type="button" className="photo-viewer-btn" onClick={onClose} aria-label="关闭照片"><X size={23} /></button>
+      </div>
+      <div className="photo-stage"
+        onTouchStart={event => {
+          const point = event.touches[0]
+          swipeStart.current = event.touches.length === 1 ? { x: point.clientX, y: point.clientY } : null
+        }}
+        onTouchEnd={event => {
+          const start = swipeStart.current
+          swipeStart.current = null
+          if (!start || !multiple || event.touches.length > 0) return
+          const dx = event.changedTouches[0].clientX - start.x
+          const dy = event.changedTouches[0].clientY - start.y
+          if (Math.abs(dx) > 60 && Math.abs(dx) > 1.5 * Math.abs(dy)) move(dx < 0 ? 1 : -1)
+        }}
+        onTouchCancel={() => { swipeStart.current = null }}>
+        {multiple && <button className="photo-viewer-btn photo-prev" type="button" aria-label="上一张" onClick={() => move(-1)}><ChevronLeft /></button>}
+        <img key={photo.id} src={photo.src} alt={photo.alt} />
+        {multiple && <button className="photo-viewer-btn photo-next" type="button" aria-label="下一张" onClick={() => move(1)}><ChevronRight /></button>}
+      </div>
+      <div className="photo-viewer-details" aria-live="polite">
+        <div>
+          <div className="photo-viewer-meta"><time dateTime={photo.takenAt}>{photo.takenAt.replaceAll('-', '.')}</time><span>{photo.theme}</span></div>
+          <h2>{photo.title}</h2>
+          <p>{photo.story}</p>
+        </div>
+        <dl className="photo-byline">
+          <div><dt>{photo.photographerType === 'child' ? '小摄影师' : '摄影者'}</dt><dd>{photographerName(photo)}</dd></div>
+          {creator && <div><dt>作品创作者</dt><dd>{creator.name}</dd></div>}
+          {subjects.length > 0 && <div><dt>镜头里</dt><dd>{subjects.join('、')}</dd></div>}
+        </dl>
+      </div>
+    </dialog>
+  )
+}
+
+export function PhotoGallery({ photos }: { photos: Photo[] }) {
+  const [openId, setOpenId] = useState<string | null>(null)
+  if (!photos.length) return <p className="photo-empty">这一页还没有照片。</p>
+  return (
+    <>
+      <ul className="photo-wall">
+        {photos.map(photo => (
+          <li key={photo.id} className="photo-tile">
+            <button className="photo-tile-button" aria-label={`放大查看《${photo.title}》`} type="button" onClick={() => setOpenId(photo.id)}>
+              <span className="photo-tile-image">
+                <img src={photo.src} alt={photo.alt} width={photo.width} height={photo.height} loading="lazy" decoding="async" />
+                <span className="photo-zoom-mark" aria-hidden="true"><Maximize2 size={17} /></span>
+              </span>
+              <span className="photo-tile-caption">
+                <span className="photo-tile-title">{photo.title}</span>
+                <span className="photo-caption-meta"><span>{credit(photo)}</span><time dateTime={photo.takenAt}>{photo.takenAt.replaceAll('-', '.')}</time></span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {openId && photos.some(photo => photo.id === openId) && <PhotoViewer photos={photos} initialId={openId} onClose={() => setOpenId(null)} />}
+    </>
+  )
+}
