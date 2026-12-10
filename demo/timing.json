@@ -1,0 +1,256 @@
+{
+  "desktop": {
+    "site": "https://q2671145117-gif.github.io/Childhood-in-Light/",
+    "asset": "index-C9R51WMt.js",
+    "activeAssets": [
+      "https://q2671145117-gif.github.io/Childhood-in-Light/assets/index-C9R51WMt.js",
+      "https://q2671145117-gif.github.io/Childhood-in-Light/assets/index-Dncwr3Ci.css"
+    ],
+    "device": "desktop",
+    "coldTiming": [
+      {
+        "kind": "settled",
+        "ms": 219
+      },
+      {
+        "kind": "waiting",
+        "ms": 229
+      },
+      {
+        "kind": "playing",
+        "ms": 761
+      },
+      {
+        "kind": "settled",
+        "ms": 3439
+      }
+    ],
+    "input": "CDP native wheel",
+    "bytes": 9875875,
+    "duration": 30.066667,
+    "width": 1920,
+    "height": 1080,
+    "frames": 902,
+    "nativeCapturedFrames": 405,
+    "checkpoints": [
+      {
+        "key": "navigate",
+        "label": "打开《童年有光》",
+        "seconds": 0.153,
+        "scroll": 0
+      },
+      {
+        "key": "open",
+        "label": "影像对焦与标题就位",
+        "seconds": 3.655,
+        "scroll": 0
+      },
+      {
+        "key": "near",
+        "label": "缓慢滚动，远处照片靠近",
+        "seconds": 7.814,
+        "scroll": 1226
+      },
+      {
+        "key": "fast",
+        "label": "快速穿过不同空间",
+        "seconds": 9.894,
+        "scroll": 2353
+      },
+      {
+        "key": "reverse",
+        "label": "反向回到前一组摄影位置",
+        "seconds": 12.614,
+        "scroll": 1560
+      },
+      {
+        "key": "gallery",
+        "label": "周老师的镜头",
+        "seconds": 13.962,
+        "scroll": 0
+      },
+      {
+        "key": "wall",
+        "label": "展厅上各自移动的摄影作品",
+        "seconds": 16.931,
+        "scroll": 1186
+      },
+      {
+        "key": "flip",
+        "label": "照片从展墙原位展开",
+        "seconds": 18.329,
+        "scroll": 1186
+      },
+      {
+        "key": "full",
+        "label": "照片全屏欣赏",
+        "seconds": 19.874,
+        "scroll": 1186
+      },
+      {
+        "key": "image",
+        "label": "方向键切换作品",
+        "seconds": 20.622,
+        "scroll": 1186
+      },
+      {
+        "key": "return",
+        "label": "照片收回并恢复原位置",
+        "seconds": 21.382,
+        "scroll": 1186
+      },
+      {
+        "key": "index",
+        "label": "按拍摄日期查看时光相册",
+        "seconds": 22.768,
+        "scroll": 0
+      },
+      {
+        "key": "date",
+        "label": "当天的照片与拍摄者",
+        "seconds": 23.599,
+        "scroll": 0
+      },
+      {
+        "key": "book",
+        "label": "读到人物的成长小册",
+        "seconds": 25.684,
+        "scroll": 0
+      },
+      {
+        "key": "exit",
+        "label": "看到天空与写给未来的信",
+        "seconds": 28.046,
+        "scroll": 4848
+      }
+    ],
+    "sha256": "6a9a4b30cf5e7a029cedc0e3547e17cd9ad92b1318387610752e8e700d43e899"
+  },
+  "mobile": {
+    "site": "https://q2671145117-gif.github.io/Childhood-in-Light/",
+    "asset": "index-C9R51WMt.js",
+    "activeAssets": [
+      "https://q2671145117-gif.github.io/Childhood-in-Light/assets/index-C9R51WMt.js",
+      "https://q2671145117-gif.github.io/Childhood-in-Light/assets/index-Dncwr3Ci.css"
+    ],
+    "device": "mobile",
+    "coldTiming": [
+      {
+        "kind": "settled",
+        "ms": 482
+      },
+      {
+        "kind": "waiting",
+        "ms": 487
+      },
+      {
+        "kind": "playing",
+        "ms": 958
+      },
+      {
+        "kind": "settled",
+        "ms": 3633
+      }
+    ],
+    "input": "CDP native touch drag",
+    "bytes": 2268250,
+    "duration": 31.433333,
+    "width": 390,
+    "height": 844,
+    "frames": 943,
+    "nativeCapturedFrames": 972,
+    "checkpoints": [
+      {
+        "key": "navigate",
+        "label": "打开《童年有光》",
+        "seconds": 0.098,
+        "scroll": 0
+      },
+      {
+        "key": "open",
+        "label": "影像对焦与标题就位",
+        "seconds": 3.802,
+        "scroll": 0
+      },
+      {
+        "key": "near",
+        "label": "缓慢滚动，远处照片靠近",
+        "seconds": 8.211,
+        "scroll": 982
+      },
+      {
+        "key": "fast",
+        "label": "快速穿过不同空间",
+        "seconds": 11.026,
+        "scroll": 1886
+      },
+      {
+        "key": "reverse",
+        "label": "反向回到前一组摄影位置",
+        "seconds": 14.022,
+        "scroll": 1244
+      },
+      {
+        "key": "gallery",
+        "label": "小小摄影师展厅",
+        "seconds": 15.366,
+        "scroll": 0
+      },
+      {
+        "key": "wall",
+        "label": "展厅上各自移动的摄影作品",
+        "seconds": 18.163,
+        "scroll": 450
+      },
+      {
+        "key": "flip",
+        "label": "照片从展墙原位展开",
+        "seconds": 19.556,
+        "scroll": 450
+      },
+      {
+        "key": "full",
+        "label": "照片全屏欣赏",
+        "seconds": 21.174,
+        "scroll": 450
+      },
+      {
+        "key": "image",
+        "label": "触摸横划切换作品",
+        "seconds": 22.529,
+        "scroll": 450
+      },
+      {
+        "key": "return",
+        "label": "照片收回并恢复原位置",
+        "seconds": 23.289,
+        "scroll": 450
+      },
+      {
+        "key": "index",
+        "label": "按拍摄日期查看时光相册",
+        "seconds": 24.808,
+        "scroll": 0
+      },
+      {
+        "key": "date",
+        "label": "当天的照片与拍摄者",
+        "seconds": 25.62,
+        "scroll": 0
+      },
+      {
+        "key": "book",
+        "label": "读到人物的成长小册",
+        "seconds": 26.839,
+        "scroll": 0
+      },
+      {
+        "key": "exit",
+        "label": "看到天空与写给未来的信",
+        "seconds": 29.411,
+        "scroll": 3887
+      }
+    ],
+    "sha256": "11e013ec1b3428e56946e72d8c80d06560bde6c5516e004cb5ddc05e574e5d41"
+  }
+}
