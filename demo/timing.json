@@ -1,0 +1,356 @@
+{
+  "desktop": {
+    "site": "https://q2671145117-gif.github.io/Childhood-in-Light/",
+    "profile": "desktop",
+    "checkpoints": [
+      {
+        "label": "打开正式站",
+        "y": 0
+      },
+      {
+        "label": "开场对焦，照片和导航到位",
+        "y": 0
+      },
+      {
+        "label": "穿过首页照片空间",
+        "y": 1015
+      },
+      {
+        "label": "反向回到开场",
+        "y": 360
+      },
+      {
+        "label": "最近发布与拍摄日",
+        "y": 0
+      },
+      {
+        "label": "全站搜索，关键词高亮",
+        "y": 0
+      },
+      {
+        "label": "展厅网格与摄影分类",
+        "y": 220
+      },
+      {
+        "label": "日历定位至 2025 年 6 月",
+        "y": 238
+      },
+      {
+        "label": "进入当天的紧凑照片网格",
+        "y": 300
+      },
+      {
+        "label": "打开照片，完整画幅",
+        "y": 300
+      },
+      {
+        "label": "桌面双击缩放和拖动",
+        "y": 300
+      },
+      {
+        "label": "缩略图跳转和拍摄资料",
+        "y": 300
+      },
+      {
+        "label": "关闭照片，返回拍摄日",
+        "y": 300
+      },
+      {
+        "label": "成长目录按昵称查找",
+        "y": 96
+      },
+      {
+        "label": "读个人成长册与内容索引",
+        "y": 96
+      }
+    ],
+    "video": {
+      "bytes": 7131470,
+      "rawFrames": 382,
+      "encodedFrames": 936,
+      "wallDurationMs": 31168,
+      "checkpoints": [
+        {
+          "label": "打开正式站",
+          "timeMs": 197,
+          "url": "about:blank"
+        },
+        {
+          "label": "开场对焦，照片和导航到位",
+          "timeMs": 4164,
+          "url": "https://q2671145117-gif.github.io/Childhood-in-Light/"
+        },
+        {
+          "label": "穿过首页照片空间",
+          "timeMs": 7618,
+          "url": "https://q2671145117-gif.github.io/Childhood-in-Light/"
+        },
+        {
+          "label": "反向回到开场",
+          "timeMs": 10178,
+          "url": "https://q2671145117-gif.github.io/Childhood-in-Light/"
+        },
+        {
+          "label": "最近发布与拍摄日",
+          "timeMs": 11343,
+          "url": "https://q2671145117-gif.github.io/Childhood-in-Light/updates"
+        },
+        {
+          "label": "全站搜索，关键词高亮",
+          "timeMs": 12871,
+          "url": "https://q2671145117-gif.github.io/Childhood-in-Light/search?q=%E7%BA%B8%E8%88%B9"
+        },
+        {
+          "label": "展厅网格与摄影分类",
+          "timeMs": 15761,
+          "url": "https://q2671145117-gif.github.io/Childhood-in-Light/teacher?view=grid&category=%E6%B4%BB%E5%8A%A8"
+        },
+        {
+          "label": "日历定位至 2025 年 6 月",
+          "timeMs": 17936,
+          "url": "https://q2671145117-gif.github.io/Childhood-in-Light/albums?view=calendar&month=2025-06"
+        },
+        {
+          "label": "进入当天的紧凑照片网格",
+          "timeMs": 20772,
+          "url": "https://q2671145117-gif.github.io/Childhood-in-Light/albums/2025-06-01?view=grid"
+        },
+        {
+          "label": "打开照片，完整画幅",
+          "timeMs": 22291,
+          "url": "https://q2671145117-gif.github.io/Childhood-in-Light/albums/2025-06-01?view=grid"
+        },
+        {
+          "label": "桌面双击缩放和拖动",
+          "timeMs": 23441,
+          "url": "https://q2671145117-gif.github.io/Childhood-in-Light/albums/2025-06-01?view=grid"
+        },
+        {
+          "label": "缩略图跳转和拍摄资料",
+          "timeMs": 24901,
+          "url": "https://q2671145117-gif.github.io/Childhood-in-Light/albums/2025-06-01?view=grid"
+        },
+        {
+          "label": "关闭照片，返回拍摄日",
+          "timeMs": 26218,
+          "url": "https://q2671145117-gif.github.io/Childhood-in-Light/albums/2025-06-01?view=grid"
+        },
+        {
+          "label": "成长目录按昵称查找",
+          "timeMs": 27910,
+          "url": "https://q2671145117-gif.github.io/Childhood-in-Light/growth?view=list&q=%E5%B0%8F%E6%BB%A1"
+        },
+        {
+          "label": "读个人成长册与内容索引",
+          "timeMs": 29259,
+          "url": "https://q2671145117-gif.github.io/Childhood-in-Light/growth/xiaoman"
+        }
+      ],
+      "probe": {
+        "programs": [],
+        "stream_groups": [],
+        "streams": [
+          {
+            "codec_name": "h264",
+            "width": 1920,
+            "height": 1080,
+            "pix_fmt": "yuvj420p",
+            "r_frame_rate": "30/1",
+            "nb_frames": "936",
+            "side_data_list": [
+              {}
+            ]
+          }
+        ],
+        "format": {
+          "duration": "31.200000",
+          "size": "7131470"
+        }
+      }
+    },
+    "playback": {
+      "seconds": 31.2,
+      "width": 1920,
+      "height": 1080,
+      "position": 0.2226,
+      "readyState": 4
+    }
+  },
+  "mobile": {
+    "site": "https://q2671145117-gif.github.io/Childhood-in-Light/",
+    "profile": "mobile",
+    "checkpoints": [
+      {
+        "label": "打开正式站",
+        "y": 0
+      },
+      {
+        "label": "开场对焦，照片和导航到位",
+        "y": 0
+      },
+      {
+        "label": "穿过首页照片空间",
+        "y": 820
+      },
+      {
+        "label": "反向回到开场",
+        "y": 240
+      },
+      {
+        "label": "最近发布与拍摄日",
+        "y": 0
+      },
+      {
+        "label": "全站搜索，关键词高亮",
+        "y": 0
+      },
+      {
+        "label": "展厅网格与摄影分类",
+        "y": 0
+      },
+      {
+        "label": "日历定位至 2025 年 6 月",
+        "y": 8
+      },
+      {
+        "label": "进入当天的紧凑照片网格",
+        "y": 0
+      },
+      {
+        "label": "打开照片，完整画幅",
+        "y": 0
+      },
+      {
+        "label": "手机双指缩放",
+        "y": 0
+      },
+      {
+        "label": "缩略图跳转和拍摄资料",
+        "y": 0
+      },
+      {
+        "label": "关闭照片，返回拍摄日",
+        "y": 0
+      },
+      {
+        "label": "成长目录按昵称查找",
+        "y": 0
+      },
+      {
+        "label": "读个人成长册与内容索引",
+        "y": 0
+      }
+    ],
+    "video": {
+      "bytes": 1763310,
+      "rawFrames": 749,
+      "encodedFrames": 806,
+      "wallDurationMs": 26847,
+      "checkpoints": [
+        {
+          "label": "打开正式站",
+          "timeMs": 30,
+          "url": "about:blank"
+        },
+        {
+          "label": "开场对焦，照片和导航到位",
+          "timeMs": 4171,
+          "url": "https://q2671145117-gif.github.io/Childhood-in-Light/"
+        },
+        {
+          "label": "穿过首页照片空间",
+          "timeMs": 8049,
+          "url": "https://q2671145117-gif.github.io/Childhood-in-Light/"
+        },
+        {
+          "label": "反向回到开场",
+          "timeMs": 10753,
+          "url": "https://q2671145117-gif.github.io/Childhood-in-Light/"
+        },
+        {
+          "label": "最近发布与拍摄日",
+          "timeMs": 11673,
+          "url": "https://q2671145117-gif.github.io/Childhood-in-Light/updates"
+        },
+        {
+          "label": "全站搜索，关键词高亮",
+          "timeMs": 12964,
+          "url": "https://q2671145117-gif.github.io/Childhood-in-Light/search?q=%E7%BA%B8%E8%88%B9"
+        },
+        {
+          "label": "展厅网格与摄影分类",
+          "timeMs": 14722,
+          "url": "https://q2671145117-gif.github.io/Childhood-in-Light/teacher?view=grid&category=%E6%B4%BB%E5%8A%A8"
+        },
+        {
+          "label": "日历定位至 2025 年 6 月",
+          "timeMs": 16149,
+          "url": "https://q2671145117-gif.github.io/Childhood-in-Light/albums?view=calendar&month=2025-06"
+        },
+        {
+          "label": "进入当天的紧凑照片网格",
+          "timeMs": 18044,
+          "url": "https://q2671145117-gif.github.io/Childhood-in-Light/albums/2025-06-01?view=grid"
+        },
+        {
+          "label": "打开照片，完整画幅",
+          "timeMs": 19055,
+          "url": "https://q2671145117-gif.github.io/Childhood-in-Light/albums/2025-06-01?view=grid"
+        },
+        {
+          "label": "手机双指缩放",
+          "timeMs": 20135,
+          "url": "https://q2671145117-gif.github.io/Childhood-in-Light/albums/2025-06-01?view=grid"
+        },
+        {
+          "label": "缩略图跳转和拍摄资料",
+          "timeMs": 21429,
+          "url": "https://q2671145117-gif.github.io/Childhood-in-Light/albums/2025-06-01?view=grid"
+        },
+        {
+          "label": "关闭照片，返回拍摄日",
+          "timeMs": 22605,
+          "url": "https://q2671145117-gif.github.io/Childhood-in-Light/albums/2025-06-01?view=grid"
+        },
+        {
+          "label": "成长目录按昵称查找",
+          "timeMs": 23773,
+          "url": "https://q2671145117-gif.github.io/Childhood-in-Light/growth?view=list&q=%E5%B0%8F%E6%BB%A1"
+        },
+        {
+          "label": "读个人成长册与内容索引",
+          "timeMs": 24921,
+          "url": "https://q2671145117-gif.github.io/Childhood-in-Light/growth/xiaoman"
+        }
+      ],
+      "probe": {
+        "programs": [],
+        "stream_groups": [],
+        "streams": [
+          {
+            "codec_name": "h264",
+            "width": 390,
+            "height": 844,
+            "pix_fmt": "yuvj420p",
+            "r_frame_rate": "30/1",
+            "nb_frames": "806",
+            "side_data_list": [
+              {}
+            ]
+          }
+        ],
+        "format": {
+          "duration": "26.866667",
+          "size": "1763310"
+        }
+      }
+    },
+    "playback": {
+      "seconds": 26.866667,
+      "width": 390,
+      "height": 844,
+      "position": 0.215,
+      "readyState": 4
+    }
+  }
+}

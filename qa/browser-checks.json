@@ -1,0 +1,516 @@
+{
+  "fixtureCounts": {
+    "albums": 360,
+    "photoCandidates": 9278,
+    "children": 38,
+    "targetDay": "2025-06-01",
+    "targetPhoto": "qa-2025-06-01-0299",
+    "targetChild": "qa-child-27",
+    "targetName": "虚构成员 27"
+  },
+  "cases": [
+    {
+      "name": "premiere",
+      "profile": "desktop",
+      "passed": true,
+      "ms": 6876,
+      "before": "opening",
+      "after": "opening",
+      "available": 2
+    },
+    {
+      "name": "today",
+      "profile": "desktop",
+      "passed": true,
+      "ms": 1145,
+      "catalogRequests": 2,
+      "labels": [
+        "最近更新",
+        "",
+        "按发布时间排列。补传的照片仍收录在原拍摄日。",
+        "",
+        "新发布的相册",
+        "查看日历",
+        "晴朗日的共同观察",
+        "",
+        "拍摄 2025-06-01 · 300 张",
+        "",
+        "发布 2026-12-10",
+        ""
+      ]
+    },
+    {
+      "name": "search-300",
+      "profile": "desktop",
+      "passed": true,
+      "ms": 1735,
+      "searched": "qa-2025-06-01-0299",
+      "returnPreserved": true,
+      "dateFacets": true,
+      "cleared": true
+    },
+    {
+      "name": "year-calendar",
+      "profile": "desktop",
+      "passed": true,
+      "ms": 3761,
+      "position": 1439,
+      "before": 816,
+      "zoom": 2.25,
+      "drift": 65,
+      "initial": 24,
+      "shotCount": 300,
+      "widths": [
+        312,
+        312,
+        312,
+        312,
+        312
+      ],
+      "sourceOriginalRequests": 7,
+      "sourceThumbRequests": 23
+    },
+    {
+      "name": "book-36",
+      "profile": "desktop",
+      "passed": true,
+      "ms": 2739,
+      "directoryCount": 36
+    },
+    {
+      "name": "cms-publish",
+      "profile": "desktop",
+      "passed": true,
+      "ms": 6504,
+      "seenInRecent": true,
+      "seenInSearch": true,
+      "seenInActualPhotoDay": "2025-04-01",
+      "catalogRequests": 9
+    },
+    {
+      "name": "access",
+      "profile": "desktop",
+      "passed": true,
+      "ms": 5655,
+      "blockedDraft": "qa-draft-photo",
+      "blockedPrivateChild": "qa-private-child",
+      "indexPhotosAndChildren": 0,
+      "clearedOnFixture403": true
+    },
+    {
+      "name": "viewports",
+      "profile": "narrow",
+      "passed": true,
+      "ms": 4808,
+      "routes": [
+        {
+          "path": "",
+          "w": 320,
+          "h": 700,
+          "sw": 320,
+          "chapterTargets": []
+        },
+        {
+          "path": "teacher/?view=grid",
+          "w": 320,
+          "h": 700,
+          "sw": 320,
+          "chapterTargets": []
+        },
+        {
+          "path": "young-photographers/?view=list",
+          "w": 320,
+          "h": 700,
+          "sw": 320,
+          "chapterTargets": []
+        },
+        {
+          "path": "albums/?view=calendar&month=2025-06",
+          "w": 320,
+          "h": 700,
+          "sw": 320,
+          "chapterTargets": []
+        },
+        {
+          "path": "albums/?date=2025-06-01&view=grid",
+          "w": 320,
+          "h": 700,
+          "sw": 320,
+          "chapterTargets": []
+        },
+        {
+          "path": "growth/?view=list",
+          "w": 320,
+          "h": 700,
+          "sw": 320,
+          "chapterTargets": []
+        },
+        {
+          "path": "growth/?child=qa-child-27",
+          "w": 320,
+          "h": 700,
+          "sw": 320,
+          "chapterTargets": []
+        },
+        {
+          "path": "photo/?id=qa-2025-06-01-0299",
+          "w": 320,
+          "h": 700,
+          "sw": 320,
+          "chapterTargets": []
+        },
+        {
+          "path": "updates/",
+          "w": 320,
+          "h": 700,
+          "sw": 320,
+          "chapterTargets": []
+        },
+        {
+          "path": "search/?q=%E8%93%9D%E8%89%B2%E7%A7%98%E5%AF%86%20299",
+          "w": 320,
+          "h": 700,
+          "sw": 320,
+          "chapterTargets": []
+        }
+      ]
+    },
+    {
+      "name": "viewports",
+      "profile": "small",
+      "passed": true,
+      "ms": 4076,
+      "routes": [
+        {
+          "path": "",
+          "w": 360,
+          "h": 800,
+          "sw": 360,
+          "chapterTargets": []
+        },
+        {
+          "path": "teacher/?view=grid",
+          "w": 360,
+          "h": 800,
+          "sw": 360,
+          "chapterTargets": []
+        },
+        {
+          "path": "young-photographers/?view=list",
+          "w": 360,
+          "h": 800,
+          "sw": 360,
+          "chapterTargets": []
+        },
+        {
+          "path": "albums/?view=calendar&month=2025-06",
+          "w": 360,
+          "h": 800,
+          "sw": 360,
+          "chapterTargets": []
+        },
+        {
+          "path": "albums/?date=2025-06-01&view=grid",
+          "w": 360,
+          "h": 800,
+          "sw": 360,
+          "chapterTargets": []
+        },
+        {
+          "path": "growth/?view=list",
+          "w": 360,
+          "h": 800,
+          "sw": 360,
+          "chapterTargets": []
+        },
+        {
+          "path": "growth/?child=qa-child-27",
+          "w": 360,
+          "h": 800,
+          "sw": 360,
+          "chapterTargets": []
+        },
+        {
+          "path": "photo/?id=qa-2025-06-01-0299",
+          "w": 360,
+          "h": 800,
+          "sw": 360,
+          "chapterTargets": []
+        },
+        {
+          "path": "updates/",
+          "w": 360,
+          "h": 800,
+          "sw": 360,
+          "chapterTargets": []
+        },
+        {
+          "path": "search/?q=%E8%93%9D%E8%89%B2%E7%A7%98%E5%AF%86%20299",
+          "w": 360,
+          "h": 800,
+          "sw": 360,
+          "chapterTargets": []
+        }
+      ]
+    },
+    {
+      "name": "viewports",
+      "profile": "mobile",
+      "passed": true,
+      "ms": 4782,
+      "routes": [
+        {
+          "path": "",
+          "w": 390,
+          "h": 844,
+          "sw": 390,
+          "chapterTargets": []
+        },
+        {
+          "path": "teacher/?view=grid",
+          "w": 390,
+          "h": 844,
+          "sw": 390,
+          "chapterTargets": []
+        },
+        {
+          "path": "young-photographers/?view=list",
+          "w": 390,
+          "h": 844,
+          "sw": 390,
+          "chapterTargets": []
+        },
+        {
+          "path": "albums/?view=calendar&month=2025-06",
+          "w": 390,
+          "h": 844,
+          "sw": 390,
+          "chapterTargets": []
+        },
+        {
+          "path": "albums/?date=2025-06-01&view=grid",
+          "w": 390,
+          "h": 844,
+          "sw": 390,
+          "chapterTargets": []
+        },
+        {
+          "path": "growth/?view=list",
+          "w": 390,
+          "h": 844,
+          "sw": 390,
+          "chapterTargets": []
+        },
+        {
+          "path": "growth/?child=qa-child-27",
+          "w": 390,
+          "h": 844,
+          "sw": 390,
+          "chapterTargets": []
+        },
+        {
+          "path": "photo/?id=qa-2025-06-01-0299",
+          "w": 390,
+          "h": 844,
+          "sw": 390,
+          "chapterTargets": []
+        },
+        {
+          "path": "updates/",
+          "w": 390,
+          "h": 844,
+          "sw": 390,
+          "chapterTargets": []
+        },
+        {
+          "path": "search/?q=%E8%93%9D%E8%89%B2%E7%A7%98%E5%AF%86%20299",
+          "w": 390,
+          "h": 844,
+          "sw": 390,
+          "chapterTargets": []
+        }
+      ]
+    },
+    {
+      "name": "mobile-filter-and-zoom",
+      "profile": "mobile",
+      "passed": true,
+      "ms": 3480,
+      "zoom": 2.61538,
+      "focus": 1,
+      "dialog": {
+        "width": 390,
+        "h": 844,
+        "touch": "auto"
+      }
+    },
+    {
+      "name": "viewports",
+      "profile": "wide",
+      "passed": true,
+      "ms": 6609,
+      "routes": [
+        {
+          "path": "",
+          "w": 430,
+          "h": 932,
+          "sw": 430,
+          "chapterTargets": []
+        },
+        {
+          "path": "teacher/?view=grid",
+          "w": 430,
+          "h": 932,
+          "sw": 430,
+          "chapterTargets": []
+        },
+        {
+          "path": "young-photographers/?view=list",
+          "w": 430,
+          "h": 932,
+          "sw": 430,
+          "chapterTargets": []
+        },
+        {
+          "path": "albums/?view=calendar&month=2025-06",
+          "w": 430,
+          "h": 932,
+          "sw": 430,
+          "chapterTargets": []
+        },
+        {
+          "path": "albums/?date=2025-06-01&view=grid",
+          "w": 430,
+          "h": 932,
+          "sw": 430,
+          "chapterTargets": []
+        },
+        {
+          "path": "growth/?view=list",
+          "w": 430,
+          "h": 932,
+          "sw": 430,
+          "chapterTargets": []
+        },
+        {
+          "path": "growth/?child=qa-child-27",
+          "w": 430,
+          "h": 932,
+          "sw": 430,
+          "chapterTargets": []
+        },
+        {
+          "path": "photo/?id=qa-2025-06-01-0299",
+          "w": 430,
+          "h": 932,
+          "sw": 430,
+          "chapterTargets": []
+        },
+        {
+          "path": "updates/",
+          "w": 430,
+          "h": 932,
+          "sw": 430,
+          "chapterTargets": []
+        },
+        {
+          "path": "search/?q=%E8%93%9D%E8%89%B2%E7%A7%98%E5%AF%86%20299",
+          "w": 430,
+          "h": 932,
+          "sw": 430,
+          "chapterTargets": []
+        }
+      ]
+    },
+    {
+      "name": "viewports",
+      "profile": "landscape",
+      "passed": true,
+      "ms": 6131,
+      "routes": [
+        {
+          "path": "",
+          "w": 844,
+          "h": 390,
+          "sw": 844,
+          "chapterTargets": []
+        },
+        {
+          "path": "teacher/?view=grid",
+          "w": 844,
+          "h": 390,
+          "sw": 844,
+          "chapterTargets": []
+        },
+        {
+          "path": "young-photographers/?view=list",
+          "w": 844,
+          "h": 390,
+          "sw": 844,
+          "chapterTargets": []
+        },
+        {
+          "path": "albums/?view=calendar&month=2025-06",
+          "w": 844,
+          "h": 390,
+          "sw": 844,
+          "chapterTargets": []
+        },
+        {
+          "path": "albums/?date=2025-06-01&view=grid",
+          "w": 844,
+          "h": 390,
+          "sw": 844,
+          "chapterTargets": []
+        },
+        {
+          "path": "growth/?view=list",
+          "w": 844,
+          "h": 390,
+          "sw": 844,
+          "chapterTargets": []
+        },
+        {
+          "path": "growth/?child=qa-child-27",
+          "w": 844,
+          "h": 390,
+          "sw": 844,
+          "chapterTargets": []
+        },
+        {
+          "path": "photo/?id=qa-2025-06-01-0299",
+          "w": 844,
+          "h": 390,
+          "sw": 844,
+          "chapterTargets": []
+        },
+        {
+          "path": "updates/",
+          "w": 844,
+          "h": 390,
+          "sw": 844,
+          "chapterTargets": []
+        },
+        {
+          "path": "search/?q=%E8%93%9D%E8%89%B2%E7%A7%98%E5%AF%86%20299",
+          "w": 844,
+          "h": 390,
+          "sw": 844,
+          "chapterTargets": []
+        }
+      ]
+    },
+    {
+      "name": "slow",
+      "profile": "mobile",
+      "passed": true,
+      "ms": 6878,
+      "latencyMs": 410,
+      "speedBytesPerSecond": 46000,
+      "firstVisibleMs": 6873,
+      "imageRequestsAtHeading": 8,
+      "originalUploadsLoaded": 0,
+      "withOptionalLowDataToggle": false
+    }
+  ]
+}

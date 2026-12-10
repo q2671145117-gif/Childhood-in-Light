@@ -1,0 +1,186 @@
+{
+  "screenshots/desktop-home.jpg": {
+    "bytes": 190166,
+    "sha256": "3e49575c374de1e19ece91f7ce6753a8e4bfbc82b24cd3f1b93152d6627ac716"
+  },
+  "screenshots/desktop-recent.jpg": {
+    "bytes": 203814,
+    "sha256": "ca3346b420ea5c77b0792e3eca93a8d9f43f741e132bf4b4f02a37285cc13813"
+  },
+  "screenshots/desktop-search.jpg": {
+    "bytes": 93505,
+    "sha256": "1ce793c26705a626e0cc75f8d6f15d2ac2b4d54c574506d0fa9b99f1e56d1397"
+  },
+  "screenshots/desktop-menu.jpg": {
+    "bytes": 125071,
+    "sha256": "a9fb4e79c858f27a14edd4416bcd8b247fa7be6ea648beae31b3b0fedbf8ff50"
+  },
+  "screenshots/desktop-teacher.jpg": {
+    "bytes": 160247,
+    "sha256": "19fd6cc2d4cefa95a0d014b79cf5d083c0e41329255de859fb8ca4c8ad48441f"
+  },
+  "screenshots/desktop-teacher-filter.jpg": {
+    "bytes": 212437,
+    "sha256": "2855f63eae51ef39619ea8673cbd2e5e643ed11db4432da1339b6488a0085a2d"
+  },
+  "screenshots/desktop-young.jpg": {
+    "bytes": 146101,
+    "sha256": "e2299eb1d277e0512b46964dc49722d96bb99d7c00beb25d136043a4898a04e2"
+  },
+  "screenshots/desktop-young-list.jpg": {
+    "bytes": 103213,
+    "sha256": "753372d2e15a9e03b443b9b6a8e87b68243912586476558d6c15d1130a2e76b2"
+  },
+  "screenshots/desktop-albums.jpg": {
+    "bytes": 142250,
+    "sha256": "1cb3da5e30176e20761d8253d42719cffc244b0e796e920196b09cc1951f9a58"
+  },
+  "screenshots/desktop-calendar.jpg": {
+    "bytes": 74315,
+    "sha256": "e3e6f369629af638bebf4d6ab1403d3c6ab6b6b8fda9634e162cbe36954a414d"
+  },
+  "screenshots/desktop-covers.jpg": {
+    "bytes": 133349,
+    "sha256": "8cd46cef23020f70faf365d899ef570b032b32755c05b92b64ea4fcda5543198"
+  },
+  "screenshots/desktop-album-june.jpg": {
+    "bytes": 144857,
+    "sha256": "1c522c979becab376cee8c4916a7ee4f11879747cccf089c8c94c30a64047436"
+  },
+  "screenshots/desktop-album-april.jpg": {
+    "bytes": 160868,
+    "sha256": "beab7b6e07486816914d21870e6658c236191eea163278b06dcd229e90daafa6"
+  },
+  "screenshots/desktop-album-february.jpg": {
+    "bytes": 153577,
+    "sha256": "354be131e42882602fc0b26e4db6106f95c5f1abfd4ad4c7dbbcfe0586c00b4d"
+  },
+  "screenshots/desktop-album-september.jpg": {
+    "bytes": 177571,
+    "sha256": "613281c6d8f85bd2b1a3ba580e55d1645d6c2fc7bae1114cf0ec8aec028ca1ee"
+  },
+  "screenshots/desktop-day-grid.jpg": {
+    "bytes": 175901,
+    "sha256": "9538f2e5042cfa4ded18379d9c20ef3e298a18d4270f0cf079d58a8ac96c7a87"
+  },
+  "screenshots/desktop-growth.jpg": {
+    "bytes": 112325,
+    "sha256": "41455984dac5fbb7b0fc9d17d4c1c53c11c41e94a2ad2ab03abc954617a6fcf0"
+  },
+  "screenshots/desktop-growth-list.jpg": {
+    "bytes": 52370,
+    "sha256": "aa52149593c853f1d926639c11782141f8f73506aa533e0e05034c6cb023e7e3"
+  },
+  "screenshots/desktop-growth-xiaoman.jpg": {
+    "bytes": 152198,
+    "sha256": "22e17aff6f4b56f7224b367b0e98bd772f2ba3977c33242014ca0849ada37fea"
+  },
+  "screenshots/desktop-growth-amu.jpg": {
+    "bytes": 135941,
+    "sha256": "9a7be1e838ab1156f51252d02ea973ed6f3c7cfb1be9efa68f99ac2565f8fb32"
+  },
+  "screenshots/desktop-photo.jpg": {
+    "bytes": 94385,
+    "sha256": "901f33250260c4189393e3ef198d6aea8514af32d4ca38cac9446a883963e6f2"
+  },
+  "screenshots/desktop-future.jpg": {
+    "bytes": 122302,
+    "sha256": "f85e045cf24b13a4aef6b97539ed3ab91b44e2aaccebe0291372ca354878a742"
+  },
+  "screenshots/mobile-home.jpg": {
+    "bytes": 42732,
+    "sha256": "93d6590928a6de73556f4ffabd928ed0dfb5d9c2a21f616e61ef58dc983c3377"
+  },
+  "screenshots/mobile-recent.jpg": {
+    "bytes": 57332,
+    "sha256": "d4b213087dc8154da5b4da60bc530f19389600c05764316351f87002bd6979c1"
+  },
+  "screenshots/mobile-search.jpg": {
+    "bytes": 43134,
+    "sha256": "9e24ad86e3ea51bbe372fe19f2fec0fddbf1a6e34798b7588489ec83c31e6de8"
+  },
+  "screenshots/mobile-menu.jpg": {
+    "bytes": 27490,
+    "sha256": "95cf03c2367c35c3f955b9529fd298f9e35bc3e03d385298a53eadcd413ff80e"
+  },
+  "screenshots/mobile-teacher.jpg": {
+    "bytes": 45333,
+    "sha256": "bd3fb809a87cb1f9024ea8ff5a9db9b5f0b9c1c494315bd36d07b3d7c9efa661"
+  },
+  "screenshots/mobile-teacher-filter.jpg": {
+    "bytes": 42838,
+    "sha256": "5bd43263999d8dbd009af162e89f48011463552f0367fb368e2450bb241590cb"
+  },
+  "screenshots/mobile-young.jpg": {
+    "bytes": 44006,
+    "sha256": "18bbe1379ca8340d2ad8ec37bf623112641e7047356fde9bcc37c9d0eb32fb6d"
+  },
+  "screenshots/mobile-young-list.jpg": {
+    "bytes": 41791,
+    "sha256": "4b5d19636fe63493b534ff44b1483360308c63d37bef7c641cce6da33b7e5d8e"
+  },
+  "screenshots/mobile-albums.jpg": {
+    "bytes": 38588,
+    "sha256": "6fe1a58bff4f2860f42a8a539b039340f3084bd577e0583f5bda9ca4e55f8bf0"
+  },
+  "screenshots/mobile-calendar.jpg": {
+    "bytes": 35579,
+    "sha256": "1006456224d53ab7993a33e74cd1ab4322e2b636e843aeed14874d7a467b2b13"
+  },
+  "screenshots/mobile-covers.jpg": {
+    "bytes": 55479,
+    "sha256": "aa9cfcbcf0f907c7e0f8e8faf8340d7dc9f343c1634f5bcdca4c7f5df55adfa9"
+  },
+  "screenshots/mobile-album-june.jpg": {
+    "bytes": 41755,
+    "sha256": "54cb8fe5e51bf865bf9890ecbfae3ee772a44e7365546602b6ac2de81a617a5c"
+  },
+  "screenshots/mobile-album-april.jpg": {
+    "bytes": 52412,
+    "sha256": "5a650cfdde2ec0f1a4808caa3f3ac5a79b74908d537bbd89ec7787003f4e06fb"
+  },
+  "screenshots/mobile-album-february.jpg": {
+    "bytes": 48923,
+    "sha256": "041e146884ef61f4b0c68a07c953b1826715495124a2b105294e1dc42d8146ce"
+  },
+  "screenshots/mobile-album-september.jpg": {
+    "bytes": 52514,
+    "sha256": "82aa866992d6f728afdaaf3c3a5528c94420f25d6c42f68ad0371f18cbccd8bc"
+  },
+  "screenshots/mobile-day-grid.jpg": {
+    "bytes": 56667,
+    "sha256": "06d82b935ca4adf32173ffae2fae4ecc9d4b55b7f5c34a1b89f24334dbd7d17b"
+  },
+  "screenshots/mobile-growth.jpg": {
+    "bytes": 35701,
+    "sha256": "8bcd1b4f89fab5254748ce407ae650547923dfcf90e348259e9407bea0b5ae24"
+  },
+  "screenshots/mobile-growth-list.jpg": {
+    "bytes": 21474,
+    "sha256": "ee1fb9aa1dbafaa4dc167b797c7125d31c1cee474c51cb7206de1319cb056475"
+  },
+  "screenshots/mobile-growth-xiaoman.jpg": {
+    "bytes": 44124,
+    "sha256": "51796659397e1d5125d505de65a36fc65e76a5a22f994e87d49ddb5c9f75728d"
+  },
+  "screenshots/mobile-growth-amu.jpg": {
+    "bytes": 38696,
+    "sha256": "2733f23cb4238114d9a22aa843be3a422885861331952884c519649b25fb3f15"
+  },
+  "screenshots/mobile-photo.jpg": {
+    "bytes": 35327,
+    "sha256": "5c8567640b3f39bee6e86019ce45146bcbc553dececaef9652634a25a6662146"
+  },
+  "screenshots/mobile-future.jpg": {
+    "bytes": 34559,
+    "sha256": "97aba0bdf9f203c98e5ff09c17941df1cc08fbf8ca2a8da421ff844a01dac56d"
+  },
+  "demo/desktop.mp4": {
+    "bytes": 7131470,
+    "sha256": "8f7582462527122344b522f076daeeac360bee4150ff82546969e75cc3b3308e"
+  },
+  "demo/mobile.mp4": {
+    "bytes": 1763310,
+    "sha256": "a96b8a0f03c4980f1df6d2df7334a051cbc033e5055c873c548736a83d1597dd"
+  }
+}
