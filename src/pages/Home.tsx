@@ -13,6 +13,7 @@ import './home.css'
 const coverSize = '(max-width: 850px) 94vw, 52vw'
 const works = [...new Map(beats.flatMap(beat => [beat.image, beat.echo]).map(photo => [photo.id, photo])).values()]
 const first = beats[0]
+const streamScale = .685
 
 function AtmospherePhoto({ photo, className }: { photo: Photo; className: string }) {
   return photo.focusSrc && <img className={className} src={photo.focusSrc} alt="" aria-hidden="true" width={photo.width} height={photo.height}/>
@@ -32,6 +33,7 @@ export function HomePage() {
   useScrollScene(journey, (scope, { gsap, compact }) => {
     const view = scope.querySelector<HTMLElement>('.depth-stage')
     const world = scope.querySelector<HTMLElement>('.depth-world')
+    const air = scope.querySelector<HTMLElement>('.depth-air-entrance')
     if (!view || !world) return
     const settings = compact ? lensProfiles.compact : lensProfiles.full
     const plates = [...scope.querySelectorAll<HTMLElement>('.depth-print')].map((node, i) => {
@@ -43,11 +45,14 @@ export function HomePage() {
     const clock = { depth: 0 }
     let activeBeat = -1
     let width = 0, height = 0, perspective = 0
+    let stacked = false, coverLift = 0, coverTop = 0, coverLeft = 0, size = 0
     const camera = { x: 0 }
 
     function place() {
       if (!view || !world || !width) return
       const time = clock.depth
+      const opening = 1 - smooth(0, .86, time)
+      air?.style.setProperty('--opening-light', opening.toFixed(3))
       progress.current = time / (beats.length - 1)
       scope.dataset.camera = time.toFixed(2)
       const next = Math.min(beats.length - 1, Math.max(0, Math.floor(time + .44)))
@@ -60,16 +65,49 @@ export function HomePage() {
       // Dim the outgoing line a little; the new descriptor never shares the same visual plane.
       heading.current?.style.setProperty('--read-light', (1 - smooth(.30, .50, outward) * .30).toFixed(2))
       if (progressBar.current) progressBar.current.style.transform = `scaleX(${progress.current})`
-      const size = Math.min(height * settings.side, width * (compact ? .74 : .47))
       for (const {node, lead, index, source, soft, plateWidth} of plates) {
         const [ax, ay] = lead ? beats[index].print : beats[index].echoAt
         const ratio = source.width / source.height
         const planeSize = lead ? beats[index].scale ?? 1 : settings.ghost
         const point = optics(index + (lead ? 0 : .46), time, perspective, ratio, size * planeSize, settings)
-        const opacity = point.shown * (lead ? 1 : .65)
-        const x = (compact ? (lead ? ax * .04 : ax * .76) : ax) * width + camera.x
-        const y = (compact ? (lead ? ay * .42 - .065 : ay * .85) : ay) * height
+        const behindOpening = index > 1 || (index === 1 && !lead)
+        const opacity = point.shown * (lead ? 1 : .65) * (behindOpening ? 1 - opening : 1)
+        let x = (stacked ? (lead ? ax * .04 : ax * .76) : ax) * width + camera.x
+        let y = (stacked ? (lead ? ay * .42 - .065 : ay * .85) : ay) * height
         const zoom = perspective / Math.max(point.distance, 1)
+        let angle = (lead ? .7 : 3.4) * (ax < 0 ? 1 : -1)
+        let scale = 1
+        // The boots become the next lead. Ease the opening offsets away in
+        // camera space so a reverse scroll reveals the same two prints.
+        const boots = index === 1 && lead && source.id === 'stream'
+        const curtain = index === 0 && !lead && source.id === 'prism'
+        if (opening && !index && lead) {
+          y += coverLift * opening
+          angle *= 1 - opening
+        }
+        if (opening && (boots || curtain)) {
+          if (curtain) angle += 2.35 * opening
+          if (stacked) {
+            // Tuck both prints above the wide cover, clear of the masthead.
+            const reveal = Math.min(width * (boots ? .19 : .11), Math.max(0, coverTop - 82))
+            scale -= (boots ? .31 : .06) * opening
+            x += ((boots ? -.245 : .22) * width / zoom - x) * opening
+            y += ((coverTop - reveal - height / 2) / zoom + plateWidth * scale / ratio / 2 - y) * opening
+            // The frame is centered at the print's top left.
+            x -= plateWidth * (1 - scale) / 2
+            y -= plateWidth / ratio * (1 - scale) / 2
+          } else if (boots) {
+            // The unscaled print pivots around its right edge. Leave 24% behind the cover.
+            const bootsX = coverLeft * (1 + settings.stride) - plateWidth * (.5 - streamScale * .24)
+            scale -= (1 - streamScale) * opening
+            x += (bootsX - ax * width) * opening
+            y += .075 * height * opening
+          } else {
+            scale -= .045 * opening
+            x -= .012 * width * opening
+            y += (height < 500 ? .005 : .037) * height * opening
+          }
+        }
         // Edge echoes leave the draw list as soon as their entire projected print
         // is outside the frame. Include a gutter for the small perspective turn.
         const onScreen = Math.abs(x * zoom) < width * .55 + plateWidth * zoom * .55 &&
@@ -79,9 +117,8 @@ export function HomePage() {
           continue
         }
         if (node.dataset.exposure !== 'on') node.dataset.exposure = 'on'
-        const angle = (lead ? .7 : 3.4) * (ax < 0 ? 1 : -1)
         node.style.opacity = opacity.toFixed(3)
-        node.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,${point.z.toFixed(1)}px) rotateY(${angle}deg)`
+        node.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,${point.z.toFixed(1)}px) rotateY(${angle.toFixed(3)}deg) scale(${scale.toFixed(4)})`
         if (soft) soft.style.opacity = (point.defocus * (lead ? .97 : .88)).toFixed(3)
       }
     }
@@ -92,14 +129,27 @@ export function HomePage() {
       height = view.clientHeight
       perspective = Math.max(350, height * settings.perspective)
       world.style.perspective = perspective + 'px'
-      const size = Math.min(height * settings.side, width * (compact ? .74 : .47))
+      stacked = width <= 850 && height >= width
+      const short = !stacked && height < 500
+      size = Math.min(height * (short ? .53 : settings.side), width * (stacked ? .74 : .47))
+      const captionLimit = (heading.current?.offsetTop ?? height) - 42
       for (const plate of plates) {
         const {node, lead, index, source} = plate
         const planeSize = lead ? beats[index].scale ?? 1 : settings.ghost
         const hint = optics(index, index, perspective, source.width / source.height, size * planeSize, settings)
-        plate.plateWidth = Math.min(hint.width, width * (compact ? .91 : .63))
+        plate.plateWidth = Math.min(hint.width, width * (stacked ? .91 : .63))
+        if (!index && lead) {
+          const coverLimit = stacked ? Math.max(height * .28, captionLimit - 138) * source.width / source.height : width * .59
+          plate.plateWidth = Math.min(plate.plateWidth, coverLimit)
+        }
         node.style.width = plate.plateWidth.toFixed(2) + 'px'
       }
+      // Reserve a line for the caption even when the introduction wraps.
+      const coverHeight = plates[0].plateWidth * first.image.height / first.image.width
+      const coverCenter = height * (.435 + first.print[1] * .42)
+      coverLift = stacked ? Math.min(0, captionLimit - coverCenter - coverHeight / 2) : 0
+      coverTop = coverCenter + coverLift - coverHeight / 2
+      coverLeft = width * first.print[0] - plates[0].plateWidth / 2
       scope.style.setProperty('--depth-stride', height * settings.sceneLength + 'px')
       place()
     }
@@ -131,6 +181,7 @@ export function HomePage() {
       pan.tween.kill()
       progress.current = 0
       delete scope.dataset.camera
+      air?.style.removeProperty('--opening-light')
       scope.style.removeProperty('--depth-stride')
       heading.current?.style.removeProperty('--read-light')
       for (const {node, soft} of plates) {
@@ -178,7 +229,7 @@ export function HomePage() {
           <h2 className="reel-name">{beat.title}</h2>
           <p className="reel-byline depth-story">{beat.line}</p>
           {active === 0 ?
-            <a className="depth-action reel-descend" href="#perspectives">沿着光走<ArrowDown size={16} aria-hidden="true"/></a> :
+            <a className="depth-action reel-descend" href="#perspectives"><span>沿着光走<ArrowDown size={16} aria-hidden="true"/></span></a> :
             <Link className="depth-action" to={beat.href}>{beat.action}<ArrowUpRight size={16} aria-hidden="true"/></Link>}
         </div>
       </div>

@@ -1,5 +1,16 @@
+@font-face {
+  font-family:"Gallery Serif";
+  src:url("../assets/gallery-serif.woff2") format("woff2");
+  font-weight:400;
+  font-display:swap;
+}
 .sr-only {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.masthead:has(~ .home-main) {
+  padding-block:clamp(6px,1.5svh,18px);
+  top:max(clamp(14px,2.8svh,33px),env(safe-area-inset-top));
+}
 .depth-journey {
+  --gallery-serif:"Gallery Serif","Noto Serif SC","Source Han Serif SC","Noto Serif CJK SC","Songti SC",STSong,SimSun,serif;
   --depth-viewport:100svh;
   --depth-stride:89svh;
   position:relative;
@@ -21,6 +32,22 @@
   inset:0;
 }
 .depth-air-entrance {pointer-events:none;z-index:-1}
+/* Keep both finishes behind the prints in the WebGL and CSS views. */
+.depth-air-entrance::before,.depth-air-entrance::after,.depth-stop article::before {
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:1;
+  pointer-events:none;
+}
+.depth-air-entrance::before {
+  background:radial-gradient(ellipse 42% 51% at 69% 51%,#efb65c42 12%,#e9ae5224 52%,transparent);
+  opacity:var(--opening-light,1);
+}
+.depth-air-entrance::after,.depth-stop article::before {
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='168' height='168'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.88' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Cpath fill='%23fff' filter='url(%23g)' d='M0 0h168v168H0z'/%3E%3C/svg%3E") repeat;
+  opacity:.065;
+}
 .depth-stage::before {
   content:"";
   position:absolute;
@@ -77,6 +104,12 @@
   transition:opacity var(--motion-quick);
 }
 .depth-frame button:hover .depth-open,.depth-frame button:focus-visible .depth-open {opacity:1}
+.depth-journey figcaption {
+  font-family:var(--gallery-serif);
+  font-size:clamp(13px,.93vw,15px);
+  font-weight:400;
+  letter-spacing:.12em;
+}
 .depth-frame figcaption {
   position:absolute;
   top:calc(100% + 10px);
@@ -86,7 +119,6 @@
   justify-content:space-between;
   gap:10px;
   color:#ece6d9;
-  font-size:12px;
   line-height:1.45;
   text-shadow:0 1px 10px #142422;
   opacity:0;
@@ -123,6 +155,11 @@
   margin:.17em 0 .22em;
 }
 .depth-journey:not([data-active-beat="opening"]) .depth-copy h2 {font-size:clamp(38px,4.55vw,81px)}
+.depth-journey[data-active-beat="opening"] .depth-copy h2,#opening h2 {
+  font-family:var(--gallery-serif);
+  font-weight:400;
+  letter-spacing:.075em;
+}
 .depth-story,.depth-stop article>p {
   max-width:20em;
   color:#eee8db;
@@ -142,12 +179,19 @@
   text-underline-offset:.44em;
 }
 .depth-action:hover {text-decoration:underline}
+.reel-descend span {display:inline-flex;align-items:center;gap:inherit}
+@media(prefers-reduced-motion:no-preference) {
+  .reel-descend span {animation:follow-light 4.6s ease-in-out infinite}
+  .reel-descend:is(:hover,:focus-visible) span {animation-play-state:paused}
+  @keyframes follow-light {0%,100% {transform:translateY(-2px)} 50% {transform:translateY(3px)}}
+}
 .depth-controls {
   position:absolute;
   z-index:3;
   left:clamp(28px,6.6vw,132px);
   right:clamp(28px,6.6vw,132px);
   bottom:clamp(20px,4.4vh,52px);
+  padding-block:clamp(7px,1.55svh,20px);
   display:grid;
   grid-template-columns:repeat(6,minmax(0,1fr));
   justify-items:start;
@@ -170,13 +214,17 @@
 .depth-journey[data-scroll-profile] .depth-stop article {display:none}
 .depth-stop:focus {outline:none}
 .depth-stop article {
+  position:relative;
+  isolation:isolate;
   pointer-events:auto;
   padding:clamp(88px,12vh,160px) max(7%,calc((100% - 1250px) / 2)) 72px;
   background:radial-gradient(ellipse at 90% 25%,color-mix(in srgb,var(--stop-light) 53%,var(--stop-color)),var(--stop-color) 78%);
 }
+.depth-stop article::before {z-index:-1}
+#opening article {background:radial-gradient(ellipse 64% 53% at 59% 44%,#84633588,transparent),var(--stop-color)}
 .depth-stop figure {width:min(100%,890px);margin:32px 0 23px}
 .depth-stop figure img {width:100%;height:auto}
-.depth-stop figcaption {padding-top:10px;color:#efdfc6;font-size:12px}
+.depth-stop figcaption {padding-top:10px;color:#efdfc6}
 .depth-stop figure button:focus-visible {outline-offset:5px}
 .depth-stop header>p {font-size:12px}
 
@@ -190,16 +238,19 @@ html[data-film-opening] :is(.depth-echo,.depth-print:not(.depth-first)) {opacity
 html[data-film-opening] .depth-first .depth-focus {opacity:0!important}
 html[data-film-opening] .depth-first figcaption,html[data-film-opening] .depth-open {opacity:0}
 html[data-film-opening] .depth-copy-inner {animation:none}
-@media(max-width:850px) {
+@media(max-width:850px) and (orientation:portrait) {
+  .depth-air-entrance::before {background:radial-gradient(ellipse 80% 32% at 54% 42%,#efb65c42,#e9ae5224 50%,transparent)}
   .depth-stage::before {background:linear-gradient(0deg,#0b1719ed 0,#0b1719ba 25%,transparent 58%)}
   .depth-copy {inset:auto 6% 16.5%;width:auto;max-width:440px;transform:none}
   .depth-copy h2,.depth-journey:not([data-active-beat="opening"]) .depth-copy h2 {font-size:clamp(33px,8.6vw,62px);max-width:100%;margin:6px 0 9px}
   .depth-label {font-size:11px;letter-spacing:.22em}
   .depth-story {font-size:14px;line-height:1.62;max-width:24em}
   .depth-action {margin-top:10px;min-height:37px;font-size:12px}
+}
+@media(max-width:850px) {
   .depth-controls {left:6%;right:6%;bottom:max(12px,calc(env(safe-area-inset-bottom) + 9px));row-gap:1px}
   .depth-stop-link {font-size:10px;letter-spacing:0;min-height:44px;white-space:nowrap}
-  .depth-frame figcaption {font-size:10px;top:calc(100% + 7px)}
+  .depth-frame figcaption {font-size:12px;letter-spacing:.09em;top:calc(100% + 7px)}
   .depth-journey {--depth-stride:91svh}
 }
 @media(max-width:350px) {
@@ -211,7 +262,8 @@ html[data-film-opening] .depth-copy-inner {animation:none}
   .depth-copy .depth-action {margin-top:4vh}
 }
 
-@media(min-width:851px) {
+@media(min-width:851px),(orientation:landscape) {
+  .depth-journey[data-active-beat="opening"] .depth-story {max-width:14em;text-wrap:balance}
   .depth-journey[data-composition="right"] .depth-copy {left:auto;right:6%;width:min(29vw,520px)}
   .depth-journey[data-composition="right"] .depth-stage::before {
     background:linear-gradient(270deg,#0a1619d9,transparent 52%),linear-gradient(0deg,#0b181acf,transparent 24%)
@@ -220,4 +272,12 @@ html[data-film-opening] .depth-copy-inner {animation:none}
   .depth-journey[data-composition="sky"] .depth-stage::before {
     background:linear-gradient(90deg,#163143db 0%,#1631438a 23%,transparent 55%),linear-gradient(0deg,#182c3fcf,transparent 24%)
   }
+}
+@media(orientation:landscape) and (max-width:850px), (orientation:landscape) and (max-height:499px) {
+  .depth-copy {left:5%;width:33%}
+  .depth-copy h2,.depth-journey:not([data-active-beat="opening"]) .depth-copy h2 {font-size:clamp(24px,4.7vw,8.4svh)}
+  .depth-label {font-size:10px}
+  .depth-story {font-size:clamp(11px,1.65vw,14px);line-height:1.55}
+  .depth-copy .depth-action {min-height:34px;margin-top:5px;font-size:12px}
+  .depth-controls {bottom:max(12px,env(safe-area-inset-bottom))}
 }
