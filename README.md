@@ -35,3 +35,5 @@ npm run test:browser
 公开作品、昵称、日期与故事是合成示例。新增《把光捧一会儿》由 OpenAI ImageGen 根据独立文字提示创作，仅呈现虚构的小手、薄布和自然光，原幅 1024 × 1536。真实儿童照片和身份信息留在受控环境中。
 
 Depth Scroll Effects 的距离和焦带算法，及 Atmospheric Depth Gallery 的环境着色器按 MIT 许可改造使用。展厅采用 GSAP Flip 的公开接口。随站发布的版权声明见下方目录，案例的许可差异另有记录。 [许可证](public/licenses) · [源码核查](docs/v3-reference.md#下载与许可)
+
+公开查询、发布时间、轻量图源、授权昵称及下载开关共用同一份档案。[公开摄影档案与 CMS 接入](docs/public-catalog.md)

@@ -33,7 +33,7 @@ const tiles = page => page.getByRole('button', { name: /^放大查看/ })
 
 async function openNavigation(page) {
   await page.getByRole('button', { name: /菜单|导航/ }).first().click()
-  const navigation = page.getByRole('navigation').filter({ has: page.getByRole('link', { name: '首页', exact: true }) }).first()
+  const navigation = page.getByRole('navigation', { name: '展览目录导航', exact: true })
   await navigation.waitFor()
   return navigation
 }
@@ -43,12 +43,14 @@ async function navigate(page, label) {
   await navigation.getByRole('link', { name: label, exact: true }).click()
 }
 
-async function assertGallery(page, expected) {
+async function assertGallery(page, expected, scope = 'main') {
+  const container = page.locator(scope)
   if (expected.length) {
-    await page.getByRole('button', {name:'放大查看《' + expected[0].title + '》', exact:true}).waitFor()
+    await container.getByRole('button', {name:'放大查看《' + expected[0].title + '》', exact:true}).waitFor()
   }
-  await page.waitForFunction(count => document.querySelectorAll('button[aria-label^="放大查看"]').length === count, expected.length)
-  const labels = await tiles(page).evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label')))
+  await page.waitForFunction(({ scope, count }) => document.querySelector(scope)?.querySelectorAll('button[aria-label^="放大查看"]').length === count,
+    { scope, count: expected.length })
+  const labels = await tiles(container).evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label')))
   assert.deepEqual(labels.sort(), expected.map(photo => '放大查看《' + photo.title + '》').sort(), page.url())
 }
 
@@ -245,6 +247,7 @@ try {
   assert.ok(creation, '示例包含有创作者署名的作品')
   await teacherTheme.selectOption(creation.theme)
   await desktop.getByRole('button', {name:'放大查看《' + creation.title + '》', exact:true}).click()
+  await viewer.getByRole('button', {name:'展开照片信息', exact:true}).click()
   assert.ok(await viewer.getByText('作品创作者', { exact: true }).isVisible())
   assert.ok(await viewer.getByText('摄影者', { exact: true }).isVisible())
   assert.ok(await viewer.getByText(children.find(child => child.id === creation.creatorId).name, { exact: true }).isVisible())
@@ -308,7 +311,7 @@ try {
   assert.ok((await desktop.reload()).ok())
   await desktop.getByText(child.wish, {exact:true}).waitFor()
   await desktop.getByText(child.letter, {exact:true}).waitFor()
-  await assertGallery(desktop, photos.filter(photo => photo.subjectIds.includes(child.id)))
+  await assertGallery(desktop, photos.filter(photo => photo.subjectIds.includes(child.id)), '#journal-portraits')
   await desktop.locator(`a[href^="${sitePath('/young-photographers?photographer=')}"]`).click()
   assert.equal(await photographer.inputValue(), child.id)
   await assertGallery(desktop, childPhotos.filter(photo => photo.photographerId === child.id))
@@ -340,7 +343,7 @@ try {
   await checkLayout(mobile, 'mobile-viewer')
   await mobile.getByRole('button', {name:'关闭照片'}).click()
   const routes = [
-    '/teacher', '/young-photographers', '/albums', '/growth',
+    '/teacher', '/young-photographers', '/albums', '/growth', '/search', '/updates',
     ...children.map(item => '/growth/' + item.id),
     ...albums.map(album => '/albums/' + album.id),
   ]

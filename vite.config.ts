@@ -1,10 +1,10 @@
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { mockArchive } from './src/data/mock'
 
 function pagesRouteEntries(): Plugin {
   const routes = [
-    'teacher', 'young-photographers', 'albums', 'growth',
+    'teacher', 'young-photographers', 'albums', 'growth', 'search', 'updates', 'photo',
     ...mockArchive.albums.map(album => `albums/${album.id}`),
     ...mockArchive.children.map(child => `growth/${child.id}`),
   ]
@@ -27,7 +27,17 @@ function pagesRouteEntries(): Plugin {
   }
 }
 
-export default defineConfig(({ mode }) => ({
-  base: mode === 'production' ? '/Childhood-in-Light/' : '/',
-  plugins: [react(), pagesRouteEntries()],
-}))
+function catalogPreload(enabled: boolean): Plugin {
+  return {
+    name: 'public-catalog-preload',
+    transformIndexHtml: html => enabled ? html.replace('<html ', '<html data-public-catalog ') : html,
+  }
+}
+
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), 'VITE_')
+  return {
+    base: mode === 'production' ? '/Childhood-in-Light/' : '/',
+    plugins: [react(), catalogPreload(Boolean(env.VITE_PUBLIC_ARCHIVE_URL?.trim())), pagesRouteEntries()],
+  }
+})

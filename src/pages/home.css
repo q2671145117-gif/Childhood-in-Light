@@ -167,17 +167,18 @@
   line-height:1.9;
   text-wrap:pretty;
 }
+.depth-actions {display:flex;flex-wrap:wrap;align-items:center;gap:0 clamp(10px,1.45vw,24px);margin-top:clamp(12px,2.1vw,36px)}
 .depth-action {
   display:inline-flex;
   align-items:center;
   gap:11px;
-  min-height:42px;
-  margin-top:clamp(12px,2.1vw,36px);
+  min-height:44px;
   color:#ffd7aa;
   font-size:13px;
   letter-spacing:.08em;
   text-underline-offset:.44em;
 }
+.depth-action-secondary {color:#e1dfd1;gap:6px}
 .depth-action:hover {text-decoration:underline}
 .reel-descend span {display:inline-flex;align-items:center;gap:inherit}
 @media(prefers-reduced-motion:no-preference) {
@@ -192,19 +193,17 @@
   right:clamp(28px,6.6vw,132px);
   bottom:clamp(20px,4.4vh,52px);
   padding-block:clamp(7px,1.55svh,20px);
-  display:grid;
-  grid-template-columns:repeat(6,minmax(0,1fr));
-  justify-items:start;
 }
+.depth-chapter-links {display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+.depth-chapter-shortcuts {display:none}
 .depth-track {
-  grid-column:1/-1;
   height:1px;
   width:100%;
   display:block;
   background:#f5f0dc48;
 }
 .depth-track span {display:block;height:100%;width:100%;transform:scaleX(0);transform-origin:left;background:#ffcb97}
-.depth-stop-link {min-height:43px;width:100%;display:flex;align-items:center;color:#e9e8dc;font-size:12px;letter-spacing:.06em}
+.depth-stop-link {min-height:44px;width:100%;display:flex;align-items:center;color:#e9e8dc;font-size:13px;letter-spacing:.06em}
 .depth-stop-link:last-child {justify-content:end}
 .depth-stop-link[aria-current="location"] {color:#ffd4a1;font-weight:620}
 .depth-stop-link:hover {text-decoration:underline;text-underline-offset:.36em}
@@ -227,13 +226,16 @@
 .depth-stop figcaption {padding-top:10px;color:#efdfc6}
 .depth-stop figure button:focus-visible {outline-offset:5px}
 .depth-stop header>p {font-size:12px}
+.depth-static-chapters {display:flex;flex-wrap:wrap;gap:0 22px;margin-top:15px;border-top:1px solid #f5f0dc48}
+.depth-static-chapters a {display:inline-flex;align-items:center;min-height:44px;font-size:14px;color:#eee8db;text-underline-offset:.35em}
+.depth-static-chapters a:hover {text-decoration:underline}
 
 html[data-film-opening] .depth-journey {background:#0a0b09}
 html[data-film-opening] .depth-stage::before {opacity:.68}
 html[data-film-opening] .depth-frame button {background:transparent}
 html[data-film-opening="waiting"] .depth-journey {background:#0a0b09}
 html[data-film-opening] .masthead .brand {opacity:var(--film-brand,0)}
-html[data-film-opening] .masthead .directory-toggle {opacity:var(--film-menu,0)}
+html[data-film-opening] .masthead :is(.masthead-tools,.quick-navigation) {opacity:var(--film-menu,0)}
 html[data-film-opening] :is(.depth-echo,.depth-print:not(.depth-first)) {opacity:var(--film-other,0)!important}
 html[data-film-opening] .depth-first .depth-focus {opacity:0!important}
 html[data-film-opening] .depth-first figcaption,html[data-film-opening] .depth-open {opacity:0}
@@ -245,21 +247,35 @@ html[data-film-opening] .depth-copy-inner {animation:none}
   .depth-copy h2,.depth-journey:not([data-active-beat="opening"]) .depth-copy h2 {font-size:clamp(33px,8.6vw,62px);max-width:100%;margin:6px 0 9px}
   .depth-label {font-size:11px;letter-spacing:.22em}
   .depth-story {font-size:14px;line-height:1.62;max-width:24em}
-  .depth-action {margin-top:10px;min-height:37px;font-size:12px}
+  .depth-actions {margin-top:7px}
+  .depth-action {font-size:13px;gap:6px}
 }
 @media(max-width:850px) {
-  .depth-controls {left:6%;right:6%;bottom:max(12px,calc(env(safe-area-inset-bottom) + 9px));row-gap:1px}
-  .depth-stop-link {font-size:10px;letter-spacing:0;min-height:44px;white-space:nowrap}
+  .depth-controls {left:max(6%,env(safe-area-inset-left));right:max(6%,env(safe-area-inset-right));bottom:max(12px,calc(env(safe-area-inset-bottom) + 9px));padding-block:3px}
   .depth-frame figcaption {font-size:12px;letter-spacing:.09em;top:calc(100% + 7px)}
   .depth-journey {--depth-stride:91svh}
 }
-@media(max-width:350px) {
-  .depth-controls {inset-inline:4%}
-  .depth-stop-link {font-size:9.2px}
+@media(max-width:850px),(pointer:coarse) and (max-height:550px) {
+  .depth-chapter-shortcuts {display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:5px}
+  .depth-chapter-shortcuts :is(button,a) {
+    min-height:44px;min-width:44px;display:flex;align-items:center;justify-content:center;gap:9px;
+    padding:0;color:#f3ebe0;background:none;border:0;border-radius:3px;font-size:14px;-webkit-tap-highlight-color:transparent;
+  }
+  .depth-chapter-shortcuts :is(a:active,button:active,button[aria-expanded="true"]) {background:#f3ebe018}
+  .depth-chapter-shortcuts button {justify-self:center;padding-inline:10px}
+  .depth-chapter-shortcuts strong {color:#ffd4a1;font-weight:580}
+  .depth-chapter-shortcuts button[aria-expanded="true"] svg {transform:rotate(180deg)}
+  .depth-chapter-links {
+    display:none;position:absolute;inset-inline:0;bottom:calc(100% + 9px);grid-template-columns:repeat(2,minmax(0,1fr));
+    background:#182322f5;border:1px solid #f4ebd84a;border-radius:4px;padding:4px 8px;
+    max-height:min(50svh,290px);overflow:auto;overscroll-behavior:contain;
+  }
+  .depth-chapter-links[data-expanded="true"] {display:grid}
+  .depth-chapter-links .depth-stop-link {padding-inline:10px;justify-content:start;font-size:14px;letter-spacing:0}
 }
 @media(max-height:610px) and (min-width:851px) {
   .depth-copy h2,.depth-journey:not([data-active-beat="opening"]) .depth-copy h2 {font-size:clamp(34px,6.8vh,64px)}
-  .depth-copy .depth-action {margin-top:4vh}
+  .depth-copy .depth-actions {margin-top:4vh}
 }
 
 @media(min-width:851px),(orientation:landscape) {
@@ -278,6 +294,7 @@ html[data-film-opening] .depth-copy-inner {animation:none}
   .depth-copy h2,.depth-journey:not([data-active-beat="opening"]) .depth-copy h2 {font-size:clamp(24px,4.7vw,8.4svh)}
   .depth-label {font-size:10px}
   .depth-story {font-size:clamp(11px,1.65vw,14px);line-height:1.55}
-  .depth-copy .depth-action {min-height:34px;margin-top:5px;font-size:12px}
+  .depth-copy .depth-actions {margin-top:1px}
+  .depth-copy .depth-action {font-size:13px;gap:6px}
   .depth-controls {bottom:max(12px,env(safe-area-inset-bottom))}
 }

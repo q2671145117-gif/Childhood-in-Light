@@ -1,25 +1,80 @@
-import { useRef, useState, type CSSProperties } from 'react'
-import { ArrowDown, ArrowUpRight, Expand } from 'lucide-react'
+import { useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
+import { ArrowDown, ArrowUpRight, ChevronLeft, ChevronRight, ChevronUp, Expand } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { photographerName, type Photo } from '../data'
+import { albums, children, photographerName, photos, type Photo } from '../data'
 import { Atmosphere } from '../components/Atmosphere'
-import { openPhotoViewer, PhotoViewer } from '../components/PhotoGallery'
-import { beats, moods } from '../motion/journey'
+import { openPhotoViewer, PhotoViewer, useRestorePhotoViewer } from '../components/PhotoGallery'
+import { buildJourney, type Beat } from '../motion/journey'
 import { lensProfiles, optics, smooth } from '../motion/spatialField'
 import { useCinematicOpening } from '../motion/useCinematicOpening'
 import { useScrollScene } from '../motion/useScrollScene'
 import './home.css'
 
 const coverSize = '(max-width: 850px) 94vw, 52vw'
-const works = [...new Map(beats.flatMap(beat => [beat.image, beat.echo]).map(photo => [photo.id, photo])).values()]
-const first = beats[0]
 const streamScale = .685
 
 function AtmospherePhoto({ photo, className }: { photo: Photo; className: string }) {
   return photo.focusSrc && <img className={className} src={photo.focusSrc} alt="" aria-hidden="true" width={photo.width} height={photo.height}/>
 }
 
+function DepthActions({ step, cinematic = false }: { step: Beat; cinematic?: boolean }) {
+  const companion = step.id === 'opening' ? { href: '/updates', label: '最近更新' }
+    : step.href.startsWith('/albums/') ? { href: '/albums', label: '全部时光相册' }
+    : step.href.startsWith('/growth/') ? { href: '/growth', label: '全部成长小册' }
+    : undefined
+  return <div className="depth-actions">
+    {cinematic && step.id === 'opening' ?
+      <a className="depth-action reel-descend" href="#perspectives"><span>沿着光走<ArrowDown size={16} aria-hidden="true"/></span></a> :
+      <Link className="depth-action" to={step.href}>{step.action}<ArrowUpRight size={16} aria-hidden="true"/></Link>}
+    {companion && <Link className="depth-action depth-action-secondary reel-tools" to={companion.href}>
+      {companion.label}<ArrowUpRight size={14} aria-hidden="true"/>
+    </Link>}
+  </div>
+}
+
+function ChapterNavigation({ beats, active, progressBar }: { beats: readonly Beat[]; active: number; progressBar: RefObject<HTMLSpanElement | null> }) {
+  const [expanded, setExpanded] = useState(false)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const previous = beats[active - 1]
+  const next = beats[active + 1]
+  return <nav className="depth-controls reel-program" aria-label="记忆空间章节" onBlur={event => {
+    if (!event.currentTarget.contains(event.relatedTarget)) setExpanded(false)
+  }} onKeyDown={event => {
+    if (event.key !== 'Escape' || !expanded) return
+    setExpanded(false)
+    trigger.current?.focus()
+  }}>
+    <span className="depth-track" aria-hidden="true"><span ref={progressBar}/></span>
+    <div className="depth-chapter-shortcuts">
+      {previous ? <a href={'#' + previous.id} aria-label={'上一章：' + previous.label} onClick={() => setExpanded(false)}>
+        <ChevronLeft size={19} aria-hidden="true"/>
+      </a> : <span aria-hidden="true"/>}
+      <button type="button" ref={trigger} aria-expanded={expanded} aria-controls="depth-chapter-links" onClick={() => setExpanded(value => !value)}>
+        章节 <strong>{beats[active].label}</strong><ChevronUp size={17} aria-hidden="true"/>
+      </button>
+      {next ? <a href={'#' + next.id} aria-label={'下一章：' + next.label} onClick={() => setExpanded(false)}>
+        <ChevronRight size={19} aria-hidden="true"/>
+      </a> : <span aria-hidden="true"/>}
+    </div>
+    <div className="depth-chapter-links" id="depth-chapter-links" data-expanded={expanded}>
+      {beats.map((step, i) => <a href={'#' + step.id} className="depth-stop-link" key={step.id}
+        aria-current={active === i ? 'location' : undefined} onClick={() => setExpanded(false)}>{step.label}</a>)}
+    </div>
+  </nav>
+}
+
 export function HomePage() {
+  const beats = useMemo(buildJourney, [photos, albums, children])
+  if (!beats.length) return <section className="page-wrap missing"><h1>童年有光</h1><p>影展作品将陆续开放。</p><Link to="/updates">查看最近更新</Link></section>
+  return <HomeJourney beats={beats}/>
+}
+
+function HomeJourney({ beats }: { beats: readonly Beat[] }) {
+  const { works, moods } = useMemo(() => ({
+    works: [...new Map(beats.flatMap(beat => [beat.image, beat.echo]).map(photo => [photo.id, photo])).values()],
+    moods: beats.map(beat => beat.mood),
+  }), [beats])
+  const first = beats[0]
   const journey = useRef<HTMLElement>(null)
   const progress = useRef(0)
   const heading = useRef<HTMLDivElement>(null)
@@ -27,6 +82,9 @@ export function HomePage() {
   const [active, setActive] = useState(0)
   const [viewing, setViewing] = useState<string | null>(null)
   const [firstBroken, setFirstBroken] = useState(false)
+  useRestorePhotoViewer('home-exhibit', id => {
+    if (works.some(photo => photo.id === id)) setViewing(id)
+  })
   useCinematicOpening(journey)
   const beat = beats[active]
 
@@ -190,7 +248,7 @@ export function HomePage() {
         soft?.style.removeProperty('opacity')
       }
     }
-  })
+  }, [beats])
 
   return <section className="depth-journey" ref={journey} aria-label="童年记忆空间" data-active-beat={beat.id} data-composition={beat.composition}>
     <h1 className="sr-only">童年有光</h1>
@@ -228,16 +286,10 @@ export function HomePage() {
           <p className="reel-date depth-label">{beat.id === 'opening' ? '摄影与成长' : beat.label}{beat.id === 'memories' && <time dateTime={beat.image.takenAt}> · {beat.image.takenAt.replaceAll('-', '.')}</time>}</p>
           <h2 className="reel-name">{beat.title}</h2>
           <p className="reel-byline depth-story">{beat.line}</p>
-          {active === 0 ?
-            <a className="depth-action reel-descend" href="#perspectives"><span>沿着光走<ArrowDown size={16} aria-hidden="true"/></span></a> :
-            <Link className="depth-action" to={beat.href}>{beat.action}<ArrowUpRight size={16} aria-hidden="true"/></Link>}
+          <DepthActions step={beat} cinematic/>
         </div>
       </div>
-      <nav className="depth-controls reel-program" aria-label="记忆空间章节">
-        <span className="depth-track" aria-hidden="true"><span ref={progressBar}/></span>
-        {beats.map((step, i) => <a href={'#' + step.id} className="depth-stop-link" key={step.id}
-          aria-current={active === i ? 'location' : undefined}>{step.label}</a>)}
-      </nav>
+      <ChapterNavigation beats={beats} active={active} progressBar={progressBar}/>
     </div>
     <div className="depth-path">
       {beats.map((step, index) => <section className="depth-stop" key={step.id} id={step.id} tabIndex={-1}
@@ -250,10 +302,14 @@ export function HomePage() {
               height={step.image.height} alt={step.image.alt} loading={index ? 'lazy' : 'eager'} data-photo-transition={step.image.id}/>
           </button><figcaption>{step.image.title} · {photographerName(step.image)} 摄</figcaption></figure>
           <p>{step.line}</p>
-          <Link className="depth-action" to={step.href}>{step.action}<ArrowUpRight size={16} aria-hidden="true"/></Link>
+          <DepthActions step={step}/>
+          {index === 0 && <nav className="depth-static-chapters" aria-label="记忆空间章节">
+            {beats.slice(1).map(chapter => <a href={'#' + chapter.id} key={chapter.id}>{chapter.label}</a>)}
+          </nav>}
         </article>
       </section>)}
     </div>
-    {viewing && <PhotoViewer photos={works} initialId={viewing} onClose={() => setViewing(null)}/>}
+    {viewing && works.some(photo => photo.id === viewing) &&
+      <PhotoViewer photos={works} initialId={viewing} historyScope="home-exhibit" onClose={() => setViewing(null)}/>}
   </section>
 }

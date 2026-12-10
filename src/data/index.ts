@@ -1,5 +1,5 @@
 import { mockArchive } from './mock.ts'
-import type { Album, ArchiveData, ArchiveRepository, Photo, PhotographerType, TeacherGroup } from './types.ts'
+import type { Album, ArchiveData, ArchiveRepository, Child, Photo, PhotographerType, TeacherGroup } from './types.ts'
 
 export type { Album, ArchiveData, ArchiveRepository, Child, DocumentaryVideo, Photo, PhotographerType, PhotoStorage, TeacherGroup } from './types.ts'
 export { themes } from './mock.ts'
@@ -21,8 +21,27 @@ export function createArchive(data: ArchiveData) {
   const photos = [...data.photos].sort((a, b) => b.takenAt.localeCompare(a.takenAt))
   const albums = [...data.albums].sort((a, b) => b.date.localeCompare(a.date))
   const children = data.children
-  const getChild = (id: string) => children.find(child => child.id === id)
-  const photosForAlbum = (id: string, type?: PhotographerType) => photos.filter(photo => photo.albumId === id && (!type || photo.photographerType === type))
+  const byAlbum = new Map(albums.map(album => [album.id, album]))
+  const byChild = new Map(children.map(child => [child.id, child]))
+  const byPhoto = new Map(photos.map(photo => [photo.id, photo]))
+  const byDate = new Map<string, Photo[]>()
+  const bySubject = new Map<string, Photo[]>()
+  const byAuthor = new Map<string, Photo[]>()
+  const getChild = (id: string) => byChild.get(id)
+  function group(index: Map<string, Photo[]>, id: string, photo: Photo) {
+    const list = index.get(id)
+    if (list) list.push(photo)
+    else index.set(id, [photo])
+  }
+  for (const photo of photos) {
+    group(byDate, photo.albumId, photo)
+    for (const id of photo.subjectIds) group(bySubject, id, photo)
+    if (photo.photographerType === 'child') group(byAuthor, photo.photographerId, photo)
+  }
+  const photosForAlbum = (id: string, type?: PhotographerType) => {
+    const collection = byDate.get(id) ?? []
+    return type ? collection.filter(photo => photo.photographerType === type) : collection
+  }
 
   function homeExhibits(limit = photos.length) {
     const selected = photos.filter(photo => photo.home)
@@ -52,22 +71,54 @@ export function createArchive(data: ArchiveData) {
 
   return {
     photos, albums, children, getChild,
-    getPhoto: (id: string) => photos.find(photo => photo.id === id),
-    getAlbum: (id: string) => albums.find(album => album.id === id),
+    getPhoto: (id: string) => byPhoto.get(id),
+    getAlbum: (id: string) => byAlbum.get(id),
     photosForAlbum,
     teacherPhotos: (group?: TeacherGroup) => photos.filter(photo => photo.photographerType === 'teacher' && (!group || photo.teacherGroup === group)),
     homeExhibits,
     homePerspectives,
-    futurePhoto: () => photos.find(photo => photo.id === data.futurePhotoId) ?? photos.find(photo => photo.photographerType === 'child' && photo.theme === '天空'),
-    photosForChild: (id: string) => photos.filter(photo => photo.subjectIds.includes(id)).sort((a, b) => a.takenAt.localeCompare(b.takenAt)),
-    photosByChild: (id: string) => photos.filter(photo => photo.photographerType === 'child' && photo.photographerId === id),
-    photographerName: (photo: Photo) => photo.photographerType === 'teacher' ? '周老师' : getChild(photo.photographerId)?.name ?? '未署名',
+    futurePhoto: () => (data.futurePhotoId && byPhoto.get(data.futurePhotoId)) || photos.find(photo => photo.photographerType === 'child' && photo.theme === '天空'),
+    photosForChild: (id: string) => [...(bySubject.get(id) ?? [])].sort((a, b) => a.takenAt.localeCompare(b.takenAt)),
+    photosByChild: (id: string) => byAuthor.get(id) ?? [],
+    photographerName: (photo: Photo) => photo.photographerType === 'teacher' ? photo.photographerLabel || '周老师' : getChild(photo.photographerId)?.name ?? '未署名',
     recentAlbums: (limit = 3) => albums.slice(0, limit),
   }
 }
 
-export const {
-  photos, albums, children, getPhoto, getAlbum, getChild, photosForAlbum,
-  photosForChild, photosByChild, photographerName, recentAlbums, teacherPhotos,
-  homeExhibits, homePerspectives, futurePhoto,
-} = createArchive(mockArchive)
+const configuredEndpoint = import.meta.env?.VITE_PUBLIC_ARCHIVE_URL?.trim()
+export const publicArchiveEndpoint: string | undefined = configuredEndpoint || undefined
+let activeArchive = createArchive(publicArchiveEndpoint ? { photos: [], albums: [], children: [] } : mockArchive)
+export let { photos, albums, children } = activeArchive
+
+export function setPublicArchive(data: ArchiveData) {
+  activeArchive = createArchive(data)
+  photos = activeArchive.photos
+  albums = activeArchive.albums
+  children = activeArchive.children
+}
+
+export const getPhoto = (id: string) => activeArchive.getPhoto(id)
+export const getAlbum = (id: string) => activeArchive.getAlbum(id)
+export const getChild = (id: string): Child | undefined => activeArchive.getChild(id)
+export const photosForAlbum = (id: string, type?: PhotographerType) => activeArchive.photosForAlbum(id, type)
+export const photosForChild = (id: string) => activeArchive.photosForChild(id)
+export const photosByChild = (id: string) => activeArchive.photosByChild(id)
+export const photographerName = (photo: Photo) => activeArchive.photographerName(photo)
+export const recentAlbums = (limit?: number) => activeArchive.recentAlbums(limit)
+export const teacherPhotos = (group?: TeacherGroup) => activeArchive.teacherPhotos(group)
+export const homeExhibits = (limit?: number) => activeArchive.homeExhibits(limit)
+export const homePerspectives = () => activeArchive.homePerspectives()
+export const futurePhoto = () => activeArchive.futurePhoto()
+
+function archivePath(route: string, parameter: string, id: string, params?: URLSearchParams) {
+  const query = new URLSearchParams(params)
+  query.delete(parameter)
+  if (publicArchiveEndpoint) query.set(parameter, id)
+  const path = publicArchiveEndpoint ? `/${route}/` : `/${route}/${encodeURIComponent(id)}`
+  return query.size ? `${path}?${query}` : path
+}
+
+// Stable query URLs for records a CMS publishes after the static Pages build.
+export const archiveAlbumPath = (id: string, params?: URLSearchParams) => archivePath('albums', 'date', id, params)
+export const archiveChildPath = (id: string, params?: URLSearchParams) => archivePath('growth', 'child', id, params)
+export const publicPhotoPath = (id: string) => '/photo/?' + new URLSearchParams({ id })

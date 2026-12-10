@@ -12,7 +12,7 @@ const albums: Album[] = [
 
 const children: Child[] = [
   {
-    id: 'xiaoman', name: '小满', coverId: 'meadow', wish: '想记住每一种野花的名字。',
+    id: 'xiaoman', name: '小满', coverId: 'meadow', wish: '想记住每一种野花的名字。', homeStory: true,
     letter: '长大以后，走路也可以慢一点，好看清草丛里的小东西。',
     entries: [
       { date: '2024-09-22', text: '给身边的小伙伴腾出半级台阶，一起等泡泡飞过来。' },
@@ -42,17 +42,21 @@ const base = import.meta.env?.BASE_URL ?? '/'
 
 function photo({ dimensions: [width, height] = [768, 512], thumbnailWidth, atmosphere, ...shot }: Shot): Photo {
   const src = `${base}photos/${shot.id}.webp`
-  const srcSet = thumbnailWidth ? `${base}exhibit/thumbs/${shot.id}.webp ${thumbnailWidth}w, ${src} ${width}w` : shot.srcSet
+  const preview = `${base}exhibit/thumbs/${shot.id}.webp`
+  const previewWidth = thumbnailWidth ?? 320
+  const srcSet = shot.srcSet ?? `${preview} ${previewWidth}w, ${src} ${width}w`
   const atmosphereSources = atmosphere ? {
     ambientSrc: `${base}exhibit/atmosphere/${shot.id}-ambient.webp`,
     focusSrc: `${base}exhibit/atmosphere/${shot.id}-focus.webp`,
   } : {}
-  return { ...shot, ...atmosphereSources, width, height, src, srcSet, albumId: shot.takenAt }
+  const album = albums.find(row => row.date === shot.takenAt)
+  return { visibility: 'public', publishedAt: `${shot.takenAt}T10:00:00+08:00`,
+    activity: album?.title, ...shot, ...atmosphereSources, width, height, src, srcSet, thumbSrc: preview, albumId: shot.takenAt }
 }
 
 const photos: Photo[] = [
   photo({
-    id: 'prism', atmosphere: true, dimensions: [1024, 1536], thumbnailWidth: 544, takenAt: '2025-06-01',
+    id: 'prism', atmosphere: true, dimensions: [1024, 1536], thumbnailWidth: 544, takenAt: '2025-06-01', publishedAt: '2026-12-10T09:30:00+08:00',
     photographerType: 'teacher', photographerId: 'zhou', subjectIds: [],
     theme: '日常生活', teacherGroup: 'daily', featured: false, home: true, homeRank: 8, title: '把光捧一会儿',
     story: '风把薄布吹得鼓起来。两只手伸过去，阳光透过布面，落在指尖。',
@@ -76,7 +80,7 @@ const photos: Photo[] = [
     story: '小满蹲在一圈小白花中间，听到呼唤就抬头笑起来。风从花丛那头跑过来，吹起了她的头发。', alt: '穿嫩黄色上衣的孩子在小白花间抬头笑起来。',
   }),
   photo({
-    id: 'cosmos', atmosphere: true, thumbnailWidth: 138, takenAt: '2025-06-01', photographerType: 'child', photographerId: 'xiaoman', subjectIds: [],
+    id: 'cosmos', atmosphere: true, thumbnailWidth: 138, takenAt: '2025-06-01', galleryCover: true, photographerType: 'child', photographerId: 'xiaoman', subjectIds: [],
     theme: '花草', featured: true, home: true, homeRank: 5, title: '小花也有一片天',
     story: '我把相机放低了一点，才看到，花瓣里面也有光。', alt: '从低处望向迎着光的粉色波斯菊。',
   }),
@@ -107,19 +111,19 @@ const photos: Photo[] = [
     story: '纸船的船头有一点歪。它还是出发了，我给它拍了第一张航海照片。', alt: '折好的纸船浮在有细小涟漪的水面。',
   }),
   photo({
-    id: 'painting', atmosphere: true, takenAt: '2025-04-19', photographerType: 'teacher', photographerId: 'zhou', creatorId: 'xiaoman', subjectIds: [],
+    id: 'painting', atmosphere: true, takenAt: '2025-04-19', publishedAt: '2026-12-10T08:30:00+08:00', photographerType: 'teacher', photographerId: 'zhou', creatorId: 'xiaoman', subjectIds: [],
     theme: '小小创作', teacherGroup: 'painting', featured: true, home: false, title: '画一个晴天',
     story: '小满给画里的草地添上了太阳。等水彩干透，我们一起把这张晴天留下来。', alt: '窗边的木桌上铺着一幅草地水彩画，旁边放着画笔和颜料。',
   }),
   photo({
-    id: 'cardboard-bus', atmosphere: true, originalSrc: `${base}photos/originals/cardboard-bus.webp`, takenAt: '2025-04-19',
+    id: 'cardboard-bus', atmosphere: true, originalSrc: `${base}photos/originals/cardboard-bus.webp`, takenAt: '2025-04-19', downloadAllowed: true,
     photographerType: 'teacher', photographerId: 'zhou', creatorId: 'amu', subjectIds: [],
     theme: '小小创作', teacherGroup: 'handcraft', featured: true, home: false, title: '红顶小巴士',
     story: '阿木给纸盒剪了几扇小窗，又贴上红纸当车顶。巴士还没开，阳光先坐了进去。',
     alt: '一辆顶着红纸车顶的纸板小巴士停在阳光照亮的木桌上。',
   }),
   photo({
-    id: 'window', atmosphere: true, takenAt: '2025-02-23', photographerType: 'teacher', photographerId: 'zhou', subjectIds: ['xiaoman'],
+    id: 'window', atmosphere: true, takenAt: '2025-02-23', galleryCover: true, photographerType: 'teacher', photographerId: 'zhou', subjectIds: ['xiaoman'],
     theme: '日常生活', teacherGroup: 'daily', featured: true, home: true, title: '再读一页',
     story: '窗边的光刚好照到书页的一角。小满翻得很慢，像给故事里的每一个人都留了说话的时间。', alt: '一个孩子在窗边低头读书。',
   }),
@@ -145,4 +149,10 @@ const photos: Photo[] = [
   }),
 ]
 
-export const mockArchive: ArchiveData = { photos, albums, children, futurePhotoId: 'clouds' }
+export const mockArchive: ArchiveData = {
+  photos,
+  albums: albums.map(album => ({ ...album, visibility: 'public', publishedAt: `${album.date}T12:00:00+08:00` })),
+  children: children.map(child => ({ ...child, visibility: 'public', searchable: true,
+    publishedAt: '2025-06-01T12:00:00+08:00', updatedAt: child.homeStory ? '2026-12-10T09:00:00+08:00' : undefined })),
+  futurePhotoId: 'clouds',
+}

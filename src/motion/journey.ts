@@ -1,11 +1,12 @@
-import { futurePhoto, getPhoto, getAlbum, homeExhibits, homePerspectives, type Photo } from '../data'
+import { albums, archiveAlbumPath, archiveChildPath, children, futurePhoto, getPhoto, homeExhibits, homePerspectives, photos, photosForAlbum, publicArchiveEndpoint, type Photo } from '../data'
 
-const leads = homeExhibits()
-const perspectives = homePerspectives()
-const photo = (id: string) => getPhoto(id) ?? leads[0]
 const light = (background: string, blob1: string, blob2: string) => ({ background, blob1, blob2 })
+export const archiveMoods = {
+  album: light('#242824','#8c6349','#526956'),
+  growth: light('#39372b','#b28c69','#7a8790'),
+}
 
-interface Beat {
+export interface Beat {
   id: string
   label: string
   title: string
@@ -17,32 +18,50 @@ interface Beat {
   mood: ReturnType<typeof light>
   print: readonly [number, number]
   echoAt: readonly [number, number]
-  composition: "left" | "right" | "low" | "sky"
+  composition: 'left' | 'right' | 'low' | 'sky'
   scale?: number
 }
-const date = getAlbum('2024-09-22')
-export const beats = [
-  { id: 'opening', label: '序章', title: '童年有光', line: '风从木廊外吹来。阿木举着红风车，跑进了阳光里。',
-    image: leads[0], echo: photo('prism'), href: '/teacher', action: '进入老师的展厅',
-    mood: light('#101c1d','#645336','#24434a'), print: [.19,.005], echoAt: [.41,-.265], composition:'left' },
-  { id: 'perspectives', label: '两种目光', title: '水面有光', line: '周老师记得雨靴先落进水里。阿木在岸边，看着水纹慢慢散开。',
-    image: perspectives?.teacher ?? photo('stream'), echo: photo('rain-boots'), href: '/teacher', action: '周老师的镜头',
-    mood: light('#142625','#465c46','#86704d'), print: [-.17,.06], echoAt: [.28,-.27], composition:'right', scale:1.06 },
-  { id: 'little-view', label: '小小摄影师', title: '把相机放低一点', line: '纸船的船头有一点歪。它还是出发了，我给它拍了第一张航海照片。',
-    image: perspectives?.child ?? photo('boat'), echo: photo('cosmos'), href: '/young-photographers', action: '小小摄影师',
-    mood: light('#1d2b24','#68744f','#3a6180'), print: [.189,-.065], echoAt: [-.34,.26], composition:'left' },
-  { id: 'memories', label: '时光相册', title: '留在这一天', line: '台阶上还有半级空位。他们挨着坐下，等泡泡飞过来。',
-    image: photo('friends'), echo: photo('bubbles'), href: date ? '/albums/' + date.id : '/albums', action: date ? '打开这一天' : '时光相册',
-    mood: light('#242824','#8c6349','#526956'), print: [-.19,-.055], echoAt: [.33,-.30], composition:'right' },
-  { id: 'growth-moments', label: '成长小册', title: '慢慢长大', line: '想记住每一种野花的名字。——小满',
-    image: photo('window'), echo: photo('meadow'), href: '/growth/xiaoman', action: '翻开小满的成长小册',
-    mood: light('#39372b','#b28c69','#7a8790'), print: [.11,-.11], echoAt: [.41,.17], composition:'low' },
-  { id: 'future', label: '写给未来', title: '再抬一次头吧。', line: '小时候等过的那朵云，也许正经过另一片天空。',
-    image: futurePhoto() ?? photo('clouds'), echo: photo('kite'), href: '/albums/' + (futurePhoto() ?? photo('clouds')).albumId, action: '打开拍云的那一天',
-    mood: light('#395365','#adbdcb','#9b87a2'), print: [.167,-.035], echoAt: [.42,-.325], composition:'sky', scale:1.16 },
-] as readonly Beat[]
 
-export const moods = beats.map(beat => beat.mood)
+export function buildJourney(): readonly Beat[] {
+  const leads = homeExhibits(8)
+  const opening = leads[0]
+  if (!opening) return []
+  const perspectives = homePerspectives()
+  const demo = !publicArchiveEndpoint
+  const sample = (id: string) => demo ? getPhoto(id) : undefined
+  const teacher = perspectives?.teacher ?? sample('stream') ?? photos.find(photo => photo.photographerType === 'teacher') ?? opening
+  const childPhoto = perspectives?.child ?? sample('boat') ?? photos.find(photo => photo.photographerType === 'child') ?? opening
+  const book = children.find(child => child.homeStory) ?? children[0]
+  const date = demo ? albums.find(album => album.id === '2024-09-22') : albums.find(album => album.homeStory) ?? albums[0]
+  const dayPhotos = date ? photosForAlbum(date.id) : []
+  const memory = sample('friends') ?? (date && getPhoto(date.coverId)) ?? dayPhotos[0] ?? opening
+  const growth = sample('window') ?? (book && getPhoto(book.coverId)) ?? teacher
+  const future = futurePhoto() ?? childPhoto
+  const line = (sampleText: string, text: string) => demo ? sampleText : text
+  const caption = (sampleTitle: string, image: Photo) => demo ? sampleTitle : image.title
+  return [
+    { id: 'opening', label: '序章', title: '童年有光', line: line('风从木廊外吹来。阿木举着红风车，跑进了阳光里。', opening.story),
+      image: opening, echo: sample('prism') ?? leads[1] ?? opening, href: '/teacher', action: '进入老师的展厅',
+      mood: light('#101c1d','#645336','#24434a'), print: [.19,.005], echoAt: [.41,-.265], composition:'left' },
+    { id: 'perspectives', label: '两种目光', title: caption('水面有光', teacher), line: line('周老师记得雨靴先落进水里。阿木在岸边，看着水纹慢慢散开。', teacher.story),
+      image: teacher, echo: sample('rain-boots') ?? leads[2] ?? opening, href: '/teacher', action: '周老师的镜头',
+      mood: light('#142625','#465c46','#86704d'), print: [-.17,.06], echoAt: [.28,-.27], composition:'right', scale:1.06 },
+    { id: 'little-view', label: '小小摄影师', title: caption('把相机放低一点', childPhoto), line: line('纸船的船头有一点歪。它还是出发了，我给它拍了第一张航海照片。', childPhoto.story),
+      image: childPhoto, echo: sample('cosmos') ?? leads[3] ?? teacher, href: '/young-photographers', action: '小小摄影师',
+      mood: light('#1d2b24','#68744f','#3a6180'), print: [.189,-.065], echoAt: [-.34,.26], composition:'left' },
+    { id: 'memories', label: '时光相册', title: line('留在这一天', date?.title ?? '留在这一天'), line: line('台阶上还有半级空位。他们挨着坐下，等泡泡飞过来。', date?.story ?? memory.story),
+      image: memory, echo: sample('bubbles') ?? dayPhotos[1] ?? opening, href: date ? archiveAlbumPath(date.id) : '/albums', action: date ? '打开这一天' : '时光相册',
+      mood: archiveMoods.album, print: [-.19,-.055], echoAt: [.33,-.30], composition:'right' },
+    { id: 'growth-moments', label: '成长小册', title: '慢慢长大', line: book?.wish ? `${book.wish}——${book.name}` : growth.story,
+      image: growth, echo: sample('meadow') ?? leads[4] ?? childPhoto, href: book ? archiveChildPath(book.id) : '/growth',
+      action: book ? `翻开${book.name}的成长小册` : '打开成长小册',
+      mood: archiveMoods.growth, print: [.11,-.11], echoAt: [.41,.17], composition:'low' },
+    { id: 'future', label: '写给未来', title: '再抬一次头吧。', line: '小时候等过的那朵云，也许正经过另一片天空。',
+      image: future, echo: sample('kite') ?? leads[5] ?? growth, href: archiveAlbumPath(future.albumId), action: demo ? '打开拍云的那一天' : '打开这一天',
+      mood: light('#395365','#adbdcb','#9b87a2'), print: [.167,-.035], echoAt: [.42,-.325], composition:'sky', scale:1.16 },
+  ]
+}
+
 export const galleryOptics = {
   speeds: [1.28, .78, 1.16, .83, 1.22, .91],
   desktopSettle: .42, mobileSettle: .24, flipTime: .61, flipEase: 'power3.inOut',

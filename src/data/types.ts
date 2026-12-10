@@ -1,6 +1,12 @@
 export type PhotographerType = 'teacher' | 'child'
 export type TeacherGroup = 'daily' | 'activity' | 'portrait' | 'painting' | 'handcraft'
 
+export interface Publication {
+  visibility?: 'public' | 'private' | 'draft'
+  publishedAt?: string
+  updatedAt?: string
+}
+
 export interface DocumentaryVideo {
   src: string
   poster?: string
@@ -8,10 +14,11 @@ export interface DocumentaryVideo {
   captions?: { src: string; srcLang: string; label: string }
 }
 
-export interface Photo {
+export interface Photo extends Publication {
   id: string
   src: string
   originalSrc?: string
+  thumbSrc?: string
   /** 响应式副本使用原生 srcset 格式，展示组件按容器提供 sizes。 */
   srcSet?: string
   /** 作者为沉浸式开场指定的取景中心（百分比）。未指定时展示完整原幅。 */
@@ -25,9 +32,15 @@ export interface Photo {
   takenAt: string
   photographerType: PhotographerType
   photographerId: string
+  photographerLabel?: string
   creatorId?: string
   subjectIds: string[]
   theme: string
+  themes?: string[]
+  activity?: string
+  category?: string
+  galleryCover?: boolean
+  downloadAllowed?: boolean
   teacherGroup?: TeacherGroup
   albumId: string
   featured: boolean
@@ -39,7 +52,7 @@ export interface Photo {
   alt: string
 }
 
-export interface Album {
+export interface Album extends Publication {
   id: string
   date: string
   title: string
@@ -48,13 +61,15 @@ export interface Album {
   homeStory?: boolean
 }
 
-export interface Child {
+export interface Child extends Publication {
   id: string
   name: string
+  searchable?: boolean
   coverId: string
   wish: string
   letter: string
-  entries: { date: string; text: string }[]
+  entries: (Publication & { date: string; text: string })[]
+  homeStory?: boolean
 }
 
 export interface ArchiveData {

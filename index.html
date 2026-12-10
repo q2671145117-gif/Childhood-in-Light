@@ -17,6 +17,7 @@
     </style>
     <script>
       (() => {
+        if (document.documentElement.hasAttribute('data-public-catalog')) return
         const base = '%BASE_URL%'
         if (location.pathname.replace(/\/$/, '') !== base.replace(/\/$/, '') || location.hash) return
         const find = path => base + path

@@ -22,16 +22,35 @@ h1,h2,h3,p,figure {margin:0}
 #top-edge {position:absolute;top:0;left:0;height:24px;width:1px;pointer-events:none}
 .brand {display:inline-flex;align-items:center;gap:10px;min-height:44px;font-size:17px;letter-spacing:.12em;font-weight:650;white-space:nowrap}
 .folio-mark {width:29px;height:29px;flex:none}
-.masthead {position:fixed;z-index:20;left:clamp(18px,3.8vw,78px);right:clamp(18px,3.8vw,78px);top:clamp(14px,2.8vh,33px);display:flex;justify-content:space-between;align-items:center;pointer-events:none;color:#252823}
+.masthead {position:fixed;z-index:20;left:max(clamp(18px,3.8vw,78px),env(safe-area-inset-left));right:max(clamp(18px,3.8vw,78px),env(safe-area-inset-right));top:max(clamp(14px,2.8vh,33px),env(safe-area-inset-top));display:flex;justify-content:space-between;align-items:center;gap:clamp(10px,2vw,40px);pointer-events:none;color:#252823}
 .masthead>* {pointer-events:auto}
 .masthead .brand {padding:0 11px 0 8px;margin-left:-8px}
 .masthead[data-dark="true"] {color:#fffaf0}
-.masthead[data-dark="true"] :is(.brand,.directory-toggle) {text-shadow:0 1px 6px #171811,0 0 17px #17181180}
+.masthead[data-dark="true"] :is(.brand,.directory-toggle,.quick-navigation,.masthead-tools) {text-shadow:0 1px 6px #171811,0 0 17px #17181180}
+.quick-navigation,.masthead-tools {display:flex;align-items:center;gap:clamp(2px,.52vw,10px);min-block-size:44px}
+.quick-navigation {margin-inline:auto}
+.quick-navigation :is(a,button),.masthead-tools>a {
+  position:relative;display:inline-flex;align-items:center;justify-content:center;min-block-size:44px;gap:6px;
+  padding-inline:clamp(8px,1vw,18px);color:inherit;font-size:13px;white-space:nowrap;text-shadow:inherit;
+}
+.quick-navigation button {border:0;background:transparent}
+.quick-navigation [aria-current],.masthead-tools [aria-current] {font-weight:650}
+.quick-navigation :is(a,button):is([aria-current],:hover)::after,.masthead-tools>a:is([aria-current],:hover)::after {
+  content:"";position:absolute;inset-inline:clamp(8px,1vw,18px);inset-block-end:8px;height:1px;background:currentColor;
+}
+.masthead[data-dark="true"] :is(.quick-navigation,.masthead-tools) [aria-current] {color:#ffdaaa}
+.quick-rooms {position:relative}
+.quick-room-links:not([hidden]) {display:grid}
+.quick-room-links {
+  position:absolute;inset-block-start:calc(100% + 5px);inset-inline-start:0;min-inline-size:170px;padding:5px 9px;
+  color:#fff6e7;background:#222e29;border:1px solid #e9d6b32b;border-radius:4px;box-shadow:0 10px 26px #111a1640;text-shadow:none;
+}
+.quick-room-links a {justify-content:space-between;gap:17px}
+.masthead-search svg {flex:none}
 .directory-toggle,.directory-top button {display:flex;align-items:center;gap:14px;min-height:44px;font-weight:550;letter-spacing:.07em;font-size:12px;padding:0 12px;border:0;background:none}
-.directory-toggle {margin-right:-12px}
 .directory-toggle i {width:24px;height:10px;border-block:1.5px solid;display:block}
-.masthead :is(.brand,.directory-toggle) {border-radius:3px;transition:background-color .25s,color .25s}
-.masthead[data-travelling="true"] :is(.brand,.directory-toggle) {background:#20241ff5;color:#fff9ee;text-shadow:none}
+.masthead :is(.brand,.directory-toggle,.quick-navigation,.masthead-tools) {border-radius:3px;transition:background-color .25s,color .25s}
+.masthead[data-travelling="true"] :is(.brand,.quick-navigation,.masthead-tools) {background:#20241ff5;color:#fff9ee;text-shadow:none}
 .site-directory {position:fixed;inset:0;width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;border:0;color:#fff7e4;background:#1a201d;padding:0;overflow:auto}
 .site-directory::backdrop {background:#151715}
 .site-directory[open] {animation:directory-enter .24s var(--motion-ease)}
@@ -40,13 +59,16 @@ h1,h2,h3,p,figure {margin:0}
 .directory-air span {position:absolute;inset:-3%;background:var(--directory-light) 65% 46% / cover;opacity:0;transform:scale(1.08);transition:opacity .52s var(--motion-ease),transform .9s var(--motion-ease);mask-image:radial-gradient(ellipse 69% 65% at 73% 51%,#000,transparent)}
 .directory-air span[data-current="true"] {opacity:.36;transform:scale(1)}
 .directory-top,.directory-spread {position:relative}
-.directory-top {height:clamp(74px,10vh,110px);margin-inline:clamp(18px,3.8vw,78px);display:flex;align-items:center;justify-content:space-between}
+.directory-top {height:clamp(74px,10vh,110px);margin-inline:clamp(18px,3.8vw,78px);padding-top:env(safe-area-inset-top);display:flex;align-items:center;justify-content:space-between}
 .directory-top button {color:inherit;padding-right:0}
 .directory-spread {min-height:calc(90svh - 30px);display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:8vw;padding:4vh 9vw 9vh}
-.directory-spread nav {display:flex;flex-direction:column;align-items:stretch}
-.directory-spread nav a {color:#f5f1e6;display:flex;align-items:center;justify-content:space-between;min-height:58px;padding:clamp(8px,1.3vh,18px) 0;border-bottom:1px solid #ffffff36;font-size:clamp(24px,2.7vw,51px);line-height:1.28;font-weight:440;letter-spacing:.02em}
-.directory-spread nav a svg {opacity:0;transition:opacity .2s}
-.directory-spread nav :is(a:focus-visible,a:hover,a[aria-current="page"]) svg {opacity:1}
+#main-nav {display:flex;flex-direction:column;align-items:stretch}
+#main-nav a {color:#f5f1e6;display:flex;align-items:center;justify-content:space-between;min-height:58px;padding:clamp(8px,1.3vh,18px) 0;border-bottom:1px solid #ffffff36;font-size:clamp(24px,2.7vw,51px);line-height:1.28;font-weight:440;letter-spacing:.02em}
+#main-nav a svg {opacity:0;transition:opacity .2s}
+#main-nav :is(a:focus-visible,a:hover,a[aria-current="page"]) svg {opacity:1}
+.directory-tools {display:flex;align-items:center;flex-wrap:wrap;gap:0 22px;margin-block-start:9px}
+.directory-tools a {min-height:44px;display:inline-flex;align-items:center;gap:8px;color:#ebddc5;font-size:14px;text-underline-offset:.4em}
+.directory-tools :is(a:hover,a[aria-current]) {color:#ffdaaa;text-decoration:underline}
 .directory-print {align-self:center;animation:directory-print-in .26s ease}
 .directory-print img {width:100%;max-height:56svh;object-fit:contain;object-position:left center}
 .directory-print figcaption {display:flex;justify-content:space-between;gap:10px;margin-top:12px;color:#eee9df;font-size:12px}
@@ -55,8 +77,8 @@ h1,h2,h3,p,figure {margin:0}
 .directory-image {position:relative;width:fit-content}
 .directory-image i {position:absolute;inset:0;background:var(--directory-focus) center / 100% 100%;pointer-events:none;animation:directory-focus .48s ease-out both}
 @keyframes directory-focus {from {opacity:.8} to {opacity:0}}
-.directory-spread nav a {transition:padding-inline .26s var(--motion-ease),border-color .26s,color .26s}
-.directory-spread nav a:hover {padding-inline:8px;border-color:#eeb088;color:#ffe4cb}
+#main-nav a {transition:padding-inline .26s var(--motion-ease),border-color .26s,color .26s}
+#main-nav a:hover {padding-inline:8px;border-color:#eeb088;color:#ffe4cb}
 .directory-toggle i {position:relative;overflow:hidden}
 .directory-toggle i::before {content:"";position:absolute;top:3px;left:0;width:100%;height:1px;background:currentColor;transform:translateX(-104%);transition:transform .26s var(--motion-ease)}
 .directory-toggle:hover i::before,.directory-toggle[aria-expanded="true"] i::before {transform:translateX(0)}
@@ -69,14 +91,19 @@ h1,h2,h3,p,figure {margin:0}
 .site-footer button {display:flex;align-items:center;gap:8px;min-height:44px;border:0;background:none}
 .missing {padding:140px 0;min-height:65vh}
 .missing a {display:inline-block;margin-top:25px}
+@media (max-width:880px),(hover:none) and (max-width:1000px) {
+  .quick-navigation,.masthead-tools .masthead-updates,.masthead-search span {display:none}
+  .masthead-tools {gap:2px}
+  .masthead-tools>.masthead-search {min-width:44px;padding:0}
+}
 @media(max-width:650px) {
   :root {--site-header-offset:63px}
   .brand {gap:7px;font-size:15px}
   .folio-mark {width:24px;height:24px}
   .directory-toggle {gap:9px}
   .directory-toggle i {width:19px}
-  .directory-spread {grid-template-columns:1fr;align-content:start;padding:5vh 8vw 6vh;gap:28px}
-  .directory-spread nav a {min-height:52px;font-size:25px}
+  .directory-spread {grid-template-columns:1fr;align-content:start;padding:5vh 8vw max(6vh,env(safe-area-inset-bottom));gap:23px}
+  #main-nav a {min-height:52px;font-size:25px}
   .directory-print {display:none}
   .site-footer {flex-wrap:wrap;row-gap:0;padding-block:15px}
   .site-footer>span {order:3;flex-basis:100%;font-size:10px}

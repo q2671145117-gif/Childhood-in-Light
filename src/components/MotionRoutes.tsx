@@ -18,6 +18,12 @@ function entryKey({ key, pathname, search, hash }: Location) {
   return key + ':' + pathname + search + hash
 }
 
+function routeKey({ pathname, search }: Location) {
+  const path = pathname.replace(/\/$/, '')
+  const parameter = path === '/albums' ? 'date' : path === '/growth' ? 'child' : path === '/photo' ? 'id' : ''
+  return parameter ? `${path}:${new URLSearchParams(search).get(parameter) ?? ''}` : path
+}
+
 export function MotionRoutes({ children }: { children: ReactNode }) {
   const location = useLocation()
   const action = useNavigationType()
@@ -61,7 +67,7 @@ export function MotionRoutes({ children }: { children: ReactNode }) {
     if (prior === current) return
     previousLocation.current = current
 
-    const pathChanged = prior !== null && prior.pathname !== current.pathname
+    const pathChanged = prior !== null && routeKey(prior) !== routeKey(current)
     const hashChanged = prior?.hash !== current.hash
     const queryChanged = prior !== null && prior.search !== current.search
     if (pathChanged && !canCaptureView() && allowsMotion() && !document.hidden) {
@@ -108,7 +114,7 @@ export function MotionRoutes({ children }: { children: ReactNode }) {
     }
 
     const next = { location, action }
-    if (old.pathname === location.pathname || !canCaptureView()) {
+    if (routeKey(old) === routeKey(location) || !canCaptureView()) {
       setDisplayed(next)
       return
     }
