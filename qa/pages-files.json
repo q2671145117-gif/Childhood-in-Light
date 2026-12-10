@@ -1,5 +1,5 @@
 {
-  "commit": "cd9d67dd8ba0cd1ce1695421309030c729e5fbf2",
+  "commit": "c988bc8f4e11cfcdce5a5a446ac7dc303c099f01",
   "total": 78,
   "files": [
     {
@@ -7,49 +7,42 @@
       "url": "https://q2671145117-gif.github.io/Childhood-in-Light/404.html",
       "http": 200,
       "bytes": 3290,
-      "sha256": "d8e661f49a132b72995603b52837f33075f1e571e3d80fa945fbcab810be6e1a"
+      "sha256": "e9caa97954aa33f9f50de36b67ca724c8e600b3cca2e86689b4162a8c70d78cf"
     },
     {
       "file": "albums/2024-09-22/index.html",
       "url": "https://q2671145117-gif.github.io/Childhood-in-Light/albums/2024-09-22/",
       "http": 200,
       "bytes": 3290,
-      "sha256": "d8e661f49a132b72995603b52837f33075f1e571e3d80fa945fbcab810be6e1a"
+      "sha256": "e9caa97954aa33f9f50de36b67ca724c8e600b3cca2e86689b4162a8c70d78cf"
     },
     {
       "file": "albums/2025-02-23/index.html",
       "url": "https://q2671145117-gif.github.io/Childhood-in-Light/albums/2025-02-23/",
       "http": 200,
       "bytes": 3290,
-      "sha256": "d8e661f49a132b72995603b52837f33075f1e571e3d80fa945fbcab810be6e1a"
+      "sha256": "e9caa97954aa33f9f50de36b67ca724c8e600b3cca2e86689b4162a8c70d78cf"
     },
     {
       "file": "albums/2025-04-19/index.html",
       "url": "https://q2671145117-gif.github.io/Childhood-in-Light/albums/2025-04-19/",
       "http": 200,
       "bytes": 3290,
-      "sha256": "d8e661f49a132b72995603b52837f33075f1e571e3d80fa945fbcab810be6e1a"
+      "sha256": "e9caa97954aa33f9f50de36b67ca724c8e600b3cca2e86689b4162a8c70d78cf"
     },
     {
       "file": "albums/2025-06-01/index.html",
       "url": "https://q2671145117-gif.github.io/Childhood-in-Light/albums/2025-06-01/",
       "http": 200,
       "bytes": 3290,
-      "sha256": "d8e661f49a132b72995603b52837f33075f1e571e3d80fa945fbcab810be6e1a"
+      "sha256": "e9caa97954aa33f9f50de36b67ca724c8e600b3cca2e86689b4162a8c70d78cf"
     },
     {
       "file": "albums/index.html",
       "url": "https://q2671145117-gif.github.io/Childhood-in-Light/albums/",
       "http": 200,
       "bytes": 3290,
-      "sha256": "d8e661f49a132b72995603b52837f33075f1e571e3d80fa945fbcab810be6e1a"
-    },
-    {
-      "file": "assets/index-C9R51WMt.js",
-      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/assets/index-C9R51WMt.js",
-      "http": 200,
-      "bytes": 483531,
-      "sha256": "388fa3b1545b61a73f579e586b88862392a78fd61020c7fa259dd782aca2e98c"
+      "sha256": "e9caa97954aa33f9f50de36b67ca724c8e600b3cca2e86689b4162a8c70d78cf"
     },
     {
       "file": "assets/index-Dncwr3Ci.css",
@@ -59,11 +52,18 @@
       "sha256": "5c1747cb245d7f3f3c37f51e405242d082dcb18ae30145d65ae9dd47bd0d13c6"
     },
     {
-      "file": "assets/renderer-jqb69Vkv.js",
-      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/assets/renderer-jqb69Vkv.js",
+      "file": "assets/index-nl4Q10lS.js",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/assets/index-nl4Q10lS.js",
+      "http": 200,
+      "bytes": 483578,
+      "sha256": "55eb0367231ffbda099a18bca26cb3c31921b6a1901bb2895e9b36f547dc8cd1"
+    },
+    {
+      "file": "assets/renderer-CjlJbZhZ.js",
+      "url": "https://q2671145117-gif.github.io/Childhood-in-Light/assets/renderer-CjlJbZhZ.js",
       "http": 200,
       "bytes": 492032,
-      "sha256": "d0242847ebe2bd0e3e5e987be344146da659fa10986972a7c697a9b5cfec2dce"
+      "sha256": "25ed90ffc45bde79ba380e36d4b72dfcc5cbac9127adcbfb0c82847e9df40c99"
     },
     {
       "file": "exhibit/atmosphere/boat-ambient.webp",
@@ -357,28 +357,28 @@
       "url": "https://q2671145117-gif.github.io/Childhood-in-Light/growth/amu/",
       "http": 200,
       "bytes": 3290,
-      "sha256": "d8e661f49a132b72995603b52837f33075f1e571e3d80fa945fbcab810be6e1a"
+      "sha256": "e9caa97954aa33f9f50de36b67ca724c8e600b3cca2e86689b4162a8c70d78cf"
     },
     {
       "file": "growth/index.html",
       "url": "https://q2671145117-gif.github.io/Childhood-in-Light/growth/",
       "http": 200,
       "bytes": 3290,
-      "sha256": "d8e661f49a132b72995603b52837f33075f1e571e3d80fa945fbcab810be6e1a"
+      "sha256": "e9caa97954aa33f9f50de36b67ca724c8e600b3cca2e86689b4162a8c70d78cf"
     },
     {
       "file": "growth/xiaoman/index.html",
       "url": "https://q2671145117-gif.github.io/Childhood-in-Light/growth/xiaoman/",
       "http": 200,
       "bytes": 3290,
-      "sha256": "d8e661f49a132b72995603b52837f33075f1e571e3d80fa945fbcab810be6e1a"
+      "sha256": "e9caa97954aa33f9f50de36b67ca724c8e600b3cca2e86689b4162a8c70d78cf"
     },
     {
       "file": "index.html",
       "url": "https://q2671145117-gif.github.io/Childhood-in-Light/",
       "http": 200,
       "bytes": 3290,
-      "sha256": "d8e661f49a132b72995603b52837f33075f1e571e3d80fa945fbcab810be6e1a"
+      "sha256": "e9caa97954aa33f9f50de36b67ca724c8e600b3cca2e86689b4162a8c70d78cf"
     },
     {
       "file": "licenses/atmospheric-depth-gallery.txt",
@@ -539,14 +539,14 @@
       "url": "https://q2671145117-gif.github.io/Childhood-in-Light/teacher/",
       "http": 200,
       "bytes": 3290,
-      "sha256": "d8e661f49a132b72995603b52837f33075f1e571e3d80fa945fbcab810be6e1a"
+      "sha256": "e9caa97954aa33f9f50de36b67ca724c8e600b3cca2e86689b4162a8c70d78cf"
     },
     {
       "file": "young-photographers/index.html",
       "url": "https://q2671145117-gif.github.io/Childhood-in-Light/young-photographers/",
       "http": 200,
       "bytes": 3290,
-      "sha256": "d8e661f49a132b72995603b52837f33075f1e571e3d80fa945fbcab810be6e1a"
+      "sha256": "e9caa97954aa33f9f50de36b67ca724c8e600b3cca2e86689b4162a8c70d78cf"
     }
   ]
 }
