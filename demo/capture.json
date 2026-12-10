@@ -1,0 +1,242 @@
+{
+  "desktop": {
+    "seconds": 57.666667,
+    "width": 1920,
+    "height": 1080,
+    "bytes": 12887162,
+    "sha256": "50f6bb3e514f1961fb57d2dac489aa6bcfd018ce53174423677ca01c4d190d8d",
+    "gesture": "CDP native wheel",
+    "chapters": [
+      {
+        "id": "opening",
+        "title": "木廊下的风",
+        "s": 0.527
+      },
+      {
+        "id": "portrait",
+        "title": "换到竖幅日常作品",
+        "s": 3.685
+      },
+      {
+        "id": "open-photo",
+        "title": "从作品进入看图",
+        "s": 5.773
+      },
+      {
+        "id": "fullscreen",
+        "title": "原生全屏",
+        "s": 7.401
+      },
+      {
+        "id": "next-photo",
+        "title": "键盘切换下一幅",
+        "s": 9.376
+      },
+      {
+        "id": "return-photo",
+        "title": "回到同一个展映位置",
+        "s": 11.687
+      },
+      {
+        "id": "release",
+        "title": "开场随滚动退入远处",
+        "s": 14.802
+      },
+      {
+        "id": "perspectives",
+        "title": "两种目光相遇",
+        "s": 17.157
+      },
+      {
+        "id": "progress",
+        "title": "跟随照片换景",
+        "s": 21.229
+      },
+      {
+        "id": "reverse",
+        "title": "向上滚动，回到上一构图",
+        "s": 23.98
+      },
+      {
+        "id": "dates",
+        "title": "走进拍摄日",
+        "s": 27.162
+      },
+      {
+        "id": "day-album",
+        "title": "查看同一天的完整照片",
+        "s": 29.194
+      },
+      {
+        "id": "day-detail",
+        "title": "日期相册里的作品",
+        "s": 31.674
+      },
+      {
+        "id": "back",
+        "title": "后退，接着原来的位置观看",
+        "s": 33.393
+      },
+      {
+        "id": "child-book",
+        "title": "打开这张照片关联的成长小册",
+        "s": 35.29
+      },
+      {
+        "id": "growth-story",
+        "title": "照片旁的成长故事",
+        "s": 37.923
+      },
+      {
+        "id": "approach-future",
+        "title": "来信进入视野",
+        "s": 40.826
+      },
+      {
+        "id": "future",
+        "title": "写给未来",
+        "s": 43.653
+      },
+      {
+        "id": "end",
+        "title": "全片终章",
+        "s": 47.351
+      },
+      {
+        "id": "menu",
+        "title": "展开摄影展目录",
+        "s": 48.65
+      },
+      {
+        "id": "collection",
+        "title": "走进周老师的镜头",
+        "s": 50.63
+      },
+      {
+        "id": "collection-browse",
+        "title": "浏览作品与署名",
+        "s": 53.657
+      },
+      {
+        "id": "encore",
+        "title": "来信的最后一句",
+        "s": 56.197
+      }
+    ]
+  },
+  "mobile": {
+    "seconds": 52.5,
+    "width": 390,
+    "height": 844,
+    "bytes": 2825326,
+    "sha256": "c9e9f3d62cf1e70c71ffbd1c746cbd1120a50a2628070854c28b40f187077f47",
+    "gesture": "CDP native touch drag",
+    "chapters": [
+      {
+        "id": "opening",
+        "title": "木廊下的风",
+        "s": 0.426
+      },
+      {
+        "id": "portrait",
+        "title": "换到竖幅日常作品",
+        "s": 3.076
+      },
+      {
+        "id": "open-photo",
+        "title": "从作品进入看图",
+        "s": 4.935
+      },
+      {
+        "id": "fullscreen",
+        "title": "原生全屏",
+        "s": 6.525
+      },
+      {
+        "id": "next-photo",
+        "title": "在全屏中横向滑动换片",
+        "s": 9.077
+      },
+      {
+        "id": "return-photo",
+        "title": "回到同一个展映位置",
+        "s": 10.95
+      },
+      {
+        "id": "release",
+        "title": "开场随滚动退入远处",
+        "s": 14.291
+      },
+      {
+        "id": "perspectives",
+        "title": "两种目光相遇",
+        "s": 16.707
+      },
+      {
+        "id": "progress",
+        "title": "跟随照片换景",
+        "s": 20.673
+      },
+      {
+        "id": "reverse",
+        "title": "向上滚动，回到上一构图",
+        "s": 23.857
+      },
+      {
+        "id": "dates",
+        "title": "走进拍摄日",
+        "s": 27.375
+      },
+      {
+        "id": "day-album",
+        "title": "查看同一天的完整照片",
+        "s": 29.432
+      },
+      {
+        "id": "day-detail",
+        "title": "日期相册里的作品",
+        "s": 31.977
+      },
+      {
+        "id": "back",
+        "title": "后退，接着原来的位置观看",
+        "s": 33.607
+      },
+      {
+        "id": "approach-future",
+        "title": "来信进入视野",
+        "s": 36.162
+      },
+      {
+        "id": "future",
+        "title": "写给未来",
+        "s": 38.681
+      },
+      {
+        "id": "end",
+        "title": "全片终章",
+        "s": 41.727
+      },
+      {
+        "id": "menu",
+        "title": "展开手机导航",
+        "s": 43.148
+      },
+      {
+        "id": "collection",
+        "title": "走进小小摄影师",
+        "s": 45.179
+      },
+      {
+        "id": "collection-browse",
+        "title": "浏览作品与署名",
+        "s": 48.375
+      },
+      {
+        "id": "encore",
+        "title": "来信的最后一句",
+        "s": 51.032
+      }
+    ]
+  }
+}
