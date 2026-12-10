@@ -143,6 +143,9 @@ function Viewer({ photos, initialId, onClose, historyScope }: PhotoViewerProps) 
 
   useEffect(() => {
     if (standalone) return
+    // The routed view can trail an already-completed browser Back by one frame.
+    // Never let an older viewer render replace the history entry the browser just reached.
+    if ((window.history.state?.key ?? 'default') !== location.key) return
     if (!entryPushed.current || ownsCurrentEntry && existingEntry.photoId !== photo.id) {
       entryPushed.current = true
       const { pathname, search, hash } = location
