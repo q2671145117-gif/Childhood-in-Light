@@ -1,3 +1,5 @@
+import {PagePrints} from '../components/PagePresentation'
+import {pageSettings} from '../data'
 import { useDeferredValue, useMemo, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowUpRight, ChevronLeft, ChevronRight, Search, X } from 'lucide-react'
@@ -122,10 +124,11 @@ export function UpdatesPage() {
   const { page, go } = useResultWindow()
   const recentPhotos = useMemo(() => photos.filter(photo => photo.publishedAt && Number.isFinite(Date.parse(photo.publishedAt))).sort(byPublication), [photos])
   const recentAlbums = useMemo(() => albums.filter(album => album.publishedAt && Number.isFinite(Date.parse(album.publishedAt))).sort(byPublication), [albums])
+  const config=pageSettings.updates
   const albumPage = page('albums', recentAlbums.length)
   const photoPage = page('photos', recentPhotos.length)
-  return <section className="lookup-room"><div className="page-wrap lookup-inner">
-    <header><h1>最近更新</h1><p>按发布时间排列。补传的照片仍收录在原拍摄日。{!publicArchiveEndpoint && '此处为虚构的发布记录。'}</p></header>
+  return <section className="lookup-room" style={config?.ambient?{background:config.ambient}:undefined}><div className="page-wrap lookup-inner">
+    <header><h1>{config?.title || '最近更新'}</h1><p>{config?.intro || '按发布时间排列。补传的照片仍收录在原拍摄日。'}{!publicArchiveEndpoint && '此处为虚构的发布记录。'}</p></header><PagePrints page="updates"/>
     <div className="updates-layout">
       <section className="find-group" aria-labelledby="updates-albums"><header><h2 id="updates-albums">新发布的相册</h2><Link to="/albums?view=calendar">查看日历 <ArrowUpRight size={15}/></Link></header>
         {!recentAlbums.length && <p className="find-message">还没有发布相册。</p>}

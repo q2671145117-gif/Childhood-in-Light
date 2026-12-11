@@ -1,0 +1,65 @@
+.cms-main-studio {
+  width: 100%;
+  max-width: none;
+  padding: 16px clamp(10px, 1.5vw, 24px) 26px;
+}
+.cms-main-studio .cms-page-heading {
+  margin-bottom: 12px;
+}
+.cms-dash-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 15px;
+}
+.cms-dash-grid .cms-panel {
+  margin: 0;
+}
+.cms-metrics.cms-stats {
+  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+}
+.cms-panel h2 > svg {
+  vertical-align: -2px;
+  color: #456650;
+}
+.cms-capacity > strong {
+  font-size: 1.55rem;
+  font-variant-numeric: tabular-nums;
+}
+.cms-capacity progress {
+  width: 100%;
+  height: 8px;
+  display: block;
+  margin: 0.9rem 0;
+  accent-color: #56755f;
+}
+.cms-storage-list > div,
+.cms-dash-chapters li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid #dce3da;
+}
+.cms-storage-list dd {
+  margin: 0;
+}
+.cms-dash-chapters {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.cms-shell .cms-budget {
+  display: flex;
+  align-items: end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.cms-budget small {
+  width: 100%;
+}
+@media (max-width: 960px) {
+  .cms-dash-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

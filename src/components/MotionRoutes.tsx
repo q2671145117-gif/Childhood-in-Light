@@ -11,6 +11,17 @@ export function revealAnchor(id: string) {
   if (target.tabIndex < 0 && !target.hasAttribute('tabindex')) target.tabIndex = -1
   target.scrollIntoView({ behavior: 'instant' })
   target.focus({ preventScroll: true })
+  if (target.classList.contains('depth-stop')) {
+    // The route mounts before the responsive camera's first ScrollTrigger refresh.
+    // Align the focused fragment again after the new scene length has settled.
+    const align = () => {
+      if (target.isConnected && document.activeElement === target && location.hash === '#' + id &&
+          target.closest('.depth-journey[data-scroll-profile]') && Math.abs(target.getBoundingClientRect().top) > 2) {
+        target.scrollIntoView({behavior:'instant'})
+      }
+    }
+    requestAnimationFrame(() => requestAnimationFrame(align))
+  }
   return true
 }
 

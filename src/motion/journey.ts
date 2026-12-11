@@ -1,5 +1,7 @@
-import * as catalog from '../data'
-import { archiveAlbumPath, archiveChildPath, type createArchive, type Photo } from '../data'
+import * as catalog from '../data/index.ts'
+import { mockArchive } from '../data/mock.ts'
+import type { ChapterId, HomeChapter } from '../data/chapters.ts'
+import { archiveAlbumPath, archiveChildPath, type createArchive, type Photo } from '../data/index.ts'
 
 const light = (background: string, blob1: string, blob2: string) => ({ background, blob1, blob2 })
 export const archiveMoods = {
@@ -17,7 +19,9 @@ export const chapterMoods = {
 }
 
 export interface Beat {
-  id: string
+  id: ChapterId
+  config?: HomeChapter
+  background?: Photo
   label: string
   title: string
   line: string
@@ -37,58 +41,52 @@ export interface Beat {
   scale?: number
 }
 
+// This fixed edition uses licensed illustrations. Never register these copies in a CMS catalog.
+const exhibitById = new Map(mockArchive.photos.map(photo => [photo.id, {
+  ...photo, exhibitionAsset:true as const, subjectIds:[], creatorId:undefined, activity:undefined,
+  albumId:'', takenAt:'', photographerId:'', photographerLabel:undefined, downloadAllowed:false,
+}]))
+function exhibit(name:string, bundledDemo:boolean): Photo {
+  const photo = exhibitById.get(name)
+  if (!photo) throw new Error('缺少展览素材 ' + name)
+  // A CMS owner may legitimately choose the same ID as a bundled sample.
+  return bundledDemo ? photo : {...photo, id:'exhibit:' + name}
+}
+
 export function buildJourney(source?: ReturnType<typeof createArchive>): readonly Beat[] {
-  const {albums, chapters, children, futurePhoto, getPhoto, homeExhibits, homePerspectives, photos, photosForAlbum} = source ?? catalog
-  const leads = homeExhibits(8)
-  const opening = leads[0]
-  if (!opening) return []
-  const perspectives = homePerspectives()
+  const archive = source ?? catalog
   const demo = !source && catalog.usingSampleContent
-  const sample = (id: string) => demo ? getPhoto(id) : undefined
-  const teacher = perspectives?.teacher ?? sample('stream') ?? photos.find(photo => photo.photographerType === 'teacher') ?? opening
-  const childPhoto = perspectives?.child ?? sample('boat') ?? photos.find(photo => photo.photographerType === 'child') ?? opening
-  const book = children.find(child => child.homeStory) ?? children[0]
-  const date = demo ? albums.find(album => album.id === '2024-09-22') : albums.find(album => album.homeStory) ?? albums[0]
-  const dayPhotos = date ? photosForAlbum(date.id) : []
-  const memory = sample('friends') ?? (date && getPhoto(date.coverId)) ?? dayPhotos[0] ?? opening
-  const growth = sample('window') ?? (book && getPhoto(book.coverId)) ?? teacher
-  const future = futurePhoto() ?? childPhoto
-  const line = (sampleText: string, text: string) => demo ? sampleText : text
-  const caption = (sampleTitle: string, image: Photo) => demo ? sampleTitle : image.title
+  const art = (id:string) => exhibit(id,demo)
   const defaults: Beat[] = [
-    { id: 'opening', label: '序章', title: '童年有光', line: line('风从木廊外吹来。阿木举着红风车，跑进了阳光里。', opening.story),
-      image: opening, echo: sample('prism') ?? leads[1] ?? opening, href: '/teacher', action: '进入老师的展厅',
-      mood: chapterMoods['opening'], print: [.19,.005], echoAt: [.41,-.265], composition:'left' },
-    { id: 'perspectives', label: '两种目光', title: caption('水面有光', teacher), line: line('周老师记得雨靴先落进水里。阿木在岸边，看着水纹慢慢散开。', teacher.story),
-      image: teacher, echo: sample('rain-boots') ?? leads[2] ?? opening, href: '/teacher', action: '周老师的镜头',
-      mood: chapterMoods['perspectives'], print: [-.17,.06], echoAt: [.28,-.27], composition:'right', scale:1.06 },
-    { id: 'little-view', label: '小小摄影师', title: caption('把相机放低一点', childPhoto), line: line('纸船的船头有一点歪。它还是出发了，我给它拍了第一张航海照片。', childPhoto.story),
-      image: childPhoto, echo: sample('cosmos') ?? leads[3] ?? teacher, href: '/young-photographers', action: '小小摄影师',
-      mood: chapterMoods['little-view'], print: [.189,-.065], echoAt: [-.34,.26], composition:'left' },
-    { id: 'memories', label: '时光相册', title: line('留在这一天', date?.title ?? '留在这一天'), line: line('台阶上还有半级空位。他们挨着坐下，等泡泡飞过来。', date?.story ?? memory.story),
-      image: memory, echo: sample('bubbles') ?? dayPhotos[1] ?? opening, href: date ? archiveAlbumPath(date.id) : '/albums', action: date ? '打开这一天' : '时光相册',
-      mood: archiveMoods.album, print: [-.19,-.055], echoAt: [.33,-.30], composition:'right' },
-    { id: 'growth-moments', label: '成长小册', title: '慢慢长大', line: book?.wish ? `${book.wish}——${book.name}` : growth.story,
-      image: growth, echo: sample('meadow') ?? leads[4] ?? childPhoto, href: book ? archiveChildPath(book.id) : '/growth',
-      action: book ? `翻开${book.name}的成长小册` : '打开成长小册',
-      mood: archiveMoods.growth, print: [.11,-.11], echoAt: [.41,.17], composition:'low' },
-    { id: 'future', label: '写给未来', title: '再抬一次头吧。', line: '小时候等过的那朵云，也许正经过另一片天空。',
-      image: future, echo: sample('kite') ?? leads[5] ?? growth, href: archiveAlbumPath(future.albumId), action: demo ? '打开拍云的那一天' : '打开这一天',
-      mood: chapterMoods['future'], print: [.167,-.035], echoAt: [.42,-.325], composition:'sky', scale:1.16 },
+    { id:'opening', label:'序章', title:'童年有光', line:'风从木廊外吹来。阿木举着红风车，跑进了阳光里。',
+      image:art('pinwheel'), echo:art('prism'), foreground:art('stream'), href:'/teacher', action:'进入老师的展厅',
+      mood:chapterMoods.opening, print:[.19,.005], echoAt:[.41,-.265], composition:'left' },
+    { id:'perspectives', label:'两种目光', title:'水面有光', line:'周老师记得雨靴先落进水里。阿木在岸边，看着水纹慢慢散开。',
+      image:art('stream'), echo:art('rain-boots'), href:'/teacher', action:'周老师的镜头',
+      mood:chapterMoods.perspectives, print:[-.17,.06], echoAt:[.28,-.27], composition:'right', scale:1.06 },
+    { id:'little-view', label:'小小摄影师', title:'把相机放低一点', line:'纸船的船头有一点歪。它还是出发了，我给它拍了第一张航海照片。',
+      image:art('boat'), echo:art('cosmos'), href:'/young-photographers', action:'小小摄影师',
+      mood:chapterMoods['little-view'], print:[.189,-.065], echoAt:[-.34,.26], composition:'left' },
+    { id:'memories', label:'时光相册', title:'留在这一天', line:'台阶上还有半级空位。他们挨着坐下，等泡泡飞过来。',
+      image:art('friends'), echo:art('bubbles'), href:demo ? archiveAlbumPath('2024-09-22') : '/albums', action:demo ? '打开这一天' : '查看时光相册',
+      mood:archiveMoods.album, print:[-.19,-.055], echoAt:[.33,-.30], composition:'right' },
+    { id:'growth-moments', label:'成长小册', title:'慢慢长大', line:'想记住每一种野花的名字。——小满',
+      image:art('window'), echo:art('meadow'), href:demo ? archiveChildPath('xiaoman') : '/growth', action:demo ? '翻开小满的成长小册' : '打开成长小册',
+      mood:archiveMoods.growth, print:[.11,-.11], echoAt:[.41,.17], composition:'low' },
+    { id:'future', label:'写给未来', title:'再抬一次头吧。', line:'小时候等过的那朵云，也许正经过另一片天空。',
+      image:art('clouds'), echo:art('kite'), href:demo ? archiveAlbumPath('2025-06-01') : '/albums', action:demo ? '打开拍云的那一天' : '查看时光相册',
+      mood:chapterMoods.future, print:[.167,-.035], echoAt:[.42,-.325], composition:'sky', scale:1.16 },
   ]
   return defaults.map(beat => {
-    const chapter = chapters.find(row => row.id === beat.id)
-    if (!chapter) return beat
-    return {
-      ...beat,
-      image: (chapter.imageId && getPhoto(chapter.imageId)) || beat.image,
-      echo: (chapter.echoId && getPhoto(chapter.echoId)) || beat.echo,
-      foreground: chapter.foregroundId ? getPhoto(chapter.foregroundId) : undefined,
-      title: chapter.title ?? beat.title, line: chapter.line ?? beat.line,
-      caption: chapter.caption, echoCaption: chapter.echoCaption, foregroundCaption: chapter.foregroundCaption,
-      mood: chapter.mood ?? beat.mood, href: chapter.href ?? beat.href,
-      action: chapter.action ?? beat.action, customAction: Boolean(chapter.href || chapter.action),
-    }
+    const config = archive.chapters.find(chapter => chapter.id === beat.id)
+    const page = beat.id === 'future' ? archive.pageSettings?.future : undefined
+    const photo = (id?:string) => id ? archive.getPhoto(id) : undefined
+    return {...beat, config, image:photo(config?.imageId ?? page?.coverId) ?? beat.image,
+      echo:photo(config?.echoId ?? page?.featuredIds?.[0]) ?? beat.echo, foreground:photo(config?.foregroundId) ?? beat.foreground,
+      background:photo(config?.backgroundId), title:config?.title ?? page?.title ?? beat.title, line:config?.line ?? page?.intro ?? beat.line,
+      caption:config?.caption, echoCaption:config?.echoCaption, foregroundCaption:config?.foregroundCaption,
+      mood:config?.mood ?? (page?.ambient ? {...beat.mood,background:page.ambient} : beat.mood), href:config?.href ?? beat.href,
+      action:config?.action ?? beat.action, customAction:Boolean(config?.href || config?.action)}
   })
 }
 

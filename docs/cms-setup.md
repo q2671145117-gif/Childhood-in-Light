@@ -12,7 +12,7 @@
 4. 在 GitHub **Actions → Deploy Supabase CMS → Run workflow** 选择 `main`。工作流会连接指定项目、应用数据库迁移、建立私有存储桶并部署 `archive` 函数。运行成功后访问 `https://项目编号.supabase.co/functions/v1/archive`，应能读到含 `photos`、`albums`、`children` 的 JSON；新项目允许这些数组为空。
 5. 在 Supabase **Authentication → Users → Add user → Create new user** 创建唯一管理员，设置邮箱和强密码并确认邮箱。复制该用户的 UUID，在 **SQL Editor** 执行下面的绑定语句。登录者必须同时在 Auth 和这个单管理员名单中。账号恢复可由项目所有者通过 Supabase 管理界面完成。
 6. 在 GitHub **Actions → Deploy to GitHub Pages → Run workflow** 选择 `main`，构建后打开后台，用上一步的邮箱和密码登录。先上传并发布合法示例内容，核实目录和照片可被未登录窗口读取。
-7. 在 GitHub 添加变量 `VITE_PUBLIC_ARCHIVE_URL` 指向第 4 步的完整地址，再运行一次 Pages 工作流，即可把前台从示例库切换到自己的档案。请先准备足够构成六章的示例照片，并在首页管理中预览。此后上传、发布、撤回及编辑首页均直接更新云端档案。已打开的前台在重新获得焦点或定时刷新时取回新目录。
+7. 在 GitHub 添加变量 `VITE_PUBLIC_ARCHIVE_URL` 指向第 4 步的完整地址，再运行一次 Pages 工作流，即可把前台从示例库切换到自己的档案。即使档案中没有公开照片，首页也会使用独立的默认展片。此后上传、发布、撤回及编辑首页均直接更新云端档案。已打开的前台在重新获得焦点或定时刷新时取回新目录。
 
 | GitHub 存放位置 | 名称 | 值 |
 | --- | --- | --- |
@@ -28,7 +28,7 @@ insert into public.cms_admins (user_id)
 values ('替换成已创建管理员的UUID'::uuid);
 ```
 
-也可以在自己的受信电脑通过 Supabase CLI 部署。运行 `supabase login`、`supabase link --project-ref <项目编号>`、`supabase db push` 和 `supabase functions deploy archive --no-verify-jwt`，按终端提示输入凭据。这条路径无需向 GitHub 提供数据库密码和管理令牌。如果网关给函数提供内部地址，部署前运行 `supabase secrets set ARCHIVE_PUBLIC_BASE=https://项目编号.supabase.co/functions/v1/archive` 指定访客可访问的地址。自动部署工作流已设置此项。只有公开目录及其媒体路由需要允许匿名 HTTP 请求。它们会在服务器按已发布版本逐项过滤。数据库和 Storage 的管理员接口使用经过验证的 Auth 身份和 RLS。
+也可以在自己的受信电脑通过 Supabase CLI 部署。运行 `supabase login`、`supabase link --project-ref <项目编号>`、`supabase db push` 和 `supabase functions deploy archive --no-verify-jwt`，按终端提示输入凭据。这条路径无需向 GitHub 提供数据库密码和管理令牌。如果网关给函数提供内部地址，部署前运行 `supabase secrets set ARCHIVE_PUBLIC_BASE=https://项目编号.supabase.co/functions/v1/archive` 指定访客可访问的地址。首次设置后会保留现有值。后续部署只运行增量迁移并更新公开函数。只有公开目录及其媒体路由需要允许匿名 HTTP 请求。它们会在服务器按已发布版本逐项过滤。数据库和 Storage 的管理员接口使用经过验证的 Auth 身份和 RLS。
 
 ## 上传、整理和发布
 
@@ -40,7 +40,7 @@ values ('替换成已创建管理员的UUID'::uuid);
 
 ## 更换首页主图和副图
 
-在 **首页管理**选择章节。序章分别有主图、左侧副图（黄色雨靴位置）、右上副图（纱幔位置）；其他章节可独立设置主图和副图。按作品名、活动或日期选片，修改图注、标题、文案、环境光和站内目标链接。**预览实际首页**在管理员会话内加载真实摄影空间和短期签名图源。保存草稿后，确认选中的作品已经发布，再勾选授权并发布本章。空着的配置沿用现有策展规则。草稿签名网址应当作为临时私密凭证处理。
+在 **首页管理**选择章节。序章分别有主图、左侧副图（黄色雨靴位置）、右上副图（纱幔位置）；其他章节可独立设置主图和副图。按作品名、活动或日期选片，修改图注、标题、文案、环境光和站内目标链接。**预览实际首页**在管理员会话内加载真实摄影空间和短期签名图源。保存草稿后，确认选中的作品已经发布，再勾选授权并发布本章。空着的配置沿用该图位的默认展片与构图。草稿签名网址应当作为临时私密凭证处理。
 
 ## 备份和恢复
 

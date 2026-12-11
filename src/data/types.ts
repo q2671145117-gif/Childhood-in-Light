@@ -17,6 +17,8 @@ export interface DocumentaryVideo {
 }
 
 export interface Photo extends Publication {
+  /** Built-in exhibition illustration, distinct from a catalog record. */
+  exhibitionAsset?: true
   id: string
   src: string
   originalSrc?: string
@@ -76,6 +78,9 @@ export interface Child extends Publication {
 }
 
 export interface ArchiveData {
+  presentationVersion?: number
+  siteAppearance?: import('../../supabase/functions/_shared/presentation.ts').SiteAppearance
+  pageSettings?: import('../../supabase/functions/_shared/presentation.ts').PageSettingsMap
   chapters?: HomeChapter[]
   futurePhotoId?: string
   photos: Photo[]

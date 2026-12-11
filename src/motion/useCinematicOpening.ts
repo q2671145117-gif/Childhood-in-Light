@@ -1,3 +1,4 @@
+import {siteAppearance} from '../data'
 import { useLayoutEffect, useRef, type RefObject } from 'react'
 import { gsap } from 'gsap'
 
@@ -106,6 +107,7 @@ export function useCinematicOpening(reel: RefObject<HTMLElement | null>) {
           defaults: { ease: 'sine.inOut' },
           onComplete: () => queueMicrotask(finish),
         })
+        light.timeScale(siteAppearance.motion?.speed ?? 1)
         light.to('.intro-glow', { opacity: .58, duration: .95 }, .14)
           .to('.depth-air-entrance', { opacity: 1, duration: 1.75 }, .20)
           .to(root, { '--film-other': 1, duration: .64 }, 1.50)

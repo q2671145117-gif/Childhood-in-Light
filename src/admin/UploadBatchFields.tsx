@@ -1,0 +1,253 @@
+import { useState } from 'react'
+import { type CmsItem } from './client'
+import { errorText, labelOf, photoGroups, runContentAction } from './contentActions'
+import { readPresets, suggestedPresets, type UploadMetadata } from './uploadMetadata'
+
+type Props = {
+  items: CmsItem[]
+  values: UploadMetadata
+  update: (values: Partial<UploadMetadata>) => void
+  running: boolean
+  onDone: () => void
+  date: string
+  setDate: (date: string) => void
+  overrideDate: boolean
+  setOverrideDate: (override: boolean) => void
+}
+export default function UploadBatchFields({
+  items,
+  values,
+  update,
+  running,
+  onDone,
+  date,
+  setDate,
+  overrideDate,
+  setOverrideDate,
+}: Props) {
+  const [name, setName] = useState('')
+  const [pick, setPick] = useState('')
+  const [personSearch, setPersonSearch] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [notice, setNotice] = useState('')
+  const settings = items.find(
+    (item) => item.kind === 'settings' && item.id === 'upload-presets' && !item.deleted_at,
+  )
+  const saved = readPresets(settings?.data.presets)
+  const children = items.filter((item) => item.kind === 'child' && !item.deleted_at)
+  const visibleChildren = children.filter((item) =>
+    labelOf(item).toLocaleLowerCase().includes(personSearch.trim().toLocaleLowerCase()),
+  )
+  const existing = saved.find((preset) => preset.name === name.trim())
+
+  function usePreset(id: string) {
+    setPick(id)
+    const preset = [...suggestedPresets, ...saved].find((p) => p.id === id)
+    if (!preset) return
+    const valid = new Set(children.map((child) => child.id))
+    const subjectIds = preset.fields.subjectIds.filter((person) => valid.has(person))
+    const author = preset.fields.photographerId
+    const missing =
+      subjectIds.length !== preset.fields.subjectIds.length || (!!author && !valid.has(author))
+    update({ ...preset.fields, subjectIds, photographerId: valid.has(author) ? author : '' })
+    setNotice(missing ? '已套用预设。已归档或删除的人物关联已略过。' : '已套用预设。')
+    setName(saved.some((p) => p.id === id) ? preset.name : '')
+  }
+  async function savePreset() {
+    if (!name.trim() || saving) return
+    setSaving(true)
+    try {
+      const preset = { id: existing?.id || crypto.randomUUID(), name: name.trim(), fields: values }
+      await runContentAction('cms_save_items', {
+        p_items: [
+          {
+            kind: 'settings',
+            id: 'upload-presets',
+            expected_updated_at: settings?.updated_at ?? null,
+            data: {
+              visibility: 'private',
+              presets: [...saved.filter((item) => item.id !== preset.id), preset],
+            },
+          },
+        ],
+      })
+      await onDone()
+      setPick(preset.id)
+      setNotice('已保存预设。拍摄日期和发布授权需每批确认。')
+    } catch (e) {
+      setNotice(errorText(e))
+    } finally {
+      setSaving(false)
+    }
+  }
+  const dates = (
+    <>
+      <label>
+        批量拍摄日期
+        <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+      </label>
+      <label className="cms-upload-check">
+        <input
+          type="checkbox"
+          checked={overrideDate}
+          onChange={(e) => setOverrideDate(e.target.checked)}
+        />
+        所有照片统一使用此日期
+      </label>
+    </>
+  )
+  return (
+    <fieldset disabled={running || saving} className="cms-import-options">
+      <legend>本批照片</legend>
+      <div className="cms-upload-preset">
+        <label>
+          常用上传预设
+          <select value={pick} onChange={(e) => usePreset(e.target.value)}>
+            <option value="">自定义本批信息</option>
+            <optgroup label="常用分类">
+              {suggestedPresets.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </optgroup>
+            {saved.length > 0 && (
+              <optgroup label="我的预设">
+                {saved.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+          </select>
+        </label>
+      </div>
+      <div className="cms-upload-fields">
+        <label>
+          摄影来源
+          <select
+            value={values.photographerType}
+            onChange={(e) =>
+              update({
+                photographerType: e.target.value === 'child' ? 'child' : 'teacher',
+                photographerId: '',
+                photographerLabel: '',
+              })
+            }
+          >
+            <option value="teacher">周老师的镜头</option>
+            <option value="child">小小摄影师</option>
+          </select>
+        </label>
+        {values.photographerType === 'teacher' ? (
+          <label>
+            摄影者署名
+            <input
+              maxLength={80}
+              value={values.photographerLabel}
+              onChange={(e) => update({ photographerLabel: e.target.value })}
+            />
+          </label>
+        ) : (
+          <label>
+            拍摄这组照片的孩子
+            <select
+              value={values.photographerId}
+              onChange={(e) => update({ photographerId: e.target.value })}
+            >
+              <option value="">暂不关联</option>
+              {children.map((child) => (
+                <option key={child.id} value={child.id}>
+                  {labelOf(child)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <label>
+          活动名称
+          <input
+            value={values.activity}
+            maxLength={160}
+            placeholder="选填"
+            onChange={(e) => update({ activity: e.target.value })}
+          />
+        </label>
+        <label>
+          摄影分类
+          <input
+            value={values.category}
+            maxLength={80}
+            onChange={(e) => update({ category: e.target.value })}
+          />
+        </label>
+        <label>
+          作品类别
+          <select value={values.teacherGroup} onChange={(e) => update({ teacherGroup: e.target.value })}>
+            {Object.entries(photoGroups).map(([key, label]) => (
+              <option key={key} value={key}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          摄影主题
+          <input
+            value={values.themes}
+            maxLength={240}
+            placeholder="多个主题用顿号分隔"
+            onChange={(e) => update({ themes: e.target.value })}
+          />
+        </label>
+        {dates}
+      </div>
+      <p>
+        默认按 EXIF
+        拍摄日归档。缺少日期的图片使用批量拍摄日期。照片标题根据活动、拍摄日和导入序号生成，可在照片库修改。
+      </p>
+      <details className="cms-upload-people">
+        <summary>关联出镜孩子（已选 {values.subjectIds.length} 人）</summary>
+        <label>
+          查找昵称
+          <input type="search" value={personSearch} onChange={(e) => setPersonSearch(e.target.value)} />
+        </label>
+        <div>
+          {visibleChildren.map((child) => (
+            <label className="cms-upload-check" key={child.id}>
+              <input
+                type="checkbox"
+                checked={values.subjectIds.includes(child.id)}
+                onChange={(e) =>
+                  update({
+                    subjectIds: e.target.checked
+                      ? [...values.subjectIds, child.id]
+                      : values.subjectIds.filter((id) => id !== child.id),
+                  })
+                }
+              />
+              {labelOf(child)}
+            </label>
+          ))}
+        </div>
+        {!visibleChildren.length && (
+          <p>{children.length ? '没有匹配的昵称。' : '还没有成长档案，可在成长小册中创建。'}</p>
+        )}
+      </details>
+      <details className="cms-save-preset">
+        <summary>保存常用预设</summary>
+        <div className="cms-upload-actions">
+          <label>
+            预设名称
+            <input maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
+          </label>
+          <button type="button" disabled={!name.trim()} onClick={() => void savePreset()}>
+            {existing ? '更新同名预设' : '保存为新预设'}
+          </button>
+        </div>
+      </details>
+      {notice && <p role="status">{notice}</p>}
+    </fieldset>
+  )
+}

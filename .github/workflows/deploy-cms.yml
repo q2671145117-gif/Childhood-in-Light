@@ -28,5 +28,4 @@ jobs:
           test -n "$SUPABASE_PROJECT_REF" && test -n "$SUPABASE_ACCESS_TOKEN" && test -n "$SUPABASE_DB_PASSWORD" || { echo "请先设置项目编号与两个 Actions secrets。"; exit 1; }
           supabase link --project-ref "$SUPABASE_PROJECT_REF"
           supabase db push
-          supabase secrets set --project-ref "$SUPABASE_PROJECT_REF" "ARCHIVE_PUBLIC_BASE=https://${SUPABASE_PROJECT_REF}.supabase.co/functions/v1/archive"
           supabase functions deploy archive --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt

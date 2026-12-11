@@ -9,7 +9,29 @@ export const chapterNames = {
 
 export type ChapterId = keyof typeof chapterNames
 export type Mood = {background: string; blob1: string; blob2: string}
+export type LayerKey = 'main' | 'echo' | 'foreground' | 'background'
+export type CurationDevice = 'desktop' | 'mobile'
+export type TextKey = 'title' | 'subtitle' | 'line' | 'caption' | 'action'
+const layerRanges = {
+  x:[-30,30], y:[-30,30], scale:[0.5,1.5], rotation:[-16,16], opacity:[0,1],
+  depth:[-0.4,0.4], blur:[0,1], focusX:[0,100], focusY:[0,100], zoom:[1,2], z:[-5,5],
+} as const
+const textRanges = {x:[-30,30], y:[-30,30], size:[0.65,1.45], weight:[300,700], tracking:[-0.05,0.25], leading:[0.95,2]} as const
+const environmentRanges = {warmth:[0,1], brightness:[0.5,1.45], grain:[0,1], blur:[0,1]} as const
+export type LayerStyle = Partial<Record<keyof typeof layerRanges, number>> & {hidden?: boolean}
+export type TextStyle = Partial<Record<keyof typeof textRanges, number>> & {
+  hidden?:boolean; font?:'sans'|'serif'|'system'; align?:'left'|'center'|'right'; color?:string
+}
+export type ChapterEnvironment = Partial<Record<keyof typeof environmentRanges, number>>
+type Responsive<T> = Partial<Record<CurationDevice, T>>
+
 export type HomeChapter = {
+  version?: 2
+  subtitle?: string
+  backgroundId?: string
+  layers?: Partial<Record<LayerKey, Responsive<LayerStyle>>>
+  typography?: Partial<Record<TextKey, Responsive<TextStyle>>>
+  environment?: ChapterEnvironment
   id: ChapterId
   title?: string
   line?: string
@@ -26,6 +48,46 @@ export type HomeChapter = {
 
 const shortText = (value: unknown, max: number) =>
   typeof value === 'string' ? value.trim().slice(0, max) || undefined : undefined
+
+const validColor = (value: unknown): value is string => typeof value === 'string' && /^#[\da-f]{6}$/i.test(value)
+const object = (value: unknown): value is Record<string,unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
+
+function numbers<K extends string>(input: unknown, ranges: Record<K,readonly [number,number]>): Partial<Record<K,number>> {
+  const result: Partial<Record<K,number>> = {}
+  if (object(input)) for (const key of Object.keys(ranges) as K[]) {
+    const n = input[key]
+    if (typeof n === 'number' && Number.isFinite(n)) result[key] = Math.min(ranges[key][1],Math.max(ranges[key][0],n))
+  }
+  return result
+}
+
+function layerStyle(input: Record<string,unknown>): LayerStyle {
+  return {...numbers(input,layerRanges), ...(typeof input.hidden === 'boolean' && {hidden:input.hidden})}
+}
+function textStyle(input: Record<string,unknown>): TextStyle {
+  return {...numbers(input,textRanges), ...(typeof input.hidden === 'boolean' && {hidden:input.hidden}),
+    ...(validColor(input.color) && {color:input.color}),
+    ...((input.font === 'sans' || input.font === 'serif' || input.font === 'system') && {font:input.font}),
+    ...((input.align === 'left' || input.align === 'center' || input.align === 'right') && {align:input.align})}
+}
+function responsiveStyles<K extends string,T extends object>(
+  input: unknown, keys: readonly K[], normalize: (row:Record<string,unknown>) => T,
+): Partial<Record<K,Responsive<T>>> | undefined {
+  if (!object(input)) return
+  const result: Partial<Record<K,Responsive<T>>> = {}
+  for (const key of keys) {
+    const entry = input[key]
+    if (!object(entry)) continue
+    const screen: Responsive<T> = {}
+    for (const device of ['desktop','mobile'] as const) {
+      if (!object(entry[device])) continue
+      const settings = normalize(entry[device])
+      if (Object.keys(settings).length) screen[device] = settings
+    }
+    if (Object.keys(screen).length) result[key] = screen
+  }
+  return Object.keys(result).length ? result : undefined
+}
 
 /** Detail links may only point to records in the same projection. Never serialize raw URLs or query strings. */
 export function chapterHref(input: unknown, photos: ReadonlySet<string>, albums: ReadonlySet<string>, children: ReadonlySet<string>) {
@@ -50,9 +112,14 @@ export function publicChapters(input: unknown, photos: ReadonlySet<string>, albu
   for (const row of input) {
     if (!row || typeof row.id !== 'string' || !Object.hasOwn(chapterNames, row.id) || (row.visibility && row.visibility !== 'public')) continue
     const mood = row.mood
-    const validColor = (value: unknown) => typeof value === 'string' && /^#[\da-f]{6}$/i.test(value)
     const opening = row.id === 'opening'
+    const layers = responsiveStyles(row.layers, opening ? ['main','echo','foreground','background'] as const : ['main','echo','background'] as const, layerStyle)
+    const typography = responsiveStyles(row.typography,['title','subtitle','line','caption','action'] as const,textStyle)
+    const environment = numbers(row.environment,environmentRanges)
     chapters.set(row.id, {
+      ...(row.version === 2 && {version:2 as const}), subtitle:shortText(row.subtitle,80),
+      ...(layers && {layers}), ...(typography && {typography}), ...(Object.keys(environment).length && {environment}),
+      backgroundId:photoId(row.backgroundId),
       id: row.id, title: shortText(row.title, 80), line: shortText(row.line, 360), action: shortText(row.action, 40),
       href: chapterHref(row.href, photos, albums, children), imageId: photoId(row.imageId), echoId: photoId(row.echoId),
       foregroundId: opening ? photoId(row.foregroundId) : undefined, caption: shortText(row.caption, 120),

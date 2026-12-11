@@ -2,14 +2,9 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import type { CmsItem } from './client'
 import { privateStorage } from './privateStorage'
 import { ContentDialog } from './ContentDialog'
-import {
-  errorText,
-  itemTypes,
-  labelOf,
-  photoGroups,
-  runContentAction,
-  splitThemes,
-} from './contentActions'
+import { errorText, itemTypes, labelOf, photoGroups, runContentAction, splitThemes } from './contentActions'
+import { relatesTo } from './libraryModel'
+import PeoplePicker from './PeoplePicker'
 import { replacePhoto } from './media'
 
 type Entry = { date: string; text: string; visibility?: string; publishedAt?: string }
@@ -41,6 +36,7 @@ export default function ItemEditor({ item, kind, items, close, saved }: Props) {
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState(0)
   const [error, setError] = useState('')
+  const [personSearch, setPersonSearch] = useState<Record<string, string>>({})
   const [file, setFile] = useState<File | null>(null)
   const [activityNames, setActivityNames] = useState<Record<string, string>>({})
   const [childId] = useState(() => item?.id ?? crypto.randomUUID())
@@ -62,9 +58,9 @@ export default function ItemEditor({ item, kind, items, close, saved }: Props) {
   )
   const covers = useMemo(
     () =>
-      kind === 'album'
-        ? albumShots
-        : records.filter((row) => row.kind === 'photo' && row.data.subjectIds?.includes(childId)),
+      (kind === 'album' ? albumShots : records.filter((row) => relatesTo(row, childId))).filter(
+        (row) => row.consented && row.status === 'published',
+      ),
     [records, kind, albumShots, childId],
   )
   const subjectIds: string[] = Array.isArray(values.subjectIds) ? values.subjectIds : []
@@ -143,16 +139,27 @@ export default function ItemEditor({ item, kind, items, close, saved }: Props) {
     return (
       <label>
         {label}
+        <input
+          type="search"
+          aria-label={'搜索' + label}
+          placeholder="按昵称过滤"
+          value={personSearch[key] ?? ''}
+          onChange={(e) => setPersonSearch({ ...personSearch, [key]: e.target.value })}
+        />
         <select value={text(key)} onChange={(e) => field(key, e.target.value)}>
           <option value="">未指定</option>
           {text(key) && !children.some((row) => row.id === text(key)) && (
             <option value={text(key)}>旧档案已归入回收站，请重新选择</option>
           )}
-          {children.map((row) => (
-            <option key={row.id} value={row.id}>
-              {labelOf(row)}
-            </option>
-          ))}
+          {children
+            .filter(
+              (row) => row.id === text(key) || labelOf(row).includes((personSearch[key] || '').trim()),
+            )
+            .map((row) => (
+              <option key={row.id} value={row.id}>
+                {labelOf(row)}
+              </option>
+            ))}
         </select>
       </label>
     )
@@ -210,11 +217,7 @@ export default function ItemEditor({ item, kind, items, close, saved }: Props) {
     }
   }
   return (
-    <ContentDialog
-      title={(item ? '编辑' : '新建') + (itemTypes[kind] || '档案')}
-      close={close}
-      busy={busy}
-    >
+    <ContentDialog title={(item ? '编辑' : '新建') + (itemTypes[kind] || '档案')} close={close} busy={busy}>
       <form onSubmit={submit}>
         <fieldset disabled={busy} className="cms-fields">
           {preview && (
@@ -280,45 +283,32 @@ export default function ItemEditor({ item, kind, items, close, saved }: Props) {
                 <input value={themeInput} onChange={(e) => setThemeInput(e.target.value)} />
               </label>
               {childSelect('creatorId', '被摄绘画或手工的创作者')}
-              <fieldset className="cms-subjects cms-wide">
-                <legend>出镜孩子</legend>
-                {unavailableSubjects.map((id) => (
-                  <label key={id} className="cms-check">
-                    <input
-                      type="checkbox"
-                      checked
-                      onChange={() =>
-                        field(
-                          'subjectIds',
-                          subjectIds.filter((value) => value !== id),
-                        )
-                      }
-                    />
-                    {items.find((row) => row.kind === 'child' && row.id === id)?.data.name || '旧档案'}
-                    （在回收站中，取消勾选以解除关联）
-                  </label>
-                ))}
-                {children.length ? (
-                  children.map((row) => (
-                    <label className="cms-check" key={row.id}>
+              {unavailableSubjects.length > 0 && (
+                <fieldset className="cms-subjects cms-wide">
+                  <legend>旧关联</legend>
+                  {unavailableSubjects.map((id) => (
+                    <label key={id} className="cms-check">
                       <input
                         type="checkbox"
-                        checked={values.subjectIds?.includes(row.id) ?? false}
-                        onChange={(e) => {
-                          const prev: string[] = values.subjectIds || []
+                        checked
+                        onChange={() =>
                           field(
                             'subjectIds',
-                            e.target.checked ? [...prev, row.id] : prev.filter((id) => id !== row.id),
+                            subjectIds.filter((value) => value !== id),
                           )
-                        }}
+                        }
                       />
-                      {labelOf(row)}
+                      {items.find((row) => row.kind === 'child' && row.id === id)?.data.name || '旧档案'}
+                      （在回收站中，取消勾选以解除关联）
                     </label>
-                  ))
-                ) : (
-                  <span>可先在成长小册中新建昵称档案。</span>
-                )}
-              </fieldset>
+                  ))}
+                </fieldset>
+              )}
+              <PeoplePicker
+                people={children}
+                selected={subjectIds}
+                onChange={(ids) => field('subjectIds', ids)}
+              />
               {area('story', '照片故事')}
               {area('alt', '图片描述（供屏幕阅读器使用）')}
               {bool('featured', '设为精选作品')}
@@ -430,10 +420,7 @@ export default function ItemEditor({ item, kind, items, close, saved }: Props) {
                 <button
                   type="button"
                   onClick={() =>
-                    field('entries', [
-                      ...entries,
-                      { date: localDate(), text: '', visibility: 'private' },
-                    ])
+                    field('entries', [...entries, { date: localDate(), text: '', visibility: 'private' }])
                   }
                 >
                   添加成长手记
@@ -456,7 +443,9 @@ export default function ItemEditor({ item, kind, items, close, saved }: Props) {
                 ))}
               </select>
               <small>
-                {kind === 'child' ? '可从已标记该孩子出镜的照片中选择。' : '可选择当天拍摄的照片。'}
+                {kind === 'child'
+                  ? '可从已公开且由孩子拍摄、出镜或参与作品创作的照片中选择。'
+                  : '可选择当天拍摄的照片。'}
               </small>
             </label>
           )}

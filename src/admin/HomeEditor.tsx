@@ -1,184 +1,615 @@
-import { chapterMoods as defaultMoods } from '../motion/journey'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { ArchiveData } from '../data'
-import { chapterHref, chapterNames, publicChapters, type ChapterId, type HomeChapter, type Mood } from '../data/chapters'
-import { client, type CmsItem } from './client'
-import { privateStorage } from './privateStorage'
+import {
+  BookOpen,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Columns2,
+  Eye,
+  Image as Picture,
+  Layers,
+  Maximize2,
+  Monitor,
+  Pause,
+  Play,
+  Redo2,
+  Save,
+  Smartphone,
+  Tablet,
+  Undo2,
+  X,
+} from 'lucide-react'
+import { publicArchiveEndpoint, type ArchiveData } from '../data'
+import { publicArchive } from '../data/publication'
+import { chapterHref, chapterNames, publicChapters, type ChapterId, type HomeChapter } from '../data/chapters'
+import { projectUrl, type CmsItem } from './client'
 import { ContentDialog } from './ContentDialog'
-import { labelOf, errorText, runContentAction } from './contentActions'
-import { previewArchive } from './previewArchive'
+import { previewMedia } from './previewArchive'
+import StudioCanvas from './StudioCanvas'
+import { useStudioDrafts } from './studio/useStudioDrafts'
+import {
+  chapterIds,
+  checkCuration,
+  isSlot,
+  photoFields,
+  slotName,
+  slots,
+  textNames,
+  uses,
+  type Device,
+  type ElementKey,
+  type Slot,
+  type TextPart,
+} from './studio/model'
+import Inspector from './studio/Inspector'
+import Audit from './studio/Audit'
+import PhotoLibrary from './studio/PhotoLibrary'
+import './content.css'
 import './home-editor.css'
 
-type Props = {section:'home'|'future'; items:CmsItem[]; onDone:()=>void}
-type Slot = 'imageId'|'echoId'|'foregroundId'
-const names: Record<Slot,string> = {imageId:'主图',echoId:'副图',foregroundId:'左侧副图（雨靴位置）'}
-const colors: [keyof Mood,string][] = [['background','底色'],['blob1','环境光一'],['blob2','环境光二']]
-const pageSize = 18
-
-function useThumbnails(rows:CmsItem[]) {
-  const [links,setLinks] = useState(new Map<string,string>())
-  const [error,setError] = useState('')
+type Props = { section: 'home' | 'future'; items: CmsItem[]; onDone: () => void }
+const empty: ArchiveData = { photos: [], albums: [], children: [] }
+const devices = {
+  desktop: ['电脑', Monitor],
+  tablet: ['平板', Tablet],
+  mobile: ['手机', Smartphone],
+} as const
+const clamp = (n: number) => Math.round(Math.min(30, Math.max(-30, n)) * 10) / 10
+export default function HomeEditor({ section, items, onDone }: Props) {
+  const [liveEpoch, increment] = useState(0)
+  const callback = useRef(onDone)
+  callback.current = onDone
+  const [afterPublish] = useState(() => () => {
+    increment((n) => n + 1)
+    callback.current()
+  })
+  const draft = useStudioDrafts(afterPublish)
+  const [chapter, setChapter] = useState<ChapterId>(section === 'future' ? 'future' : 'opening')
+  const [selected, select] = useState<ElementKey>('main'),
+    [device, setDevice] = useState<Device>('desktop'),
+    [paused, pause] = useState(true)
+  const [mode, setMode] = useState<'draft' | 'live' | 'compare'>('draft'),
+    [library, showLibrary] = useState(false),
+    [full, expand] = useState(false)
+  const [inspected, markInspected] = useState(false)
+  const [auditComplete] = useState(() => () => markInspected(true))
+  const [review, setReview] = useState<ChapterId[] | null>(null),
+    [consent, authorize] = useState(false)
+  const [live, setLive] = useState<ArchiveData | null>(null),
+    [liveError, setLiveError] = useState(''),
+    [mediaError, setMediaError] = useState('')
+  const [media, setMedia] = useState<ArchiveData>(empty),
+    [mediaReady, setMediaReady] = useState(false)
+  const lib = useRef<HTMLDetailsElement>(null)
   useEffect(() => {
-    let current = true
-    const paths = rows.map(row => row.media_key + '/thumb.webp')
-    setLinks(new Map())
-    setError('')
-    if (paths.length) void privateStorage.createSignedUrls(paths,180).then(({data,error}) => {
-      if (!current) return
-      if (error || !data) setError('缩略图暂时无法读取，仍可按标题选择。')
-      else setLinks(new Map(data.filter(row => row.signedUrl && row.path).map(row => [row.path!,row.signedUrl!])))
-    }).catch(() => { if (current) setError('缩略图暂时无法读取，仍可按标题选择。') })
-    return () => { current = false }
-  },[rows])
-  return {links,error}
-}
-
-function PhotoPicker({rows, choose, close}: {rows:CmsItem[]; choose:(id:string)=>void; close:()=>void}) {
-  const [query,setQuery] = useState('')
-  const [page,setPage] = useState(0)
-  const filtered = useMemo(() => {
-    const key = query.trim().toLocaleLowerCase()
-    return rows.filter(row => !key || [row.id,row.data.title,row.data.activity,row.data.takenAt].some(value => String(value ?? '').toLocaleLowerCase().includes(key)))
-  },[rows,query])
-  const visible = useMemo(() => filtered.slice(page * pageSize, (page + 1) * pageSize),[filtered,page])
-  const {links:thumbnails,error} = useThumbnails(visible)
-  return <ContentDialog title="选择章节照片" close={close}>
-    <label>查找照片<input type="search" autoFocus placeholder="作品名、活动、拍摄日或照片编号" value={query} onChange={e=>{setQuery(e.target.value);setPage(0)}}/></label>
-    {error && <p role="status">{error}</p>}
-    <div className="cms-photo-choices">{visible.map(row => {
-      const src = thumbnails.get(row.media_key + '/thumb.webp')
-      return <button type="button" key={row.id} onClick={()=>choose(row.id)}>{src && <img src={src} alt="" referrerPolicy="no-referrer"/>}<strong>{labelOf(row)}</strong><small>{row.data.takenAt} · {row.status === 'published' ? '已发布' : '草稿'}</small></button>
-    })}</div>
-    {!visible.length && <p>没有符合条件的照片。</p>}
-    <div className="cms-editor-actions"><button disabled={!page} onClick={()=>setPage(page-1)}>上一页</button>
-      <span>{page + 1} / {Math.max(1,Math.ceil(filtered.length/pageSize))}</span>
-      <button disabled={(page+1)*pageSize>=filtered.length} onClick={()=>setPage(page+1)}>下一页</button></div>
-  </ContentDialog>
-}
-
-function Preview({archive,chapter,close}:{archive:ArchiveData;chapter:ChapterId;close:()=>void}) {
-  const frame = useRef<HTMLIFrameElement>(null)
-  const [token] = useState(() => crypto.randomUUID())
+    const key = (event: KeyboardEvent) => {
+      const field = event.target as HTMLElement
+      if (
+        (!event.ctrlKey && !event.metaKey) ||
+        event.altKey ||
+        field.isContentEditable ||
+        /^(INPUT|TEXTAREA|SELECT)$/.test(field.tagName) ||
+        review ||
+        mode === 'live'
+      )
+        return
+      if (event.key.toLowerCase() === 'z') {
+        event.preventDefault()
+        if (event.shiftKey) draft.redo()
+        else draft.undo()
+      } else if (event.key.toLowerCase() === 'y') {
+        event.preventDefault()
+        draft.redo()
+      }
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [draft.undo, draft.redo, mode, review])
+  const doc = draft.book[chapter],
+    usage = useMemo(() => uses(draft.book), [draft.book])
+  const mediaSignature = useMemo(() => {
+    const ids = new Set(usage.keys())
+    return items
+      .filter((i) => ids.has(i.id) && i.kind === 'photo' && !i.deleted_at)
+      .map((i) => [i.id, i.media_key, i.updated_at].join(':'))
+      .sort()
+      .join('|')
+  }, [usage, items])
+  const rowsRef = useRef(items)
+  rowsRef.current = items
   useEffect(() => {
-    function receive(e:MessageEvent) {
-      const viewer = frame.current?.contentWindow
-      if (!viewer || e.origin !== location.origin || e.source !== viewer || e.data?.type !== 'cms:preview-ready' || e.data.token !== token) return
-      viewer.postMessage({type:'cms:draft', token, archive, chapter},location.origin)
-    }
-    window.addEventListener('message',receive)
-    return () => window.removeEventListener('message',receive)
-  },[archive,chapter,token])
-  return <ContentDialog title="首页草稿预览" close={close}><p>可在画面内滚动查看各章节。私密预览图的签名有效期为五分钟。</p>
-    <iframe className="cms-draft-frame" ref={frame} referrerPolicy="no-referrer" title="实际摄影空间预览"
-      src={import.meta.env.BASE_URL + 'admin/?draftPreview=' + token}/></ContentDialog>
-}
-
-function ChapterForm({id,entry,items,onDone,notice}:{id:ChapterId;entry?:CmsItem;items:CmsItem[];onDone:()=>void;notice:(s:string)=>void}) {
-  const [draft,setDraft] = useState<HomeChapter>(() => ({...entry?.data,id}))
-  const [slot,setSlot] = useState<Slot|null>(null)
-  const [archive,setArchive] = useState<ArchiveData|null>(null)
-  const [consent,setConsent] = useState(false)
-  const [busy,setBusy] = useState(false)
-  const [error,setError] = useState('')
-  const rows = useMemo(()=>items.filter(row=>!row.deleted_at && row.kind==='photo' && row.media_key),[items])
-  const byId = useMemo(()=>new Map(rows.map(row=>[row.id,row])),[rows])
-  const selectedRows = useMemo(() => [draft.imageId,draft.echoId,draft.foregroundId].flatMap(value => {
-    const row = value && byId.get(value)
-    return row ? [row] : []
-  }),[byId,draft.imageId,draft.echoId,draft.foregroundId])
-  const {links:thumbnails} = useThumbnails(selectedRows)
-  const slots: Slot[] = id === 'opening' ? ['imageId','foregroundId','echoId'] : ['imageId','echoId']
-  const mood = draft.mood ?? defaultMoods[id]
-  const change = (patch:Partial<HomeChapter>) => { setDraft(previous=>({...previous,...patch})); setConsent(false); notice(''); setError('') }
-  function normalized(value:HomeChapter = draft) {
-    const photoIds = new Set(byId.keys())
-    const albumIds = new Set(items.filter(row=>!row.deleted_at && row.kind==='album').map(row=>row.id))
-    const childIds = new Set(items.filter(row=>!row.deleted_at && row.kind==='child').map(row=>row.id))
-    if (value.href?.trim() && !chapterHref(value.href.trim(),photoIds,albumIds,childIds)) {
-      throw new Error('请输入有效的站内页面或已存在的档案链接。')
-    }
-    for (const key of slots) if (value[key] && !byId.has(value[key]!)) throw new Error('所选照片已移入回收站，请重新选择。')
-    return publicChapters([{...value,visibility:undefined,href:value.href?.trim()}],photoIds,albumIds,childIds)[0]
-  }
-  async function submit(mode:'preview'|'draft'|'publish') {
-    if (busy) return
-    setBusy(true); setError(''); notice('')
-    let saved = false
-    try {
-      const clean = normalized()
-      if (mode === 'preview') { setArchive(await previewArchive(items,clean)); return }
-      if (mode === 'publish') {
-        if (!consent) throw new Error('请先确认公开授权。')
-        const unready = slots.find(key => clean[key] && byId.get(clean[key]!)?.status !== 'published')
-        if (unready) throw new Error('请先在全部照片中发布选中的照片，再发布章节。')
-        if (clean.href) {
-          const liveIds = (kind:CmsItem['kind']) => new Set(items.filter(row =>
-            row.kind === kind && !row.deleted_at && row.status === 'published' && (kind !== 'child' || row.data.searchable === true)
-          ).map(row => row.id))
-          if (!chapterHref(clean.href,liveIds('photo'),liveIds('album'),liveIds('child'))) {
-            throw new Error('链接所指的档案还未公开，请先发布或更换链接。')
-          }
+    const abort = new AbortController(),
+      created: string[] = []
+    setMediaReady(false)
+    setMediaError('')
+    const ids = new Set(mediaSignature ? mediaSignature.split('|').map((i) => i.split(':')[0]) : [])
+    void previewMedia(rowsRef.current, ids, abort.signal, created)
+      .then((next) => {
+        if (!abort.signal.aborted) {
+          setMedia(next)
+          setMediaReady(true)
         }
-      }
-      const {id:chapter,...fields} = clean
-      await runContentAction('cms_save_items',{p_items:[{id:chapter,kind:'chapter',expected_updated_at:entry?.updated_at ?? null,
-        data:{...fields,visibility:mode === 'publish' ? 'public' : entry?.data.visibility ?? 'private'}}]})
-      saved = true
-      if (mode === 'publish') {
-        const latest = await client.from('cms_items').select('data,updated_at').eq('kind','chapter').eq('id',chapter).single()
-        if (latest.error) throw latest.error
-        if (JSON.stringify(normalized({...latest.data.data,id:chapter})) !== JSON.stringify(clean)) {
-          throw new Error('本章已在另一处修改，请刷新并重新审核后发布。')
+      })
+      .catch(() => {
+        if (!abort.signal.aborted) {
+          setMediaError('预览图读取失败，请刷新素材后重试。')
+          setMedia(empty)
         }
-        await runContentAction('cms_change',{p_action:'publish',p_targets:[{kind:'chapter',id:chapter,expected_updated_at:latest.data.updated_at}],p_consent:true})
-      }
-      notice(mode === 'publish' ? '本章已发布。访客下次读取公开档案时即可看到更新。' : '本章草稿已保存。')
-    } catch (e) {
-      const message = errorText(e)
-      if (saved) notice('草稿已保存，发布未完成。' + message)
-      else setError(message)
-    } finally {
-      setBusy(false)
-      if (saved) onDone()
+      })
+    return () => {
+      abort.abort()
+      created.forEach(URL.revokeObjectURL)
+    }
+  }, [mediaSignature, liveEpoch])
+  const sceneAssets = useMemo(() => {
+    const scenePhotos = new Map(media.photos.map((p) => [p.id, p]))
+    const needed = new Set([
+      live?.siteAppearance?.logoId,
+      live?.siteAppearance?.iconId,
+      live?.pageSettings?.future?.coverId,
+    ])
+    for (const photo of live?.photos ?? []) {
+      if (needed.has(photo.id) && !scenePhotos.has(photo.id)) scenePhotos.set(photo.id, photo)
+    }
+    return {
+      ...media,
+      photos: [...scenePhotos.values()],
+      siteAppearance: live?.siteAppearance,
+      pageSettings: live?.pageSettings,
+    }
+  }, [media, live])
+  const safeLinks = useMemo(
+    () => ({
+      photos: new Set([...sceneAssets.photos.map((p) => p.id), ...(live?.photos ?? []).map((p) => p.id)]),
+      albums: new Set(sceneAssets.albums.map((a) => a.id)),
+      children: new Set(sceneAssets.children.map((c) => c.id)),
+    }),
+    [sceneAssets, live],
+  )
+  const archive = useMemo(
+    () => ({
+      ...sceneAssets,
+      chapters: publicChapters(
+        Object.values(draft.book),
+        safeLinks.photos,
+        safeLinks.albums,
+        safeLinks.children,
+      ),
+    }),
+    [draft.book, sceneAssets, safeLinks],
+  )
+  useEffect(() => {
+    const abort = new AbortController()
+    setLive(null)
+    setLiveError('')
+    void fetch(publicArchiveEndpoint || projectUrl + '/functions/v1/archive', {
+      cache: 'no-store',
+      credentials: 'omit',
+      redirect: 'error',
+      signal: abort.signal,
+    })
+      .then((r) => {
+        if (!r.ok) throw Error()
+        return r.json()
+      })
+      .then((data) => {
+        if (!abort.signal.aborted) setLive(publicArchive(data))
+      })
+      .catch(() => {
+        if (!abort.signal.aborted) setLiveError('读取正式公开版本失败，请检查连接后重试。')
+      })
+    return () => abort.abort()
+  }, [liveEpoch])
+  const pickChapter = (id: ChapterId) => {
+    setChapter(id)
+    select('main')
+    pause(true)
+  }
+  function patch(value: Partial<HomeChapter>) {
+    draft.update(chapter, { ...draft.book[chapter], version: 2, ...value })
+  }
+  function move(key: ElementKey, dx: number, dy: number) {
+    const profile = device === 'mobile' ? 'mobile' : 'desktop'
+    if (isSlot(key)) {
+      const layer = doc.layers?.[key],
+        v = layer?.[profile]
+      patch({
+        layers: {
+          ...doc.layers,
+          [key]: {
+            ...layer,
+            [profile]: { ...v, x: clamp((v?.x ?? 0) + dx), y: clamp((v?.y ?? 0) + dy) },
+          },
+        },
+      })
+    } else {
+      const layer = doc.typography?.[key],
+        v = layer?.[profile]
+      patch({
+        typography: {
+          ...doc.typography,
+          [key]: {
+            ...layer,
+            [profile]: { ...v, x: clamp((v?.x ?? 0) + dx), y: clamp((v?.y ?? 0) + dy) },
+          },
+        },
+      })
     }
   }
-  return <section className="cms-panel cms-chapter-form"><header><h2>{chapterNames[id]}</h2><small>{entry?.status==='published' ? '已发布' : entry ? '已存草稿' : '沿用策展配置'}</small></header>
-    <div className="cms-chapter-images">{slots.map(key => {
-      const selected = draft[key] ? byId.get(draft[key]!) : undefined
-      const thumb = selected && thumbnails.get(selected.media_key + '/thumb.webp')
-      const name = id==='opening' && key==='echoId' ? '右上副图（纱幔位置）' : names[key]
-      const caption = key==='imageId' ? 'caption' : key==='echoId' ? 'echoCaption' : 'foregroundCaption'
-      return <fieldset key={key} disabled={busy}><legend>{name}</legend>{thumb && <img className="cms-chapter-thumb" src={thumb} alt="" referrerPolicy="no-referrer"/>}<strong>{selected ? labelOf(selected) : '自动选片'}</strong>
-        <div className="cms-editor-actions"><button type="button" disabled={busy} onClick={()=>setSlot(key)}>选择{name}</button>
-          {draft[key] && <button type="button" onClick={()=>change({[key]:undefined})}>恢复自动</button>}</div>
-        <label>{name}图注<input maxLength={120} placeholder="沿用作品标题" value={draft[caption] ?? ''} onChange={e=>change({[caption]:e.target.value})}/></label>
-      </fieldset>
-    })}</div>
-    <fieldset disabled={busy} className="cms-chapter-words"><legend>文字与跳转</legend>
-      <label>章节标题<input maxLength={80} value={draft.title ?? ''} placeholder="沿用策展标题" onChange={e=>change({title:e.target.value})}/></label>
-      <label>章节文案<textarea rows={3} maxLength={360} value={draft.line ?? ''} placeholder="沿用策展文案" onChange={e=>change({line:e.target.value})}/></label>
-      <label>跳转链接<input placeholder="例如 /teacher 或 /albums/?date=2025-06-01" value={draft.href ?? ''} onChange={e=>change({href:e.target.value})}/></label>
-      <label>按钮文字<input maxLength={40} value={draft.action ?? ''} placeholder="沿用策展按钮" onChange={e=>change({action:e.target.value})}/></label></fieldset>
-    <fieldset className="cms-chapter-colors" disabled={busy}><legend>背景环境色</legend>{colors.map(([key,name])=>
-      <label key={key}>{name}<input type="color" value={mood[key]} onChange={e=>change({mood:{...mood,[key]:e.target.value}})}/></label>)}
-      {draft.mood && <button onClick={()=>change({mood:undefined})}>还原章节配色</button>}</fieldset>
-    <label className="cms-check"><input type="checkbox" checked={consent} disabled={busy} onChange={e=>setConsent(e.target.checked)}/>已核实本章文字、影像与公开展示范围的授权</label>
-    {error && <p role="alert" className="cms-error">{error}</p>}
-    <div className="cms-editor-actions"><button disabled={busy} onClick={()=>void submit('preview')}>预览实际首页</button>
-      <button disabled={busy} onClick={()=>void submit('draft')}>保存章节草稿</button>
-      <button className="primary" disabled={busy || !consent} onClick={()=>void submit('publish')}>发布本章</button></div>
-    {slot && <PhotoPicker rows={rows} close={()=>setSlot(null)} choose={value=>{change({[slot]:value});setSlot(null)}}/>}
-    {archive && <Preview archive={archive} chapter={id} close={()=>setArchive(null)}/>}
-  </section>
-}
-
-export default function HomeEditor({section,items,onDone}:Props) {
-  const [selected,setSelected] = useState<ChapterId>(section==='future'?'future':'opening')
-  const [message,setMessage] = useState('')
-  const entry = items.find(row=>row.kind==='chapter' && row.id===selected && !row.deleted_at)
-  return <div className="cms-home-editor">{section==='home' && <label className="cms-chapter-select">选择首页章节<select value={selected} onChange={e=>{setSelected(e.target.value as ChapterId);setMessage('')}}>
-    {Object.entries(chapterNames).map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>}
-    {message && <p role="status">{message}</p>}
-    <ChapterForm key={selected + ':' + (entry?.updated_at ?? '')} id={selected} entry={entry} items={items} onDone={onDone} notice={setMessage}/>
-  </div>
+  const slot = isSlot(selected) ? selected : 'main'
+  const activePhoto = items.find(
+    (i) => i.kind === 'photo' && i.id === doc[photoFields[slot]] && !i.deleted_at,
+  )
+  const openLibrary = () => {
+    showLibrary(true)
+    requestAnimationFrame(() => lib.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }))
+  }
+  const choose = (id: string) => {
+    const other = usage.get(id)?.some((p) => p.chapter === chapter && p.slot !== slot)
+    if (other && !window.confirm('本章另一个图位已使用这张照片。确认有意重复使用？')) return
+    patch({ [photoFields[slot]]: id })
+  }
+  function openReview(ids: ChapterId[]) {
+    markInspected(false)
+    setReview(ids)
+    authorize(false)
+  }
+  const checks = review ? checkCuration(draft.book, items, review) : []
+  if (review) {
+    const available = (kind: CmsItem['kind']) =>
+      new Set(
+        items
+          .filter((i) => i.kind === kind && i.published_at && !i.deleted_at && i.consented)
+          .map((i) => i.id),
+      )
+    const set = [available('photo'), available('album'), available('child')] as const
+    for (const id of review)
+      if (draft.book[id].href?.trim() && !chapterHref(draft.book[id].href?.trim(), ...set)) {
+        checks.push({ text: chapterNames[id] + ' 的按钮链接不是公开的站内目标。', blocking: true })
+      }
+  }
+  const source = (kind: 'draft' | 'live') => {
+    const isDraft = kind === 'draft',
+      sourceArchive = isDraft ? archive : live
+    if (!sourceArchive)
+      return (
+        <p role="status">
+          {liveError || '正在读取正式版本…'}{' '}
+          {liveError && <button onClick={() => increment((v) => v + 1)}>重试</button>}
+        </p>
+      )
+    return (
+      <div className="studio-pane">
+        <header>
+          {isDraft ? '编辑草稿' : '当前正式版本'}
+          <span>
+            {device === 'desktop' ? '1440 × 900' : device === 'tablet' ? '820 × 1024' : '390 × 844'}
+          </span>
+        </header>
+        <StudioCanvas
+          archive={sourceArchive}
+          chapter={chapter}
+          device={device}
+          paused={paused}
+          readOnly={!isDraft}
+          selected={selected}
+          title={isDraft ? '首页草稿真实画布' : '正式首页对照画布'}
+          onSelect={select}
+          onDrag={move}
+        />
+      </div>
+    )
+  }
+  useEffect(() => {
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') expand(false)
+    }
+    if (full) window.addEventListener('keydown', escape)
+    return () => window.removeEventListener('keydown', escape)
+  }, [full])
+  if (!draft.ready)
+    return (
+      <section className="cms-panel">
+        {draft.error ? (
+          <>
+            <p role="alert">{draft.error}</p>
+            <button onClick={() => void draft.reload()}>重新载入</button>
+          </>
+        ) : (
+          <p role="status">正在打开策展草稿…</p>
+        )}
+      </section>
+    )
+  return (
+    <div className={'studio' + (full ? ' studio-full' : '')}>
+      <header className="studio-top">
+        <div className="studio-top-title">
+          <Layers size={20} />
+          <h2>策展工作室</h2>
+        </div>
+        <div className="studio-toolbar" aria-label="策展工具栏">
+          <div className="studio-segment">
+            {Object.entries(devices).map(([k, [label, Icon]]) => (
+              <button key={k} aria-pressed={device === k} onClick={() => setDevice(k as Device)}>
+                <Icon size={16} />
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="studio-row">
+            <button
+              aria-label="撤销"
+              title="撤销"
+              disabled={!draft.canUndo || mode === 'live'}
+              onClick={draft.undo}
+            >
+              <Undo2 size={16} />
+            </button>
+            <button
+              aria-label="重做"
+              title="重做"
+              disabled={!draft.canRedo || mode === 'live'}
+              onClick={draft.redo}
+            >
+              <Redo2 size={16} />
+            </button>
+          </div>
+          <button
+            disabled={draft.busy || !draft.dirty.length || draft.blocked}
+            onClick={() => void draft.commit(chapterIds)}
+          >
+            <Save size={15} />
+            保存草稿
+          </button>
+          <button
+            className="studio-publish"
+            disabled={draft.busy || draft.blocked}
+            onClick={() => openReview([chapter])}
+          >
+            发布
+            <ChevronRight size={15} />
+          </button>
+          <button
+            aria-label={full ? '退出宽屏编辑' : '宽屏编辑'}
+            title={full ? '退出宽屏编辑' : '宽屏编辑'}
+            onClick={() => expand(!full)}
+          >
+            {full ? <X size={16} /> : <Maximize2 size={16} />}
+          </button>
+        </div>
+      </header>
+      {draft.error && (
+        <div className="cms-error" role="alert">
+          {draft.error} <button onClick={draft.retry}>重试保存</button>{' '}
+          <button
+            onClick={() => {
+              if (!draft.dirty.length || confirm('重新载入将舍弃尚未保存的改动。继续？')) void draft.reload()
+            }}
+          >
+            重新载入服务器草稿
+          </button>
+        </div>
+      )}
+      {mediaError && (
+        <div className="cms-error" role="alert">
+          {mediaError}
+          <button onClick={() => increment((n) => n + 1)}>重新读取</button>
+        </div>
+      )}
+      <div className="studio-layout">
+        <aside className="studio-structure">
+          <h3>首页章节</h3>
+          <nav aria-label="选择首页章节">
+            {chapterIds.map((id) => (
+              <button
+                key={id}
+                data-active={chapter === id}
+                aria-pressed={chapter === id}
+                onClick={() => pickChapter(id)}
+              >
+                {chapterNames[id]} {chapter === id && <ChevronRight size={14} />}
+              </button>
+            ))}
+          </nav>
+          <h3>图层</h3>
+          <nav aria-label="选择照片图层">
+            {slots(chapter).map((k) => (
+              <button
+                key={k}
+                data-active={selected === k}
+                onClick={() => {
+                  select(k)
+                  pause(true)
+                }}
+              >
+                <Picture size={13} />
+                {slotName(k, chapter)}
+              </button>
+            ))}
+          </nav>
+          <details className="studio-text-tree" open={!isSlot(selected) || undefined}>
+            <summary>文字图层</summary>
+            <nav aria-label="选择文字元素">
+              {(Object.keys(textNames) as TextPart[]).map((k) => (
+                <button
+                  key={k}
+                  data-active={selected === k}
+                  onClick={() => {
+                    select(k)
+                    pause(true)
+                  }}
+                >
+                  {textNames[k]}
+                </button>
+              ))}
+            </nav>
+          </details>
+        </aside>
+        <section className="studio-center">
+          <header className="studio-viewbar">
+            <div className="studio-segment">
+              {(['draft', 'live', 'compare'] as const).map((k, i) => (
+                <button key={k} aria-pressed={mode === k} onClick={() => setMode(k)}>
+                  {k === 'compare' ? <Columns2 size={14} /> : k === 'live' ? <Eye size={14} /> : null}
+                  {['草稿', '正式版', '对照'][i]}
+                </button>
+              ))}
+            </div>
+            <button aria-pressed={!paused} onClick={() => pause(!paused)}>
+              {paused ? <Play size={13} /> : <Pause size={13} />} {paused ? '滚动预览' : '暂停编辑'}
+            </button>
+          </header>
+          <div className={'studio-stage ' + (mode === 'compare' ? 'studio-compare' : '')}>
+            {mode !== 'live' && source('draft')}
+            {mode !== 'draft' && source('live')}
+          </div>
+          <footer className="studio-status">
+            <span>
+              {chapterNames[chapter]} / {isSlot(selected) ? slotName(selected, chapter) : textNames[selected]}
+            </span>
+            <span role="status">
+              {draft.busy
+                ? '正在写入…'
+                : draft.error
+                  ? '保存待处理'
+                  : draft.dirty.length
+                    ? '等待自动保存'
+                    : draft.message || '草稿已同步'}
+            </span>
+          </footer>
+        </section>
+        <div className="studio-props">
+          {mode === 'live' ? (
+            <section className="studio-inspector">
+              <h3>正式版本</h3>
+              <p>当前画布读取公开目录。</p>
+              <button onClick={() => setMode('draft')}>返回编辑</button>
+            </section>
+          ) : (
+            <Inspector
+              chapter={doc}
+              selected={selected}
+              device={device}
+              patch={patch}
+              choose={openLibrary}
+              selectedName={
+                activePhoto &&
+                (activePhoto.data.title || activePhoto.data.activity || activePhoto.data.takenAt)
+              }
+            />
+          )}
+          {mode !== 'live' && (
+            <details className="studio-reset">
+              <summary>还原本章</summary>
+              <button
+                onClick={() => {
+                  if (confirm('将本章恢复到默认展览素材、文字和构图？可通过撤销找回。'))
+                    draft.update(chapter, { id: chapter, version: 2 })
+                }}
+              >
+                恢复章节默认设置
+              </button>
+            </details>
+          )}
+        </div>
+      </div>
+      <details
+        ref={lib}
+        open={library}
+        className="studio-drawer"
+        onToggle={(e) => showLibrary(e.currentTarget.open)}
+      >
+        <summary>
+          <span>
+            <BookOpen size={16} />
+            摄影作品库
+          </span>
+          <small>{items.filter((i) => i.kind === 'photo' && !i.deleted_at).length} 张</small>
+          <ChevronDown size={15} />
+        </summary>
+        {library && (
+          <PhotoLibrary
+            items={items}
+            book={draft.book}
+            chapter={chapter}
+            slot={slot}
+            choose={(id) => {
+              setMode('draft')
+              select(slot)
+              choose(id)
+            }}
+          />
+        )}
+      </details>
+      {review && (
+        <ContentDialog
+          title="策展发布检查"
+          close={() => {
+            if (!draft.busy) setReview(null)
+          }}
+        >
+          <p>选择此次发布范围。统一发布会在同一个数据库事务内更新六章。</p>
+          <div className="studio-segment">
+            <button
+              aria-pressed={review.length === 1}
+              onClick={() => {
+                openReview([chapter])
+              }}
+            >
+              仅发布本章
+            </button>
+            <button
+              aria-pressed={review.length === 6}
+              onClick={() => {
+                openReview(chapterIds)
+              }}
+            >
+              统一发布六章
+            </button>
+          </div>
+          <p>{review.map((id) => chapterNames[id]).join('、')}</p>
+          <Audit key={review.join(',')} archive={archive} targets={review} done={auditComplete} />
+          <ul className="studio-checks">
+            {checks.length ? (
+              checks.map((issue, i) => (
+                <li key={i} data-block={issue.blocking}>
+                  {issue.text}
+                </li>
+              ))
+            ) : (
+              <li>
+                <Check size={15} /> 未发现自选照片或构图异常
+              </li>
+            )}
+          </ul>
+          <p>
+            <small>未指定图源的图位使用独立默认展览素材。需回退已发布版本时，可到「发布记录」操作。</small>
+          </p>
+          <label className="studio-check">
+            <input type="checkbox" checked={consent} onChange={(e) => authorize(e.target.checked)} />
+            已核实公开授权，并检查图位、文字与构图
+          </label>
+          {draft.error && (
+            <p className="cms-error" role="alert">
+              {draft.error}
+            </p>
+          )}
+          <footer>
+            <button disabled={draft.busy} onClick={() => setReview(null)}>
+              取消
+            </button>
+            <button
+              className="primary"
+              disabled={!consent || draft.busy || checks.some((i) => i.blocking) || !mediaReady || !inspected}
+              onClick={async () => {
+                if (await draft.commit(review, true)) setReview(null)
+              }}
+            >
+              确认发布
+            </button>
+          </footer>
+        </ContentDialog>
+      )}
+    </div>
+  )
 }

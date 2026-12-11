@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import type { CmsItem } from './client'
+import PeoplePicker from './PeoplePicker'
 import { ContentDialog } from './ContentDialog'
 import { errorText, labelOf, photoGroups, runContentAction, splitThemes } from './contentActions'
 
@@ -9,6 +10,7 @@ const fields: [string, string][] = [
   ['category', '摄影分类'],
   ['teacherGroup', '作品类别'],
   ['themes', '摄影主题'],
+  ['subjectIds', '关联出镜孩子'],
   ['photographer', '摄影来源及摄影者'],
   ['featured', '精选作品'],
   ['downloadAllowed', '公开下载按钮'],
@@ -27,6 +29,9 @@ export function BulkEditor({
 }) {
   const [enabled, setEnabled] = useState<string[]>([])
   const [values, setValues] = useState<Record<string, string>>({ source: 'teacher' })
+  const [subjects, setSubjects] = useState<string[]>([])
+  const [subjectMode, setSubjectMode] = useState('append')
+  const [completed, setCompleted] = useState(0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   function change(key: string, value: string) {
@@ -45,6 +50,8 @@ export function BulkEditor({
           patch.photographerType = values.source
           patch.photographerLabel = values.source === 'teacher' ? values.label?.trim() || '' : ''
           patch.photographerId = values.source === 'child' ? values.author || '' : ''
+        } else if (key === 'subjectIds') {
+          if (subjectMode === 'append' && !subjects.length) throw Error('请选择要关联的孩子。')
         } else if (key === 'themes') {
           const themes = splitThemes(value)
           patch.themes = themes
@@ -53,11 +60,19 @@ export function BulkEditor({
         else if (key === 'featured' || key === 'downloadAllowed') patch[key] = value === 'yes'
         else patch[key] = value
       }
-      await runContentAction('cms_patch_items', {
-        p_kind: 'photo',
-        p_ids: rows.map((row) => row.id),
-        p_patch: patch,
-      })
+      for (let start = completed; start < rows.length; start += 1000) {
+        const batch = rows.slice(start, start + 1000)
+        const updates = batch.map((row) => {
+          const data = { ...row.data, ...patch }
+          if (enabled.includes('subjectIds')) {
+            const old = Array.isArray(row.data.subjectIds) ? row.data.subjectIds : []
+            data.subjectIds = subjectMode === 'append' ? [...new Set([...old, ...subjects])] : subjects
+          }
+          return { kind: row.kind, id: row.id, expected_updated_at: row.updated_at, data }
+        })
+        await runContentAction('cms_save_items', { p_items: updates })
+        setCompleted(start + batch.length)
+      }
       saved('已将勾选的字段写入 ' + rows.length + ' 张照片的草稿。')
     } catch (cause) {
       setError(errorText(cause))
@@ -68,7 +83,7 @@ export function BulkEditor({
   return (
     <ContentDialog title={'批量修改 ' + rows.length + ' 张照片'} close={close} busy={busy}>
       <form onSubmit={submit}>
-        <fieldset disabled={busy} className="cms-bulk-fields">
+        <fieldset disabled={busy || completed > 0} className="cms-bulk-fields">
           <p>勾选要统一修改的字段。可选字段留空将清除原值。</p>
           {fields.map(([key, label]) => (
             <div key={key}>
@@ -83,7 +98,18 @@ export function BulkEditor({
                 {label}
               </label>
               {enabled.includes(key) &&
-                (key === 'photographer' ? (
+                (key === 'subjectIds' ? (
+                  <div>
+                    <label>
+                      关联方式
+                      <select value={subjectMode} onChange={(e) => setSubjectMode(e.target.value)}>
+                        <option value="append">追加并保留原有关联</option>
+                        <option value="replace">替换已选照片的出镜名单</option>
+                      </select>
+                    </label>
+                    <PeoplePicker people={children} selected={subjects} onChange={setSubjects} />
+                  </div>
+                ) : key === 'photographer' ? (
                   <div className="cms-inline-inputs">
                     <select
                       aria-label="统一摄影来源"
@@ -158,6 +184,11 @@ export function BulkEditor({
             </div>
           ))}
         </fieldset>
+        {completed > 0 && (
+          <p role="status">
+            已保存 {completed} / {rows.length} 张。
+          </p>
+        )}
         {error && (
           <p className="cms-record-error" role="alert">
             {error}

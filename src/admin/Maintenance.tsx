@@ -18,6 +18,7 @@ type Release = {
 }
 const actions: Record<string, string> = {
   publish: '发布',
+  review: '策展审核',
   unpublish: '取消发布',
   trash: '移入回收站',
   restore: '从回收站恢复',
@@ -160,7 +161,9 @@ export default function Maintenance({ section, items, email, onDone }: Props) {
                     <p>{chineseError({ message: row.error }, '操作失败，请核对所选档案后重试。')}</p>
                   )}
                 </div>
-                {row.status === 'failed' ? (
+                {row.status === 'failed' && row.action === 'review' ? (
+                  <small>请在原编辑页面核对最新版本后重新发布。</small>
+                ) : row.status === 'failed' ? (
                   <button disabled={busy} onClick={() => void release('retry', row.id)}>
                     重试
                   </button>

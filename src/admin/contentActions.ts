@@ -20,7 +20,9 @@ export function labelOf(item: CmsItem) {
     item.data.title ||
       item.data.name ||
       item.data.date ||
-      (item.kind === 'photo' ? '未命名照片' : item.id),
+      (item.kind === 'photo'
+        ? [item.data.activity || '摄影作品', item.data.takenAt].filter(Boolean).join(' · ')
+        : item.id),
   )
 }
 
@@ -32,9 +34,7 @@ export function statusOf(item: CmsItem) {
 
 export function errorText(error: unknown) {
   const msg =
-    error && typeof error === 'object' && 'message' in error
-      ? String(error.message)
-      : String(error ?? '')
+    error && typeof error === 'object' && 'message' in error ? String(error.message) : String(error ?? '')
   if (/duplicate|unique|23505/i.test(msg)) return '已有相同的记录或文件，请重新选择。'
   if (/conflict|stale|40001/i.test(msg)) return '记录已在另一处更新，请关闭编辑器并刷新后重试。'
   return chineseError({ message: msg }, '操作未能完成。请刷新核对记录或查看发布记录后重试。')

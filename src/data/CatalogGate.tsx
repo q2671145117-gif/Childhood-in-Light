@@ -42,7 +42,7 @@ export function CatalogGate({ render }: { render: () => ReactNode }) {
       const body = await response.text()
       if (controller.signal.aborted || body === latest.current) return
       const data = publicArchive(JSON.parse(body))
-      if (!latest.current && data.photos.length) stageOpening()
+      if (!latest.current) stageOpening()
       latest.current = body
       setPublicArchive(data)
       setState(previous => ({ ready: true, error: false, revision: previous.revision + 1 }))

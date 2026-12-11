@@ -1,3 +1,5 @@
+import { photoTitle } from '../../supabase/functions/_shared/photoTitle.ts'
+import { projectPresentation } from '../../supabase/functions/_shared/presentation.ts'
 import { publicChapters } from './chapters.ts'
 import { localDevelopmentUrl } from './localUrls.ts'
 import type { Album, ArchiveData, Child, Photo, Publication } from './types.ts'
@@ -80,7 +82,7 @@ export function publicArchive(input: unknown, now = Date.now()): ArchiveData {
       openingCrop: row.openingCrop && Number.isFinite(row.openingCrop.x) && Number.isFinite(row.openingCrop.y) ? {
         x: Math.max(0, Math.min(row.openingCrop.x, 100)), y: Math.max(0, Math.min(row.openingCrop.y, 100)),
       } : undefined,
-      title: string(row.title) || '未命名作品', story: string(row.story), alt: string(row.alt) || string(row.title),
+      title: photoTitle(row.title, row.activity, row.takenAt), story: string(row.story), alt: string(row.alt) || string(row.title),
       photographerType: row.photographerType, photographerId: author ? string(row.photographerId) : '',
       photographerLabel: row.photographerType === 'teacher' ? string(row.photographerLabel) : undefined,
       subjectIds: Array.isArray(row.subjectIds) ? row.subjectIds.filter(child => childIds.has(child)) : [],
@@ -94,9 +96,14 @@ export function publicArchive(input: unknown, now = Date.now()): ArchiveData {
   }))
   const byId = new Map(photos.map(row => [row.id, row]))
   return {
+    ...projectPresentation(feed.pageSettings,feed.siteAppearance,byId),
     photos,
     albums: albums.map(row => ({ ...row, coverId: byId.get(row.coverId)?.albumId === row.id ? row.coverId : firstByAlbum.get(row.id) ?? '' })),
-    children: children.map(row => ({ ...row, coverId: byId.get(row.coverId)?.subjectIds.includes(row.id) ? row.coverId : '' })),
+    children: children.map(row => {
+      const cover=byId.get(row.coverId)
+      const related=cover && (cover.subjectIds.includes(row.id) || cover.creatorId===row.id || (cover.photographerType==='child' && cover.photographerId===row.id))
+      return {...row,coverId:related ? row.coverId : ''}
+    }),
     chapters: publicChapters(feed.chapters, new Set(byId.keys()), new Set(dates.keys()), childIds),
     futurePhotoId: feed.futurePhotoId && byId.has(feed.futurePhotoId) ? feed.futurePhotoId : undefined,
   }

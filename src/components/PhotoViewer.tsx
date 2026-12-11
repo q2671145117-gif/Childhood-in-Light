@@ -442,20 +442,20 @@ function Viewer({ photos, initialId, onClose, historyScope }: PhotoViewerProps) 
         </div>
       </div>
       {info && <aside className="photo-viewer-details" id="photo-viewer-info" aria-label="照片信息" aria-live="polite">
-        <div className="photo-viewer-meta"><Link to={archiveAlbumPath(photo.albumId)} replace={ownsCurrentEntry} onClick={closeForLink} aria-label={'查看 ' + photo.takenAt + ' 当天相册'}><time dateTime={photo.takenAt}>{photo.takenAt.replaceAll('-', '.')}</time><ArrowUpRight size={12} aria-hidden="true"/></Link><span>{photo.theme}</span></div>
+        {photo.exhibitionAsset ? <div className="photo-viewer-meta">展览素材 · 合成影像</div> : <div className="photo-viewer-meta"><Link to={archiveAlbumPath(photo.albumId)} replace={ownsCurrentEntry} onClick={closeForLink} aria-label={'查看 ' + photo.takenAt + ' 当天相册'}><time dateTime={photo.takenAt}>{photo.takenAt.replaceAll('-', '.')}</time><ArrowUpRight size={12} aria-hidden="true"/></Link><span>{photo.theme}</span></div>}
         <h3>{photo.title}</h3>
         {photo.story && <p>{photo.story}</p>}
-        <dl className="photo-byline">
+        {!photo.exhibitionAsset && <dl className="photo-byline">
           <div><dt>{photo.photographerType === 'child' ? '小摄影师' : '摄影者'}</dt><dd><Link to={photo.photographerType === 'child' ? '/young-photographers?photographer=' + encodeURIComponent(photo.photographerId) : '/teacher'} replace={ownsCurrentEntry} onClick={closeForLink}>{photographerName(photo)}</Link></dd></div>
           {photo.activity && <div><dt>拍摄活动</dt><dd>{photo.activity}</dd></div>}
           {creator && <div><dt>作品创作者</dt><dd>{creator.name}</dd></div>}
           {subjects.length > 0 && <div><dt>镜头里</dt><dd>{subjects.map((child, position) => <span key={child.id}>{position > 0 && '、'}<Link to={archiveChildPath(child.id)} replace={ownsCurrentEntry} onClick={closeForLink}>{child.name}</Link></span>)}</dd></div>}
-        </dl>
+        </dl>}
         <div className="photo-info-actions">
-          <button type="button" onClick={copyShare}><Link2 size={15} aria-hidden="true"/>复制作品链接</button>
+          {!photo.exhibitionAsset && <button type="button" onClick={copyShare}><Link2 size={15} aria-hidden="true"/>复制作品链接</button>}
           {photo.downloadAllowed === true && <a href={photo.downloadSrc || photo.originalSrc || photo.src} download><Download size={15} aria-hidden="true"/>下载照片</a>}
         </div>
-        {showShare && <label className="photo-share-field">作品链接<input ref={shareField} type="url" readOnly value={shareUrl.href}/></label>}
+        {!photo.exhibitionAsset && showShare && <label className="photo-share-field">作品链接<input ref={shareField} type="url" readOnly value={shareUrl.href}/></label>}
       </aside>}
     </div>
   </dialog>

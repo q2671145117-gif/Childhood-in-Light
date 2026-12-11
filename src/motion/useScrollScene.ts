@@ -42,8 +42,9 @@ export function useScrollScene<T extends HTMLElement>(
       context = undefined
       if (!scope) return
       delete scope.dataset.scrollProfile
-      if (reduced.matches || device.connection?.saveData || (device.deviceMemory ?? 8) <= 2 ||
-          (device.hardwareConcurrency || 4) <= 2) return
+      const stillEditor = Boolean(document.documentElement.dataset.draftPreview && document.documentElement.dataset.studioChapter)
+      if (!stillEditor && (reduced.matches || device.connection?.saveData || (device.deviceMemory ?? 8) <= 2 ||
+          (device.hardwareConcurrency || 4) <= 2)) return
       if (!registered) {
         gsap.registerPlugin(ScrollTrigger)
         // Route history owns reading positions, including while ScrollTrigger refreshes.
@@ -57,11 +58,19 @@ export function useScrollScene<T extends HTMLElement>(
       }, scope)
       refreshAfterLayout()
     }
+    const syncStillEditor = () => {
+      const reducedDevice = reduced.matches || device.connection?.saveData || (device.deviceMemory ?? 8) <= 2 ||
+        (device.hardwareConcurrency || 4) <= 2
+      if (document.documentElement.dataset.draftPreview && reducedDevice &&
+          Boolean(document.documentElement.dataset.studioChapter) !== Boolean(scope.dataset.scrollProfile)) sync()
+    }
     sync()
+    window.addEventListener('studio:position',syncStillEditor)
     reduced.addEventListener('change', sync)
     small.addEventListener('change', sync)
     device.connection?.addEventListener('change', sync)
     return () => {
+      window.removeEventListener('studio:position',syncStillEditor)
       reduced.removeEventListener('change', sync)
       small.removeEventListener('change', sync)
       device.connection?.removeEventListener('change', sync)

@@ -1,3 +1,5 @@
+import { PagePrints } from '../components/PagePresentation'
+import { pageSettings,siteAppearance } from '../data'
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
@@ -368,7 +370,9 @@ export function AlbumsPage() {
   const [selectedId, setSelectedId] = useState('')
   const dates = useMemo(() => prepRows(filters.source), [albums, photos, filters.source])
   const availableYears = Array.from(new Set(albums.map(album => album.date.slice(0, 4))))
-  const mode = ['calendar', 'covers'].includes(params.get('view') ?? '') ? params.get('view')! : 'timeline'
+  const config=pageSettings.albums
+  const defaultMode=config?.mode || (siteAppearance.mode==='grid'?'covers':siteAppearance.mode==='list'?'calendar':'timeline')
+  const mode = ['calendar','covers','timeline'].includes(params.get('view') ?? '') ? params.get('view')! : defaultMode
   const requestedMonth = params.get('month') ?? ''
   const selectedYear = availableYears.includes(params.get('year') ?? '') ? params.get('year')! : ''
   const defaultMonth = dates.find(row => row.album.date.startsWith(selectedYear))?.album.date.slice(0, 7)
@@ -408,10 +412,10 @@ export function AlbumsPage() {
     <ArchiveScene className={'memory-index' + (mode !== 'timeline' ? ' memory-index-fast' : '')}
       sceneKey={mode + String(Boolean(current?.cover))}>
       {mode === 'timeline' ? <section className="memory-projector" data-memory-opening aria-label="日期相册预览">
-        <Atmosphere className="archive-mood" mood={dateMood}/>
+        <Atmosphere className="archive-mood" mood={config?.ambient?{...dateMood,background:config.ambient}:dateMood}/>
         <Air photo={projected} before={leaving} />
         <div className="archive-frame memory-projector-inner">
-          <h1>时光相册</h1>
+          <h1>{config?.title || '时光相册'}</h1>
           {current && (
             <>
               <Link
@@ -453,11 +457,12 @@ export function AlbumsPage() {
             </>
           )}
         </div>
-      </section> : <div className="archive-frame archive-index-intro"><h1>时光相册</h1></div>}
-      <div className="archive-frame memory-calendar" id="memory-calendar">
+      </section> : <div className="archive-frame archive-index-intro"><h1>{config?.title || '时光相册'}</h1></div>}
+      <div className="archive-frame memory-calendar" id="memory-calendar" style={config?.ambient?{borderTopColor:config.ambient}:undefined}>
+        {config?.intro && <p className="page-introduction">{config.intro}</p>}<PagePrints page="albums"/>
         <div className="memory-calendar-tools">
           <ModeSwitch label="相册浏览方式" mode={mode} choices={albumViews} choose={next => {
-            change({ view: next === 'timeline' ? '' : next, page: '', month: '', year: '' })
+            change({ view: next === defaultMode ? '' : next, page: '', month: '', year: '' })
             if (next !== 'timeline') moveToControls('memory-calendar')
           }}/>
           {latest && <Link className="archive-inline" to={path(latest.album)} state={linkState}>
@@ -695,7 +700,9 @@ function GrowthSpread({ child, portrait, own, index, state }: {
 export function GrowthPage() {
   const { params, change } = useArchiveQuery()
   const state = useArchiveLinkState()
-  const mode = ['list', 'spreads'].includes(params.get('view') ?? '') ? params.get('view')! : 'covers'
+  const config=pageSettings.growth
+  const defaultMode=config?.mode || (siteAppearance.mode==='depth'?'spreads':siteAppearance.mode==='list'?'list':'covers')
+  const mode = ['covers','list','spreads'].includes(params.get('view') ?? '') ? params.get('view')! : defaultMode
   const sort = params.get('sort') === 'name' ? 'name' : 'updated'
   const nickname = params.get('q') ?? ''
   const needle = useDeferredValue(nickname).normalize('NFKC').trim().toLocaleLowerCase('zh-CN')
@@ -709,13 +716,14 @@ export function GrowthPage() {
   const first = children[0]
   return (
     <ArchiveScene className="growing-index" sceneKey={mode + '-' + current.map(child => child.id).join('/')}>
-      <div className="growing-portal" data-memory-opening>
+      <div className="growing-portal" data-memory-opening style={config?.ambient?{backgroundColor:config.ambient}:undefined}>
         <Air photo={first ? portraitFor(first, photosForChild(first.id)) : undefined}/>
-        <div className="archive-frame"><h1>成长小册</h1><a className="growing-portal-link" href="#growth-index">选择孩子的手记 <ArrowDown aria-hidden="true" size={15}/></a></div>
+        <div className="archive-frame"><h1>{config?.title || '成长小册'}</h1><a className="growing-portal-link" href="#growth-index">选择孩子的手记 <ArrowDown aria-hidden="true" size={15}/></a></div>
       </div>
       <div className="archive-frame growing-voices" id="growth-index">
+        {config?.intro && <p className="page-introduction">{config.intro}</p>}<PagePrints page="growth"/>
         <div className="archive-growth-tools">
-          <ModeSwitch label="成长小册浏览方式" mode={mode} choices={journalViews} choose={view => change({ view: view === 'covers' ? '' : view, page: '' })}/>
+          <ModeSwitch label="成长小册浏览方式" mode={mode} choices={journalViews} choose={view => change({ view: view === defaultMode ? '' : view, page: '' })}/>
           <label className="archive-nickname">昵称搜索
             <input type="search" aria-label="搜索成长小册昵称" value={nickname}
               onChange={event => change({ q: event.target.value, page: '' }, true)}/>

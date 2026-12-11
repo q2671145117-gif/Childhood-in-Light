@@ -15,6 +15,8 @@ import {
   Home,
   Image,
   LayoutDashboard,
+  PanelsTopLeft,
+  HardDrive,
   LogOut,
   Menu,
   Palette,
@@ -27,6 +29,8 @@ import {
 } from 'lucide-react'
 import { chineseError, client, configured, fetchItems, type CmsItem } from './client'
 
+const Dashboard = lazy(() => import('./Dashboard'))
+const SiteEditor = lazy(() => import('./SiteEditor'))
 const Upload = lazy(() => import('./Upload'))
 const Content = lazy(() => import('./Content'))
 const HomeEditor = lazy(() => import('./HomeEditor'))
@@ -41,16 +45,18 @@ const sections = [
   ['albums', '时光相册', CalendarDays],
   ['children', '成长小册', BookOpen],
   ['home', '首页管理', Home],
+  ['pages', '页面管理', PanelsTopLeft],
   ['future', '写给未来', Send],
   ['drafts', '草稿箱', FilePen],
   ['trash', '回收站', Trash2],
   ['logs', '发布记录', FolderClock],
   ['backup', '数据备份', Archive],
+  ['storage', '存储管理', HardDrive],
   ['settings', '网站设置', Settings],
 ] as const
 export type Section = (typeof sections)[number][0]
 function currentSection(): Section {
-  return sections.find(([key]) => key === location.hash.slice(1))?.[0] ?? 'dashboard'
+  return sections.find(([key]) => key === location.hash.slice(1).split('?')[0])?.[0] ?? 'dashboard'
 }
 function Brand() {
   return (
@@ -116,71 +122,13 @@ function Login({
   )
 }
 
-function Dashboard({ items }: { items: CmsItem[] }) {
-  const active = items.filter((item) => !item.deleted_at)
-  const counts = [
-    ['photos', '全部照片', active.filter((i) => i.kind === 'photo').length],
-    ['drafts', '等待发布', active.filter((i) => i.status === 'draft' && i.kind !== 'settings').length],
-    ['albums', '拍摄日', active.filter((i) => i.kind === 'album').length],
-    ['children', '成长小册', active.filter((i) => i.kind === 'child').length],
-  ] as const
-  const latest = active
-    .filter((i) => i.kind === 'photo')
-    .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
-    .slice(0, 8)
-  return (
-    <>
-      <div className="cms-welcome">
-        <div>
-          <span>摄影档案</span>
-          <h2>从一张照片开始</h2>
-          <p>上传一组影像，整理拍摄日，再选择要公开的作品。</p>
-        </div>
-        <a className="cms-primary" href="#upload">
-          <CloudUpload size={18} />
-          上传照片
-        </a>
-      </div>
-      <div className="cms-metrics">
-        {counts.map(([key, label, num]) => (
-          <a key={key} href={'#' + key}>
-            <span>{label}</span>
-            <strong>{num}</strong>
-          </a>
-        ))}
-      </div>
-      <div className="cms-panel">
-        <header>
-          <h2>最近整理的照片</h2>
-          <a href="#photos">
-            全部照片 <ChevronRight size={15} />
-          </a>
-        </header>
-        {latest.length ? (
-          <ul className="cms-log-list">
-            {latest.map((item) => (
-              <li key={item.id}>
-                <strong>{item.data.title || '未命名照片'}</strong>
-                <small>
-                  {item.data.takenAt} · {item.status === 'published' ? '已发布' : '草稿'}
-                </small>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p>还没有照片。上传后的影像会先保存为私密草稿。</p>
-        )}
-      </div>
-    </>
-  )
-}
-
 function Workspace({ session }: { session: Session }) {
   const [section, setSection] = useState(currentSection)
   const [mobile, setMobile] = useState(false)
   const [items, setItems] = useState<CmsItem[]>([])
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
+  const [initialized, setInitialized] = useState(false)
   const serial = useRef(0)
   const refresh = useCallback(async () => {
     const id = ++serial.current
@@ -188,6 +136,7 @@ function Workspace({ session }: { session: Session }) {
     try {
       const rows = await fetchItems()
       if (serial.current === id) {
+        setInitialized(true)
         setItems(rows)
         setError('')
       }
@@ -269,7 +218,11 @@ function Workspace({ session }: { session: Session }) {
             </button>
           </div>
         </header>
-        <main className="cms-main">
+        <main
+          className={
+            section === 'home' || section === 'future' ? 'cms-main cms-main-studio' : 'cms-main'
+          }
+        >
           <header className="cms-page-heading">
             <h1>{title}</h1>
             <button aria-label="刷新档案" disabled={loading} onClick={() => void refresh()}>
@@ -282,19 +235,22 @@ function Workspace({ session }: { session: Session }) {
             </p>
           )}
           <Suspense fallback={<p role="status">正在打开…</p>}>
-            {section === 'dashboard' &&
+            {(section === 'dashboard' || section === 'storage') &&
               (loading && !items.length ? (
                 <p role="status">正在读取档案…</p>
               ) : (
-                <Dashboard items={items} />
+                <Dashboard items={items} storage={section === 'storage'} />
               ))}
             {(visitedUpload || section === 'upload') && (
               <div hidden={section !== 'upload'}>
-                <Upload onDone={refresh} defaults={defaults} />
+                <Upload onDone={refresh} defaults={defaults} items={items} />
               </div>
             )}
-            {(section === 'home' || section === 'future') && (
+            {initialized && (section === 'home' || section === 'future') && (
               <HomeEditor key={section} section={section} items={items} onDone={refresh} />
+            )}
+            {initialized && (section === 'settings' || section === 'pages') && (
+              <SiteEditor section={section} items={items} onDone={refresh} />
             )}
             {(section === 'logs' || section === 'backup' || section === 'settings') && (
               <Maintenance

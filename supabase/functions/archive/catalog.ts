@@ -1,3 +1,5 @@
+import { photoTitle } from '../_shared/photoTitle.ts'
+import {projectPresentation} from '../_shared/presentation.ts'
 import { publicChapters } from '../_shared/chapters.ts'
 
 type Fields = Record<string, unknown>
@@ -72,7 +74,7 @@ export function projectCatalog(input: unknown, base: string, now = Date.now()) {
       downloadSrc: d.downloadAllowed === true ? base + '/media/' + row.media_key + '/display.webp?download=1' : undefined,
       openingCrop: crop && typeof crop.x === 'number' && Number.isFinite(crop.x) && typeof crop.y === 'number' && Number.isFinite(crop.y)
         ? { x: clamp(crop.x), y: clamp(crop.y) } : undefined,
-      title: text(d.title) || '未命名作品', story: text(d.story), alt: text(d.alt) || text(d.title) || '摄影作品',
+      title: photoTitle(d.title, d.activity, d.takenAt), story: text(d.story), alt: text(d.alt) || text(d.title) || '摄影作品',
       photographerType: teacher ? 'teacher' : 'child', photographerId: teacher ? 'teacher' : childIds.has(text(d.photographerId)) ? text(d.photographerId) : '',
       photographerLabel: teacher ? text(d.photographerLabel) : undefined,
       subjectIds: childrenIn(d.subjectIds, childIds), creatorId: childIds.has(text(d.creatorId)) ? text(d.creatorId) : undefined,
@@ -89,6 +91,7 @@ export function projectCatalog(input: unknown, base: string, now = Date.now()) {
   const chapters = publicChapters(rows.filter(r => r.kind === 'chapter').map(r => ({ ...r.data, id: r.id })), photoIds, albumIds, childIds)
   const future = rows.find(r => r.kind === 'settings' && r.id === 'site')?.data.futurePhotoId
   return {
+    ...projectPresentation(Object.fromEntries(rows.filter(r=>r.kind==='settings' && r.id.startsWith('page-')).map(r=>[r.id.slice(5),r.data])),rows.find(r=>r.kind==='settings' && r.id==='site-appearance')?.data,byPhoto),
     photos, chapters, futurePhotoId: photoIds.has(text(future)) ? text(future) : undefined,
     albums: albums.map(r => {
       const cover = byPhoto.get(text(r.data.coverId))
@@ -102,7 +105,7 @@ export function projectCatalog(input: unknown, base: string, now = Date.now()) {
         .map(e => ({ date: text(e.date), text: text(e.text), visibility: 'public' })) : []
       return { ...publication(r), id: r.id, name: text(r.data.name), searchable: true, wish: text(r.data.wish),
         letter: text(r.data.letter), entries, homeStory: r.data.homeStory === true,
-        coverId: cover?.subjectIds.includes(r.id) ? cover.id : '' }
+        coverId: cover && (cover.subjectIds.includes(r.id) || cover.creatorId === r.id || (cover.photographerType === 'child' && cover.photographerId === r.id)) ? cover.id : '' }
     }),
   }
 }

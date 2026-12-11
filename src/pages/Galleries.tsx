@@ -1,7 +1,8 @@
+import { PagePrints } from '../components/PagePresentation'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, Focus, Layers3, LayoutGrid, List, Maximize2, SlidersHorizontal, X } from 'lucide-react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { getChild, photographerName, photos, teacherGroups, type Photo } from '../data'
+import { getChild, photographerName, photos, siteAppearance, pageSettings, teacherGroups, type Photo } from '../data'
 import { openPhotoViewer, PhotoGallery, PhotoViewer, useRestorePhotoViewer, type GalleryLayout } from '../components/PhotoGallery'
 import { useScrollScene } from '../motion/useScrollScene'
 import { galleryOptics } from '../motion/journey'
@@ -47,7 +48,8 @@ function useCollectionControls(kind: 'young' | 'teacher') {
   const entryKey = kind + ':' + location.key
   const requested = params.get('view')
   const saved = entryViews.get(entryKey) ?? stored(storageKey)
-  const layout = galleryView(requested) ? requested : galleryView(saved) ? saved : 'depth'
+  const defaultMode=pageSettings[kind]?.mode ?? siteAppearance.mode ?? 'depth'
+  const layout = galleryView(requested) ? requested : galleryView(saved) ? saved : galleryView(defaultMode) ? defaultMode : 'depth'
   useLayoutEffect(() => {
     entryViews.set(entryKey, layout)
     if (entryViews.size > 100) entryViews.delete(entryViews.keys().next().value as string)
@@ -274,6 +276,7 @@ function Exhibition({ young = false }: { young?: boolean }) {
   const room = useRef<HTMLElement>(null)
   const footsteps = useRef(0)
   const kind = young ? 'young' : 'teacher'
+  const config=pageSettings[kind]
   const controls = useCollectionControls(kind)
   const { params, layout } = controls
   const { economy, toggle } = useEconomy()
@@ -283,9 +286,14 @@ function Exhibition({ young = false }: { young?: boolean }) {
   const values = useMemo(() => readGalleryFilters(new URLSearchParams(query)), [query])
   const filtered = Object.values(values).some(Boolean)
   const sort = params.get('sort') ?? ''
-  const works = useMemo(() => filterGallery(entries, values, sort), [entries, values, sort])
+  const works = useMemo(() => {
+    const list=filterGallery(entries, values, sort)
+    if(sort || !config?.featuredIds?.length) return list
+    const index=new Map(config.featuredIds.map((id,i)=>[id,i]))
+    return list.sort((a,b)=>(index.get(a.id)??Infinity)-(index.get(b.id)??Infinity))
+  }, [entries, values, sort,config])
   const depth = layout === 'depth'
-  const opening = depth && !sort && !filtered && (works.find(photo => photo.galleryCover) ?? works[0])
+  const opening = depth && !sort && !filtered && (works.find(photo=>photo.id===config?.coverId) ?? works.find(photo => photo.galleryCover) ?? works[0])
   const ordered = opening ? [opening, ...works.filter(photo => photo !== opening)] : works
   const pageSize = depth ? 12 : 30
   const pageCount = Math.max(1, Math.ceil(works.length / pageSize))
@@ -301,7 +309,7 @@ function Exhibition({ young = false }: { young?: boolean }) {
     index.current?.focus({ preventScroll: true })
   }, [page])
 
-  const field = galleryOptics.roomColors[kind]
+  const field = useMemo(()=>({...galleryOptics.roomColors[kind],...(config?.ambient && {background:config.ambient})}),[kind,config?.ambient])
   const hanging = current.map(photo => photo.id).join('/')
   const moods = useMemo(() => hanging.split('/').slice(0, 12).map(id => {
     const colors = galleryOptics.galleryColors[id]
@@ -317,7 +325,7 @@ function Exhibition({ young = false }: { young?: boolean }) {
   }, [hanging, depth, economy])
   const cover = page === 1 ? opening || undefined : undefined
   const ambient = !economy ? current[0]?.ambientSrc : undefined
-  const title = young ? '小小摄影师' : '周老师的镜头'
+  const title = config?.title || (young ? '小小摄影师' : '周老师的镜头')
   useScrollScene(section, (scope, {gsap, compact}) => {
     if (!cover || economy) return
     const photography = gsap.timeline({
@@ -338,13 +346,15 @@ function Exhibition({ young = false }: { young?: boolean }) {
     if (soft) photography.to(soft, { opacity: .61 }, .13)
   }, [cover?.id, young, economy])
   return <article ref={room} className={`exhibit ${young ? 'exhibit-young' : 'exhibit-teacher'}`} data-mode={layout} style={{
+    ...(config?.ambient && {'--room':config.ambient}),
     '--exhibit-light': ambient ? `url("${ambient}")` : 'none',
   } as CSSProperties}>
     {depth && !economy && <Atmosphere mood={field} moods={moods} progress={footsteps} className="exhibit-atmosphere"/>}
     <div className="exhibit-air" aria-hidden="true"/>
     <header className="exhibit-intro">
       <h1>{title}</h1>
-      <p>{young ? '把相机交给孩子。镜头离地近一点，世界就大一点。' : '拍下孩子，也拍下他们亲手做出的世界。'}</p>
+      <p>{config?.intro || (young ? '把相机交给孩子。镜头离地近一点，世界就大一点。' : '拍下孩子，也拍下他们亲手做出的世界。')}</p>
+      {!depth && (config?.coverId || config?.featuredIds?.length) && !filtered && <PagePrints page={kind}/>}
     </header>
     <section id="works" ref={index} tabIndex={-1} className="exhibit-index" aria-label={young ? '孩子拍摄的作品' : '教师摄影作品'}>
       <ExhibitFilters young={young} works={works} options={options} controls={controls} clear={controls.clearFilters}

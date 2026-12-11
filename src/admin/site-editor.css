@@ -1,0 +1,126 @@
+.site-page-tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0 0 18px;
+}
+.site-page-tabs button[aria-current='page'] {
+  background: #284b3b;
+  color: white;
+}
+.site-editor > fieldset {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+.site-editor label {
+  display: grid;
+  gap: 5px;
+}
+.site-field-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 16px;
+}
+.site-editor h3,
+.site-editor details {
+  margin: 20px 0 10px;
+}
+.site-editor summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.site-editor details > div {
+  padding-top: 14px;
+}
+.site-asset {
+  border-top: 1px solid #d8ded5;
+  padding-top: 15px;
+  margin-top: 15px;
+}
+.site-asset > div,
+.site-color,
+.site-editor-save {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+.site-asset > div > span {
+  margin-right: auto;
+}
+.site-photo-picker {
+  background: #f4f6f1;
+  padding: 12px;
+  margin: 8px 0;
+}
+.site-photo-picker label,
+.site-photo-picker ul {
+  width: 100%;
+}
+.site-photo-picker ul {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+  gap: 6px;
+  max-height: 220px;
+  overflow: auto;
+}
+.site-photo-picker li button {
+  width: 100%;
+  flex-direction: column;
+}
+.site-order {
+  padding: 0;
+  list-style: none;
+}
+.site-order li {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 7px 0;
+}
+.site-order li > span,
+.site-order li > label:first-child {
+  flex: 1;
+}
+.site-order li > label:last-child,
+.site-editor-save > label {
+  display: flex;
+  align-items: center;
+}
+.site-editor-save {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #d8ded5;
+  justify-content: space-between;
+}
+.site-preview {
+  background: #e8eee9;
+  padding: 8px;
+  margin: 16px 0;
+  overflow: hidden;
+}
+.site-preview > .cms-actions {
+  margin-bottom: 8px;
+}
+.site-preview .studio-canvas {
+  position: relative;
+  width: 100%;
+  height: clamp(310px, 55vh, 610px);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+.site-preview .studio-canvas iframe {
+  border: 0;
+  transform-origin: top left;
+}
+.site-photo-picker img {
+  width: 100%;
+  height: 80px;
+  object-fit: contain;
+  background: #e9ede6;
+}

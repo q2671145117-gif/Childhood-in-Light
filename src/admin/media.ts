@@ -1,5 +1,6 @@
 import { client } from './client'
 import { privateStorage } from './privateStorage'
+import { blankUpload, metadataForPhoto, type UploadSettings } from './uploadMetadata'
 
 const edgeLimits = { display: 2560, medium: 1280, thumb: 384, focus: 256, ambient: 64 } as const
 type Variant = keyof typeof edgeLimits
@@ -7,9 +8,9 @@ const variants = Object.keys(edgeLimits) as Variant[]
 export const photoAccept = '.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp'
 export const supportedPhotoName = (name: string) => /\.(jpe?g|png|webp)$/i.test(name)
 export const newUploadIdentity = () => ({ id: crypto.randomUUID(), mediaKey: crypto.randomUUID() })
-type Identity = ReturnType<typeof newUploadIdentity>
+type Identity = { id:string; mediaKey:string; sequence?:number }
 type Progress = (percent: number) => void
-export interface UploadSettings { date: string; overrideDate: boolean; activity: string; photographerLabel?: string }
+
 interface ExistingPhoto { id: string; data: Record<string, unknown>; updated_at: string }
 
 function ascii(bytes: Uint8Array, at: number, size: number) {
@@ -220,7 +221,7 @@ async function putDerivatives(key: string, blobs: Record<Variant, Blob>, onProgr
   }
 }
 
-async function importFile(file: File, identity: {id: string; mediaKey: string}, settings: UploadSettings, onProgress: Progress, row?: ExistingPhoto) {
+async function importFile(file: File, identity: Identity, settings: UploadSettings, onProgress: Progress, row?: ExistingPhoto) {
   const { checksum, date, source, orientation } = await inspectFile(file)
   onProgress(5)
   const save = () => storeInspected(source, orientation, identity, settings, onProgress, checksum, date, row)
@@ -228,7 +229,7 @@ async function importFile(file: File, identity: {id: string; mediaKey: string}, 
   return navigator.locks ? navigator.locks.request(`cms-import-${checksum}`, save) : save()
 }
 
-async function storeInspected(file: Blob, orientation: number, identity: {id: string; mediaKey: string}, settings: UploadSettings,
+async function storeInspected(file: Blob, orientation: number, identity: Identity, settings: UploadSettings,
   onProgress: Progress, checksum: string, date?: string, row?: ExistingPhoto) {
   const { data: existing, error } = await client.from('cms_items').select('id,media_key').eq('kind', 'photo').eq('checksum', checksum).maybeSingle()
   if (error) throw Error('无法核对重复文件，请检查登录状态和网络。')
@@ -236,14 +237,15 @@ async function storeInspected(file: Blob, orientation: number, identity: {id: st
     if (row) throw Error('这张照片已在影像库中，请选择其他文件。')
     return existing.id === identity.id ? 'saved' : 'duplicate'
   }
-  const takenAt = row?.data.takenAt || (settings.overrideDate ? settings.date : date || settings.date)
+  const takenAt = (typeof row?.data.takenAt === 'string' ? row.data.takenAt : undefined) || (settings.overrideDate ? settings.date : date || settings.date)
   if (!takenAt) throw Error('缺少拍摄日期。请设置批量拍摄日期，再重试。')
   const { blobs, ...dimensions } = await renderPhoto(file, orientation, onProgress)
   await putDerivatives(identity.mediaKey, blobs, onProgress)
-  const data = { photographerType: 'teacher', photographerId: 'zhou', teacherGroup: 'daily', subjectIds: [],
-    title: '', story: '', alt: '', theme: '', featured: false, downloadAllowed: false, activity: settings.activity.trim(),
-    photographerLabel: settings.photographerLabel?.trim() || '',
-    ...row?.data, takenAt, ...dimensions }
+  const data = {
+    story: '', alt: '', featured: false, downloadAllowed: false,
+    ...metadataForPhoto(settings, takenAt, identity.sequence),
+    ...row?.data, takenAt, ...dimensions,
+  }
   const result = await client.rpc('cms_save_items', { p_items: [{ kind: 'photo', id: identity.id, data,
     media_key: identity.mediaKey, checksum, consented: false, ...(row && { expected_updated_at: row.updated_at }) }] })
   if (result.error) {
@@ -263,7 +265,7 @@ export async function uploadPhoto(file: File, identity: Identity, settings: Uplo
 }
 
 export async function replacePhoto(file: File, row: ExistingPhoto, progress: Progress = () => {}) {
-  try { await importFile(file, { id: row.id, mediaKey: crypto.randomUUID() }, { date: '', overrideDate: false, activity: '' }, progress, row) }
+  try { await importFile(file, { id: row.id, mediaKey: crypto.randomUUID() }, { ...blankUpload, date: '', overrideDate: false }, progress, row) }
   catch (error) { throw localizedError(error) }
 }
 

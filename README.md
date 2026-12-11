@@ -43,3 +43,5 @@ Depth Scroll Effects 的距离和焦带算法，及 Atmospheric Depth Gallery �
 管理后台独立发布在 `/admin/`。使用 Supabase Auth、PostgreSQL、私有 Storage 和公开档案 Edge Function。首次开通、管理员绑定、批量上传、首页换图、发布和数据恢复见 [后台使用手册](docs/cms-setup.md)。V3.1.1 的代码与资源保存在 `pre-v3.2` 标签。
 
 V3.2 后台的真实服务测试、界面截图及云端验收范围见 [验收记录](docs/cms-verification.md)。
+
+V3.3 把六章首页策展与日常入库分开。操作视频、截图及常用步骤见[可视化策展手册](docs/v3.3/studio.md)，升级前的回退标签为 `pre-v3.3`。
