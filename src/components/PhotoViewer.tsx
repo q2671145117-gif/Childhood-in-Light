@@ -11,7 +11,7 @@ import './viewer.css'
 let triggerForViewer: { element: HTMLElement; flight: boolean } | null = null
 
 export function openPhotoViewer(opener: HTMLElement, open: () => void, spatial = false) {
-  const source = opener.querySelector<HTMLImageElement>('img[data-photo-transition]')
+  const source = opener.ownerDocument === document ? opener.querySelector<HTMLImageElement>('img[data-photo-transition]') : null
   const hasFlight = Boolean(spatial && source?.naturalWidth && supportsPrintFlight())
   opener.focus({ preventScroll: true })
   const show = () => {

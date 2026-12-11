@@ -1,9 +1,19 @@
 On-Scroll Layout Formations
 https://github.com/codrops/OnScrollLayoutFormations
 Source revision 68910ecf85275bdd7e4d0e47013ba4bf9ec94bde.
-TeacherFormations.tsx adapts animateSecondGrid, animateSixthGrid and animateSeventhGrid.
-The original demonstration's photography, text, fonts and bundled JavaScript libraries
-are excluded. The exhibition uses the application's installed GSAP and ScrollTrigger.
+src/pages/gallery-original/formations/grid.html, base.css and index.upstream.js
+contain the upstream index.html grids, css/base.css and js/index.js timelines.
+All ten image grids and the header timeline keep the source layout and motion.
+Local adaptations scope the original selectors, bind public catalogue media and
+copy, remove demo branding, add photo interaction and clean up when unmounted.
+The frame starts at its template-local y=0 to preserve the original clamp after
+the sticky opening. Reduced-motion browsing presents all five overlaid prints
+side by side without registering ScrollTrigger timelines.
+The original demo imagery and externally licensed Typekit fonts are not bundled.
+The application supplies GSAP and ScrollTrigger under the GSAP Standard License
+(https://gsap.com/standard-license/). gsap-compat.ts uses the exponential
+ease-out formula from the original 3.12.5 core (js/gsap.min.js, Expo) for
+its two timelines that specify 'expo'. Other modules keep their own eases.
 
 MIT License
 

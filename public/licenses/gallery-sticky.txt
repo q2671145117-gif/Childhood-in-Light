@@ -1,13 +1,16 @@
 Sticky Grid Scroll
 https://github.com/theoplawinski/codrops-sticky-grid-scroll
-Commit 6015d6c7e66d371618c82b5fb0126d278f88e42d
+Revision 6015d6c7e66d371618c82b5fb0126d278f88e42d
 
-The React gallery opening adapts the alternating column reveal, stagger order,
-overlapping zoom, lateral spread and centre split from src/scripts/index.js
-and the sticky three-column stage from src/styles/index.css.
-Images and fonts from the reference are not distributed with this project.
-The adaptation uses the site's existing official GSAP and ScrollTrigger;
-Lenis and imagesLoaded from the upstream demo are not shipped here.
+src/styles/base.css and src/styles/index.css are preserved in the sticky module.
+src/scripts/index.js supplies the full StickyGridScroll class. Only its DOM root
+and export change. The shared exhibition shell owns Lenis and the requestAnimationFrame
+loop, and the mount adapter waits for the opening images before initializing GSAP.
+src/index.html supplies both sections, the four rows of three square prints, and the
+frame. Database images and text replace demonstration assets. Navigation occupies
+the original links. The scope adapter preserves the upstream root scaling in this
+section and releases the sticky frame when the next original template begins.
+No upstream photographic assets, remote fonts, or advertising are distributed.
 
 MIT License
 

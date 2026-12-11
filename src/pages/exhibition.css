@@ -33,7 +33,10 @@
 .exhibit :is(a,button,select,input):focus-visible {outline:2px solid var(--text);outline-offset:3px;}
 .exhibit .photo-tile-caption :is(.photo-tile-credit,time) {display:none;}
 .exhibit-index > .photo-empty {padding-block:40px;}
-.exhibit > .sg-opening:not([data-motion]) .sg-stage {padding-top:calc(var(--site-header-offset) + 2rem);}
+#gallery-original-frame {display:block;border:0;width:100%;height:100dvh;}
+.exhibit[data-mode=depth] {padding:0;}
+body:has(#gallery-original-frame) :is(#site-masthead,.site-footer,.skip-link) {display:none;}
+body:has(#gallery-original-frame) {overflow:hidden;}
 .exhibit-filter-panel {
   width:min(100%,680px);padding:16px 0 0;color:var(--text);
 }

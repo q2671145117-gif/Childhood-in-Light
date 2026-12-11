@@ -4,9 +4,7 @@ import { ChevronDown, Layers3, LayoutGrid, List, SlidersHorizontal } from 'lucid
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { photos, siteAppearance, pageSettings, teacherGroups, type Photo } from '../data'
 import { openPhotoViewer, PhotoGallery, PhotoViewer, useRestorePhotoViewer, type GalleryLayout } from '../components/PhotoGallery'
-import StickyOpening from './gallery-art/StickyOpening'
-import TeacherFormations from './gallery-art/TeacherFormations'
-import ChildDepthWall from './gallery-art/ChildDepthWall'
+import { OriginalRoom } from './gallery-original/OriginalRoom'
 import { openingPhotos } from './gallery-art/openingPhotos'
 import { useContinuousGallery } from './gallery-art/useContinuousGallery'
 import { filterGallery, filterKeys, galleryMetadata, optionsForGallery, readGalleryFilters, type Option } from './galleryFilters'
@@ -195,6 +193,7 @@ function ExhibitFilters({ young, total, options, controls, changeLayout, economy
 }
 
 function Exhibition({ young = false }: { young?: boolean }) {
+  const navigate = useNavigate()
   const kind = young ? 'young' : 'teacher'
   const config = pageSettings[kind]
   const controls = useCollectionControls(kind)
@@ -217,8 +216,7 @@ function Exhibition({ young = false }: { young?: boolean }) {
   const { visible, hasMore, sentinelRef, loadMore } = useContinuousGallery(works, depth ? 18 : 30, layout)
   const index = useRef<HTMLElement>(null)
   const modeIntent = useRef<GalleryLayout | null>(null)
-  const [directLookup, setDirectLookup] = useState(() => Object.values(values).some(Boolean) || !!sort)
-  const opening = depth && !directLookup
+
   const [viewing, setViewing] = useState<{id: string; selection: boolean} | null>(null)
   const artScope = 'art-' + kind
   useRestorePhotoViewer(artScope, id => {
@@ -227,45 +225,43 @@ function Exhibition({ young = false }: { young?: boolean }) {
   useRestorePhotoViewer(artScope + '-opening', id => {
     if (curated.some(photo => photo.id === id)) setViewing({ id, selection: true })
   })
-  function openWork(photo: Photo, trigger: HTMLButtonElement, selection = false) {
+  function openWork(photo: Photo, trigger: HTMLElement, selection = false) {
     openPhotoViewer(trigger, () => setViewing({ id: photo.id, selection }), !economy)
   }
   function changeLayout(value: GalleryLayout) {
     if (value === layout) return
     modeIntent.current = value
-    if (value === 'depth') setDirectLookup(Object.values(values).some(Boolean))
     controls.setLayout(value)
   }
   useLayoutEffect(() => {
     if (modeIntent.current !== layout) return
     modeIntent.current = null
-    if (opening) window.scrollTo({ top: 0, behavior: 'instant' })
+    if (depth) window.scrollTo({ top: 0, behavior: 'instant' })
     else index.current?.scrollIntoView({ behavior: 'instant', block: 'start' })
-  }, [layout, opening])
+  }, [layout, depth])
   const invalidRange = Boolean(values.after && values.before && values.after > values.before)
   const title = config?.title || pageNames[kind]
   const subtitle = config?.hideIntro ? undefined : config?.intro || gallerySubtitles[kind]
   const tones = pageColors(config, siteAppearance)
   const background = tones.background ?? (young ? '#f4f3ee' : '#1e211f')
   const ink = readableInk(background, tones.ink ?? (young ? '#282c27' : '#f5f4eb'))
-  const wallProps = { photos: visible, economy, onOpen: openWork }
   const viewerPhotos = viewing?.selection ? curated : works
   return <article className={'exhibit exhibit-' + kind} data-mode={layout} style={{
     '--room': background, '--text': ink,
     '--exhibit-color-scheme': readableInk(background, '#ffffff') === '#ffffff' ? 'dark' : 'light',
   } as CSSProperties}>
-    {opening ? <StickyOpening photos={curated} title={title} subtitle={subtitle}
-      economy={economy} targetId="works" onOpen={(photo, trigger) => openWork(photo, trigger, true)}/>
-      : <header className="exhibit-intro"><h1>{title}</h1></header>}
+    {depth ? <OriginalRoom kind={kind} title={title} subtitle={subtitle} background={tones.background} ink={tones.ink}
+      cover={curated.find(photo => photo.id === config?.coverId)} economy={economy} opening={curated} works={works} open={openWork}
+      navigate={target => target === 'home' ? navigate('/') : changeLayout(target)}/>
+      : <><header className="exhibit-intro"><h1>{title}</h1></header>
     <section id="works" ref={index} tabIndex={-1} className="exhibit-index" aria-label={young ? '孩子拍摄的作品' : '教师摄影作品'}>
       <ExhibitFilters young={young} total={works.length} options={options} controls={controls} changeLayout={changeLayout}
         economy={economy} toggleEconomy={toggle} invalidRange={invalidRange}/>
       {!works.length ? <p className="photo-empty">{invalidRange ? '开始日期须早于或等于结束日期。' :
         Object.values(values).some(Boolean) ? '没有符合当前条件的作品。可以更换条件或清除筛选。' : '展厅正在等待第一幅公开作品。'}</p>
-        : depth ? young ? <ChildDepthWall {...wallProps}/> : <TeacherFormations {...wallProps}/>
         : <PhotoGallery photos={visible} viewerPhotos={works} layout={layout} kind={kind} economy={economy}/>}
       {hasMore && <div className="exhibit-load" ref={sentinelRef}><button type="button" onClick={loadMore}>加载更多作品</button></div>}
-    </section>
+    </section></>}
     {viewing && viewerPhotos.some(photo => photo.id === viewing.id) && <PhotoViewer photos={viewerPhotos} initialId={viewing.id}
       historyScope={artScope + (viewing.selection ? '-opening' : '')} onClose={() => setViewing(null)}/>}
   </article>

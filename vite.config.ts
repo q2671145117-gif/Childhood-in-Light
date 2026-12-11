@@ -53,7 +53,7 @@ export default defineConfig(({ mode }) => {
     }
   }
   return {
-    build: { rollupOptions: { input: ['index.html','admin/index.html'] } },
+    build: { rollupOptions: { input: ['index.html','admin/index.html','gallery/index.html'] } },
     base: mode === 'production' ? '/Childhood-in-Light/' : '/',
     plugins: [react(), catalogPreload(Boolean(env.VITE_PUBLIC_ARCHIVE_URL?.trim())), pagesRouteEntries()],
   }

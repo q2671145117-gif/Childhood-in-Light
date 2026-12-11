@@ -70,6 +70,72 @@ async function checkLayout(page, screenshotName) {
   }
 }
 
+const originalFrame = page => page.frameLocator('#gallery-original-frame')
+
+async function checkOriginalRoom(page, expected, title) {
+  const frame = originalFrame(page)
+  await frame.locator('#opening h1').waitFor()
+  assert.equal((await frame.locator('#opening h1').innerText()).trim(), title)
+  const expectedIds = new Set(expected.map(photo => photo.id))
+  const intro = await frame.locator('#opening .gallery__grid [data-photo-id]').evaluateAll(
+    elements => elements.map(element => element.dataset.photoId))
+  assert.ok(intro.length > 0 && intro.every(id => expectedIds.has(id)), title + ' 开场作品来源')
+  assert.equal(new Set(intro).size, intro.length, title + ' 开场矩阵内每幅只出现一次')
+  const cells = frame.locator('#opening .gallery__grid .gallery__item')
+  assert.equal(await cells.count(), 12, title + ' 保留十二个正方形展位')
+  assert.ok(await cells.evaluateAll(items => items.every(
+    item => item.offsetWidth > 0 && Math.abs(item.offsetHeight - item.offsetWidth) <= 1)), title + ' 原版 1:1 容器')
+  await frame.locator('#opening img[src]').evaluateAll(images => Promise.all(images.map(image => image.decode())))
+  await frame.locator('#works [data-photo-id]').first().waitFor({state:'attached'})
+  const workIds = await frame.locator('#works [data-photo-id]').evaluateAll(elements => elements.map(element => element.dataset.photoId))
+  assert.deepEqual(new Set(workIds), expectedIds, title + ' 完整展厅测试目录')
+  assert.ok(await page.getByRole('banner').isHidden(), title + ' 艺术画面独占视口')
+  return frame
+}
+
+// Exercise the actual iframe entry with a catalogue large enough to cross a second edition.
+async function checkRapidAppend() {
+  for (const [kind, source, capacity] of [['teacher', 'teacher', 42], ['young', 'child', 21]]) {
+    const page = await browser.newPage({baseURL, reducedMotion:'reduce'})
+    try {
+      const total = 2 * capacity + 1
+      const example = photos.find(photo => photo.photographerType === source)
+      const records = Array.from({length:total}, (_, i) => ({
+        ...example, id:kind + '-' + i, src:sitePath('/exhibit/thumbs/' + example.id + '.webp'),
+      }))
+      await page.goto(sitePath('/gallery/index.html'))
+      await page.evaluate(({kind, works}) => {
+        window.mountOriginalGallery({kind, title:'展厅测试', economy:true, opening:works.slice(0,12), works,
+          open() {}, navigate() {}})
+      }, {kind, works:records})
+      const selector = '#works [data-photo-id]'
+      const ids = () => page.locator(selector).evaluateAll(items => [...new Set(items.map(item => item.dataset.photoId))])
+      assert.equal((await ids()).length, capacity)
+      // Do not wait between two successive visits to the sentinel: native input can
+      // advance again before an IntersectionObserver has delivered a leave callback.
+      for (const target of [capacity * 2, total]) {
+        await page.evaluate(() => scrollTo({top:document.documentElement.scrollHeight, behavior:'instant'}))
+        await page.waitForFunction(({selector, target}) =>
+          new Set([...document.querySelectorAll(selector)].map(item => item.dataset.photoId)).size >= target,
+        {selector, target})
+      }
+      assert.deepEqual(new Set(await ids()), new Set(records.map(photo => photo.id)))
+    } finally {
+      await page.close()
+    }
+  }
+}
+
+async function openFirstArtPhoto(page, frame) {
+  const original = frame.locator('#opening .block--intro [data-photo-id]').first()
+  const id = await original.getAttribute('data-photo-id')
+  await original.click()
+  const viewer = page.getByRole('dialog', {name:'照片放大浏览'})
+  await viewer.waitFor()
+  assert.equal(await viewer.locator('.photo-stage img').getAttribute('data-photo-transition'), id)
+  return viewer
+}
+
 async function checkGalleryNavigation(page) {
   const masthead = page.getByRole('banner')
   const controls = page.locator('.exhibit-tools')
@@ -235,15 +301,18 @@ try {
   await nav.getByRole('link', { name: '周老师的镜头' }).click()
   await desktop.waitForURL('**/teacher')
   const teachers = photos.filter(photo => photo.photographerType === 'teacher')
-  await assertGallery(desktop, teachers)
+  const teacherArt = await checkOriginalRoom(desktop, teachers, '周老师的镜头')
   await checkLayout(desktop, 'desktop-teacher')
-  await checkGalleryNavigation(desktop)
+  const firstArtViewer = await openFirstArtPhoto(desktop, teacherArt)
+  await desktop.keyboard.press('Escape')
+  await firstArtViewer.waitFor({state:'hidden'})
+  await teacherArt.locator('[data-action="list"]').first().click()
   const listView = desktop.getByRole('button', { name: '列表视图' })
-  await listView.click()
   await desktop.waitForFunction(() => new URL(location.href).searchParams.get('view') === 'list')
   assert.ok((await desktop.reload()).ok())
   assert.equal(await listView.getAttribute('aria-pressed'), 'true')
   await assertGallery(desktop, teachers)
+  await checkGalleryNavigation(desktop)
   await desktop.getByRole('button', { name: '网格视图' }).click()
   await desktop.waitForFunction(() => new URL(location.href).searchParams.get('view') !== 'list')
   await assertGallery(desktop, teachers)
@@ -276,16 +345,16 @@ try {
   console.log('✓ 五项导航、老师主题、网格与列表、左右切换、键盘关闭、摄影者和创作者署名')
 
   await navigate(desktop, '小小摄影师')
-  const opening = desktop.locator('.sg-opening')
-  await opening.waitFor()
-  assert.equal(await opening.locator('h1').innerText(), '小小摄影师')
-  const openingIds = await opening.locator('img').evaluateAll(images => images.map(image => image.dataset.openingPhoto))
-  assert.ok(openingIds.length > 0 && openingIds.every(id => photos.some(photo => photo.id === id && photo.photographerType === 'child')))
-  assert.equal(new Set(openingIds).size, openingIds.length)
-  await opening.getByRole('button', {name:'跳过开场'}).click()
-  assert.equal(await desktop.evaluate(() => document.activeElement.id), 'works')
-  await desktop.getByRole('button', {name:'查找与筛选'}).click()
   const childPhotos = photos.filter(photo => photo.photographerType === 'child')
+  const childArt = await checkOriginalRoom(desktop, childPhotos, '小小摄影师')
+  await childArt.locator('[data-action="skip"]').first().click()
+  await desktop.waitForFunction(() => {
+    const frame = document.querySelector('#gallery-original-frame')
+    const works = frame?.contentDocument?.getElementById('works')
+    return works && frame.contentWindow.scrollY > 0 && works.getBoundingClientRect().top < frame.clientHeight
+  })
+  await childArt.locator('[data-action="grid"]').first().click()
+  await desktop.getByRole('button', {name:'查找与筛选'}).click()
   await assertGallery(desktop, childPhotos)
   const work = childPhotos[0]
   const photographer = desktop.getByRole('combobox', { name: /小摄影师/ })
@@ -300,6 +369,8 @@ try {
   await desktop.getByRole('button', {name:'清除筛选'}).click()
   await assertGallery(desktop, childPhotos)
   console.log('✓ 孩子的独立作品、组合筛选、刷新恢复及清除筛选')
+  await checkRapidAppend()
+  console.log('✓ 双展厅连续快速滚过两个作品批次，直到最后一幅')
 
   await navigate(desktop, '时光相册')
   await checkLayout(desktop, 'desktop-albums')
@@ -362,7 +433,7 @@ try {
   await checkLayout(mobile, 'mobile-home')
   await navigate(mobile, '周老师的镜头')
   await mobile.waitForURL('**/teacher')
-  await tiles(mobile).first().click()
+  await openFirstArtPhoto(mobile, await checkOriginalRoom(mobile, teachers, '周老师的镜头'))
   await checkLayout(mobile, 'mobile-viewer')
   await mobile.getByRole('button', {name:'关闭照片'}).click()
   const routes = [
@@ -372,7 +443,8 @@ try {
   ]
   for (const route of routes) {
     assert.ok((await mobile.goto(sitePath(route))).ok(), route)
-    await mobile.locator('h1').waitFor()
+    if (route === '/teacher' || route === '/young-photographers') await originalFrame(mobile).locator('#opening h1').waitFor()
+    else await mobile.locator('h1').waitFor()
     await checkLayout(mobile, 'mobile-' + route.slice(1).replaceAll('/', '-'))
   }
   console.log('✓ 390px 手机导航、灯箱、五个页面及两类详情页布局与图片解码')

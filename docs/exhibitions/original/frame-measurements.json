@@ -1,0 +1,918 @@
+{
+  "09-young-1152": {
+    "viewport": [
+      1152,
+      720
+    ],
+    "scrollIntervals": {
+      "left": [
+        0,
+        5879
+      ],
+      "right": [
+        3780,
+        9659
+      ]
+    },
+    "browserErrors": [],
+    "samples": [
+      {
+        "fraction": 0,
+        "pixelsWithin3": 100.0,
+        "meanAbsoluteRGB": 0.0,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 0.25,
+        "pixelsWithin3": 100.0,
+        "meanAbsoluteRGB": 0.0,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 0.5,
+        "pixelsWithin3": 100.0,
+        "meanAbsoluteRGB": 0.0,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 0.75,
+        "pixelsWithin3": 99.9999,
+        "meanAbsoluteRGB": 0.01221,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 1,
+        "pixelsWithin3": 100.0,
+        "meanAbsoluteRGB": 0.0,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      }
+    ],
+    "reverse": [
+      {
+        "fraction": 0.5,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 0,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      }
+    ],
+    "groups": []
+  },
+  "09-young-390": {
+    "viewport": [
+      390,
+      844
+    ],
+    "scrollIntervals": {
+      "left": [
+        0,
+        5537
+      ],
+      "right": [
+        4431,
+        9968
+      ]
+    },
+    "browserErrors": [],
+    "samples": [
+      {
+        "fraction": 0,
+        "pixelsWithin3": 100.0,
+        "meanAbsoluteRGB": 0.0,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 0.25,
+        "pixelsWithin3": 100.0,
+        "meanAbsoluteRGB": 0.0,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 0.5,
+        "pixelsWithin3": 100.0,
+        "meanAbsoluteRGB": 0.0,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 0.75,
+        "pixelsWithin3": 100.0,
+        "meanAbsoluteRGB": 0.0,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 1,
+        "pixelsWithin3": 100.0,
+        "meanAbsoluteRGB": 0.0,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      }
+    ],
+    "reverse": [
+      {
+        "fraction": 0.5,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 0,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      }
+    ],
+    "groups": []
+  },
+  "10-teacher-1152": {
+    "viewport": [
+      1152,
+      720
+    ],
+    "scrollIntervals": {
+      "left": [
+        0,
+        30213
+      ],
+      "right": [
+        3780,
+        33993
+      ]
+    },
+    "browserErrors": [],
+    "samples": [
+      {
+        "fraction": 0,
+        "pixelsWithin3": 100.0,
+        "meanAbsoluteRGB": 0.0,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 0.25,
+        "pixelsWithin3": 100.0,
+        "meanAbsoluteRGB": 0.0,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 0.5,
+        "pixelsWithin3": 100.0,
+        "meanAbsoluteRGB": 0.0,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 0.75,
+        "pixelsWithin3": 99.9992,
+        "meanAbsoluteRGB": 0.01276,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 1,
+        "pixelsWithin3": 100.0,
+        "meanAbsoluteRGB": 0.0,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      }
+    ],
+    "reverse": [
+      {
+        "fraction": 0.5,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 0,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      }
+    ],
+    "groups": [
+      {
+        "fraction": 0.080429,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 0.187668,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 0.288353,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 0.383676,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 0.455168,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 0.557045,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 0.65773,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 0.7465,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 0.843015,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 0.9437,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      }
+    ]
+  },
+  "10-teacher-390": {
+    "viewport": [
+      390,
+      844
+    ],
+    "scrollIntervals": {
+      "left": [
+        0,
+        35451
+      ],
+      "right": [
+        4431,
+        39882
+      ]
+    },
+    "browserErrors": [],
+    "samples": [
+      {
+        "fraction": 0,
+        "pixelsWithin3": 100.0,
+        "meanAbsoluteRGB": 0.0,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 0.25,
+        "pixelsWithin3": 100.0,
+        "meanAbsoluteRGB": 0.0,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 0.5,
+        "pixelsWithin3": 100.0,
+        "meanAbsoluteRGB": 0.0,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 0.75,
+        "pixelsWithin3": 100.0,
+        "meanAbsoluteRGB": 0.0064,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 1,
+        "pixelsWithin3": 100.0,
+        "meanAbsoluteRGB": 0.0,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      }
+    ],
+    "reverse": [
+      {
+        "fraction": 0.5,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 0,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      }
+    ],
+    "groups": [
+      {
+        "fraction": 0.08035,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 0.187484,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 0.288071,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 0.383301,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 0.454723,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 0.556501,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 0.657087,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 0.74577,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 0.842191,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 0.942777,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      }
+    ]
+  },
+  "12-teacher-1152": {
+    "viewport": [
+      1152,
+      720
+    ],
+    "scrollIntervals": {
+      "left": [
+        0,
+        3060
+      ],
+      "right": [
+        0,
+        3060
+      ]
+    },
+    "browserErrors": [],
+    "samples": [
+      {
+        "fraction": 0,
+        "pixelsWithin3": 100.0,
+        "meanAbsoluteRGB": 0.0,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 0.25,
+        "pixelsWithin3": 100.0,
+        "meanAbsoluteRGB": 0.0,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 0.5,
+        "pixelsWithin3": 100.0,
+        "meanAbsoluteRGB": 0.0,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 0.75,
+        "pixelsWithin3": 100.0,
+        "meanAbsoluteRGB": 0.0,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 1,
+        "pixelsWithin3": 100.0,
+        "meanAbsoluteRGB": 0.0,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      }
+    ],
+    "reverse": [
+      {
+        "fraction": 0.5,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 0,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      }
+    ],
+    "groups": []
+  },
+  "12-teacher-390": {
+    "viewport": [
+      390,
+      844
+    ],
+    "scrollIntervals": {
+      "left": [
+        0,
+        3587
+      ],
+      "right": [
+        0,
+        3587
+      ]
+    },
+    "browserErrors": [],
+    "samples": [
+      {
+        "fraction": 0,
+        "pixelsWithin3": 100.0,
+        "meanAbsoluteRGB": 0.0,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 0.25,
+        "pixelsWithin3": 99.9882,
+        "meanAbsoluteRGB": 0.00465,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 0.5,
+        "pixelsWithin3": 99.9474,
+        "meanAbsoluteRGB": 0.02297,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 0.75,
+        "pixelsWithin3": 99.7323,
+        "meanAbsoluteRGB": 0.10008,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 1,
+        "pixelsWithin3": 99.7363,
+        "meanAbsoluteRGB": 0.10108,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      }
+    ],
+    "reverse": [
+      {
+        "fraction": 0.5,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 0,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      }
+    ],
+    "groups": []
+  },
+  "12-young-1152": {
+    "viewport": [
+      1152,
+      720
+    ],
+    "scrollIntervals": {
+      "left": [
+        0,
+        3060
+      ],
+      "right": [
+        0,
+        3060
+      ]
+    },
+    "browserErrors": [],
+    "samples": [
+      {
+        "fraction": 0,
+        "pixelsWithin3": 100.0,
+        "meanAbsoluteRGB": 0.0,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 0.25,
+        "pixelsWithin3": 100.0,
+        "meanAbsoluteRGB": 0.0,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 0.5,
+        "pixelsWithin3": 100.0,
+        "meanAbsoluteRGB": 0.0,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 0.75,
+        "pixelsWithin3": 100.0,
+        "meanAbsoluteRGB": 0.0,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 1,
+        "pixelsWithin3": 100.0,
+        "meanAbsoluteRGB": 0.0,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      }
+    ],
+    "reverse": [
+      {
+        "fraction": 0.5,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      },
+      {
+        "fraction": 0,
+        "geometryMax": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "o": 0
+        }
+      }
+    ],
+    "groups": []
+  }
+}

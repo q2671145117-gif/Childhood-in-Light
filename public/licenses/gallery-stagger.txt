@@ -1,10 +1,23 @@
-Staggered 3D Grid Animations — Codrops
-Source: https://github.com/codrops/Staggered3DGridAnimations/blob/7c2703d41f55005c2758e1031b593d2493d392f8/js/index.js
-The scroll-driven image folding and center-out column timing in ChildDepthWall.tsx
-adapt animateScrollGrid and animateGridFull. The original demo images, typefaces,
-text effects, Lenis and historical GSAP bundles are not distributed with this adaptation.
-GSAP and ScrollTrigger are supplied by the site's official gsap npm dependency under
-the GSAP Standard License (https://gsap.com/standard-license/).
+Staggered (3D) Grid Animations — Codrops
+https://github.com/codrops/Staggered3DGridAnimations
+Upstream commit 7c2703d41f55005c2758e1031b593d2493d392f8
+
+src/pages/gallery-original/stagger/template.html contains the original main layout,
+including the original 44 two-column positions and 35 positions in the 7 × 5 ending.
+Original file numbers 1–20 refer to the same public prints in both grids. The intro
+background is a separate public photograph. Text and interactive links are bound
+to this gallery and its catalog.
+
+base.css scopes the original css/base.css and substitutes the catalog backdrop
+and any authored public room/ink color; the upstream colors are the defaults.
+animations.js includes the five original timelines from js/index.js without changes
+to their numeric values, eases, ordering, filter curves or ScrollTrigger boundaries.
+Selectors are scoped per edition; GSAP contexts are reverted on exit. Geometry is
+available before photo downloads, so the source page's global preload and scroll
+reset are replaced by section mounting. Official GSAP 3.15.1 supplies GSAP,
+ScrollTrigger and SplitText under the GSAP Standard License:
+https://gsap.com/standard-license/
+The original demonstration assets and historical SplitText trial are not shipped.
 
 MIT License
 

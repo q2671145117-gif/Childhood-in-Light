@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN" class="js">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>摄影展厅</title>
+  <style>
+    html { font-size:16px; scrollbar-width:none; }
+    body { margin:0; overflow-x:clip; }
+    html::-webkit-scrollbar { display:none; }
+    #opening { overflow:clip; contain:paint; }
+    #opening[data-past] { visibility:hidden; }
+    #works { outline:none; }
+  </style>
+</head>
+<body>
+  <div id="opening"></div>
+  <div id="works" tabindex="-1"></div>
+  <div id="next-edition" aria-hidden="true"></div>
+  <script type="module" src="../src/pages/gallery-original/frame.ts"></script>
+</body>
+</html>
