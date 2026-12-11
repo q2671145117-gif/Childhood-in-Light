@@ -1,6 +1,6 @@
 import { photoTitle } from '../_shared/photoTitle.ts'
 import {projectPresentation} from '../_shared/presentation.ts'
-import { publicChapters } from '../_shared/chapters.ts'
+import { chapterPhotoIds, publicChapters } from '../_shared/chapters.ts'
 
 type Fields = Record<string, unknown>
 type LiveRow = { kind: string; id: string; data: Fields; published_at: string; media_key?: string | null }
@@ -47,6 +47,13 @@ function publication(row: LiveRow) {
   return { visibility: 'public' as const, publishedAt: row.published_at }
 }
 
+function openingCrop(value: unknown) {
+  if (!fields(value) || typeof value.x !== 'number' || typeof value.y !== 'number' ||
+      !Number.isFinite(value.x) || !Number.isFinite(value.y)) return undefined
+  const clamp = (number: number) => Math.max(0, Math.min(100, number))
+  return { x: clamp(value.x), y: clamp(value.y) }
+}
+
 // Input is the committed, consent-checked database snapshot. Never serialize its mutable JSON directly.
 export function projectCatalog(input: unknown, base: string, now = Date.now()) {
   if (!Array.isArray(input)) throw new Error('公开快照不可读')
@@ -58,22 +65,29 @@ export function projectCatalog(input: unknown, base: string, now = Date.now()) {
   const children = rows.filter(r => r.kind === 'child' && r.data.searchable === true && text(r.data.name).trim())
   const childIds = new Set(children.map(r => r.id))
   const albumCovers = new Map<string, string>()
+  const homePhotos = rows.flatMap(row => {
+    const d = row.data
+    if (row.kind !== 'photo' || d.homeOnly !== true || !row.media_key || !mediaKeyPattern.test(row.media_key) ||
+        !positive(d.width) || !positive(d.height)) return []
+    // The published chapter provides the public caption. The underlying photo record remains private.
+    return [{
+      ...publication(row), id: row.id, width: d.width, height: d.height,
+      ...mediaFields(base, row.media_key, d.variantWidths), openingCrop: openingCrop(d.openingCrop),
+    }]
+  })
 
   const photos = rows.flatMap(row => {
     const d = row.data
-    if (row.kind !== 'photo' || !row.media_key || !mediaKeyPattern.test(row.media_key) ||
+    if (row.kind !== 'photo' || d.homeOnly === true || !row.media_key || !mediaKeyPattern.test(row.media_key) ||
         !day(d.takenAt) || d.albumId !== d.takenAt || !albumIds.has(d.takenAt) ||
         !positive(d.width) || !positive(d.height) || !['child','teacher'].includes(text(d.photographerType))) return []
     if (!albumCovers.has(d.takenAt)) albumCovers.set(d.takenAt, row.id)
     const teacher = d.photographerType === 'teacher'
-    const crop = fields(d.openingCrop) ? d.openingCrop : undefined
-    const clamp = (val: number) => Math.max(0, Math.min(100, val))
     return [{
       ...publication(row), id: row.id, takenAt: d.takenAt, albumId: d.takenAt, width: d.width, height: d.height,
       ...mediaFields(base, row.media_key, d.variantWidths),
       downloadSrc: d.downloadAllowed === true ? base + '/media/' + row.media_key + '/display.webp?download=1' : undefined,
-      openingCrop: crop && typeof crop.x === 'number' && Number.isFinite(crop.x) && typeof crop.y === 'number' && Number.isFinite(crop.y)
-        ? { x: clamp(crop.x), y: clamp(crop.y) } : undefined,
+      openingCrop: openingCrop(d.openingCrop),
       title: photoTitle(d.title, d.activity, d.takenAt), story: text(d.story), alt: text(d.alt) || text(d.title) || '摄影作品',
       photographerType: teacher ? 'teacher' : 'child', photographerId: teacher ? 'teacher' : childIds.has(text(d.photographerId)) ? text(d.photographerId) : '',
       photographerLabel: teacher ? text(d.photographerLabel) : undefined,
@@ -88,11 +102,14 @@ export function projectCatalog(input: unknown, base: string, now = Date.now()) {
   })
   const byPhoto = new Map(photos.map(p => [p.id, p]))
   const photoIds = new Set(byPhoto.keys())
-  const chapters = publicChapters(rows.filter(r => r.kind === 'chapter').map(r => ({ ...r.data, id: r.id })), photoIds, albumIds, childIds)
+  const chapters = publicChapters(rows.filter(r => r.kind === 'chapter').map(r => ({ ...r.data, id: r.id })),
+    photoIds, albumIds, childIds, new Set(homePhotos.map(photo => photo.id)))
+  const homeIds = chapterPhotoIds(chapters)
   const future = rows.find(r => r.kind === 'settings' && r.id === 'site')?.data.futurePhotoId
   return {
     ...projectPresentation(Object.fromEntries(rows.filter(r=>r.kind==='settings' && r.id.startsWith('page-')).map(r=>[r.id.slice(5),r.data])),rows.find(r=>r.kind==='settings' && r.id==='site-appearance')?.data,byPhoto),
-    photos, chapters, futurePhotoId: photoIds.has(text(future)) ? text(future) : undefined,
+    photos, homePhotos: homePhotos.filter(photo => homeIds.has(photo.id)), chapters,
+    futurePhotoId: photoIds.has(text(future)) ? text(future) : undefined,
     albums: albums.map(r => {
       const cover = byPhoto.get(text(r.data.coverId))
       return { ...publication(r), id: r.id, date: r.id, title: text(r.data.title) || r.id, story: text(r.data.story),

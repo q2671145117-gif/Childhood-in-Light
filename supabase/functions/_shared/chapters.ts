@@ -105,9 +105,21 @@ export function chapterHref(input: unknown, photos: ReadonlySet<string>, albums:
   } catch { return undefined }
 }
 
-export function publicChapters(input: unknown, photos: ReadonlySet<string>, albums: ReadonlySet<string> = new Set(), children: ReadonlySet<string> = new Set()): HomeChapter[] {
+export function chapterPhotoIds(chapters: readonly HomeChapter[]) {
+  return new Set(chapters.flatMap(chapter => [chapter.imageId, chapter.echoId, chapter.foregroundId, chapter.backgroundId]
+    .filter((id): id is string => id !== undefined)))
+}
+
+export function publicChapters(
+  input: unknown,
+  photos: ReadonlySet<string>,
+  albums: ReadonlySet<string> = new Set(),
+  children: ReadonlySet<string> = new Set(),
+  homePhotos?: ReadonlySet<string>,
+): HomeChapter[] {
   const chapters = new Map<ChapterId, HomeChapter>()
-  const photoId = (value: unknown) => typeof value === 'string' && photos.has(value) ? value : undefined
+  const photoId = (value: unknown) =>
+    typeof value === 'string' && (photos.has(value) || homePhotos?.has(value)) ? value : undefined
   if (!Array.isArray(input)) return []
   for (const row of input) {
     if (!row || typeof row.id !== 'string' || !Object.hasOwn(chapterNames, row.id) || (row.visibility && row.visibility !== 'public')) continue
