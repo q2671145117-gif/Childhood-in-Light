@@ -70,6 +70,23 @@ async function checkLayout(page, screenshotName) {
   }
 }
 
+async function checkGalleryNavigation(page) {
+  const masthead = page.getByRole('banner')
+  const controls = page.locator('.exhibit-tools')
+  assert.equal(await masthead.evaluate(element => getComputedStyle(element).backgroundColor), 'rgba(0, 0, 0, 0)')
+  assert.equal(await controls.evaluate(element => getComputedStyle(element).backgroundColor), 'rgba(0, 0, 0, 0)')
+  await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }))
+  try {
+    await page.waitForFunction(() => {
+      const navigation = document.querySelector('.masthead')
+      const filters = document.querySelector('.exhibit-tools')
+      return navigation?.getBoundingClientRect().bottom <= 0 && filters?.getBoundingClientRect().bottom <= 0
+    })
+  } finally {
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+  }
+}
+
 async function checkCinematicOpening() {
   const page = await browser.newPage({ baseURL, viewport: { width: 1366, height: 768 } })
   // Hold the sharp exposure after HTML and CSS have loaded, as on a cold connection.
@@ -120,6 +137,7 @@ async function checkScrollFocus(page) {
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   const scene = page.locator('.depth-journey[data-scroll-profile="full"]')
   await scene.waitFor()
+  assert.equal(await page.getByRole('banner').evaluate(element => getComputedStyle(element).position), 'fixed')
   const camera = () => scene.evaluate(element => Number(element.dataset.camera))
   const geometry = () => scene.locator('.depth-print[data-active-print="true"]').evaluate(print => ({
     id: print.querySelector('img')?.dataset.photoTransition,
@@ -219,6 +237,7 @@ try {
   const teachers = photos.filter(photo => photo.photographerType === 'teacher')
   await assertGallery(desktop, teachers)
   await checkLayout(desktop, 'desktop-teacher')
+  await checkGalleryNavigation(desktop)
   const listView = desktop.getByRole('button', { name: '列表视图' })
   await listView.click()
   await desktop.waitForFunction(() => new URL(location.href).searchParams.get('view') === 'list')

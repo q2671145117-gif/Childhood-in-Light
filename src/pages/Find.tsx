@@ -3,7 +3,7 @@ import {pageSettings, siteAppearance} from '../data'
 import { useDeferredValue, useMemo, type CSSProperties, type FormEvent } from 'react'
 import { pageColors, readableInk, type PageSettings } from '../../supabase/functions/_shared/presentation'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowUpRight, ChevronLeft, ChevronRight, Search, X } from 'lucide-react'
+import { ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight, Search, X } from 'lucide-react'
 import { albums, archiveAlbumPath, archiveChildPath, children, getAlbum, getChild, getPhoto, photographerName, photos, photosForAlbum, publicArchiveEndpoint, publicPhotoPath, type Photo } from '../data'
 import { findDocuments, searchDocuments, searchTerms } from '../data/find.ts'
 import { isDate } from '../data/publication.ts'
@@ -124,8 +124,11 @@ export function SearchPage() {
     <form className="find-form" role="search" onSubmit={submit}>
       <div className="find-field"><Search size={21} aria-hidden="true"/><input type="search" aria-label="搜索关键词" placeholder="例如：纸船、2025-06、小满" maxLength={100} value={query} onChange={event => update('q', event.target.value)}/>
         {(query || from || to) && <button type="button" aria-label="清除搜索" onClick={() => setParams({}, { replace: true, preventScrollReset: true })}><X size={20}/></button>}</div>
-      <div className="find-dates"><label>拍摄日期从<input type="date" aria-label="拍摄日期从" value={from} onChange={event => update('from', event.target.value)}/></label>
-        <label>拍摄日期至<input type="date" aria-label="拍摄日期至" value={to} onChange={event => update('to', event.target.value)}/></label></div>
+      <details className="find-date-control" open={!!(from || to) || undefined}>
+        <summary>拍摄日期{(from || to) && <><span className="find-date-active" aria-hidden="true"/><span className="sr-only">（已筛选）</span></>}<ChevronDown size={16} aria-hidden="true"/></summary>
+        <div className="find-dates"><label>起始日期<input type="date" aria-label="拍摄日期从" value={from} onChange={event => update('from', event.target.value)}/></label>
+          <label>截止日期<input type="date" aria-label="拍摄日期至" value={to} onChange={event => update('to', event.target.value)}/></label></div>
+      </details>
     </form>
     {invalidRange ? <p className="find-message" role="status">请将截止日期设为起始日期之后。</p> :
       <SearchResults query={deferred} from={from} to={to} index={index}/>}

@@ -41,14 +41,20 @@ function backgroundLayerStyle(step:Beat,device:CurationDevice):CSSProperties {
   } as CSSProperties
 }
 
-function composeAirStyle(steps:readonly Beat[], position:number) {
+function applyAirStyle(scope:HTMLElement, steps:readonly Beat[], position:number) {
   const {index,next,blend} = moodBlend(position,steps.length)
   const openingGlow = 1-smooth(0,.86,position*(steps.length-1))
-  return blendHomeEnvironment(steps[index].environment ?? {},steps[next].environment ?? {},blend,openingGlow)
-}
-
-function applyAirStyle(scope:HTMLElement, steps:readonly Beat[], position:number) {
-  const environment = composeAirStyle(steps,position)
+  const environment = blendHomeEnvironment(steps[index].environment ?? {},steps[next].environment ?? {},blend,openingGlow)
+  const from = steps[index].mood.background
+  const to = steps[next].mood.background
+  const surface = '#' + [1, 3, 5].map(offset => {
+    const start = parseInt(from.slice(offset, offset + 2), 16)
+    const end = parseInt(to.slice(offset, offset + 2), 16)
+    return Math.min(255, Math.round((start + (end - start) * blend) * environment.brightness)).toString(16).padStart(2, '0')
+  }).join('')
+  const masthead = scope.ownerDocument.getElementById('site-masthead')
+  const ink = readableInk(surface, siteAppearance.navInk ?? '#fffaf0')
+  if (masthead?.style.getPropertyValue('--scene-nav-ink') !== ink) masthead?.style.setProperty('--scene-nav-ink', ink)
   const properties = {
     '--curation-warmth':environment.warmth.toFixed(3),
     '--curation-grain':(environment.grain*.18).toFixed(4),
@@ -185,7 +191,7 @@ function HomeJourney({ beats }: { beats: readonly Beat[] }) {
   const beat = beats[active]
   useLayoutEffect(() => {
     if (journey.current) applyAirStyle(journey.current,beats,progress.current)
-  }, [beats])
+  }, [beats, siteAppearance.navInk])
   // Constrain manual offsets against the actual line breaks, safe header and chapter navigation.
   useLayoutEffect(() => {
     const block = heading.current

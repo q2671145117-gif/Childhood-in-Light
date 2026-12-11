@@ -1,18 +1,27 @@
+#root:has(> #main-content > .lookup-room) {display:flex;flex-direction:column;min-height:100svh}
+#root > #main-content:has(> .lookup-room) {display:grid;flex:1}
 .lookup-room {min-height:75svh;background:radial-gradient(ellipse at 84% 0%,#333b2f,transparent 57%),#1a211d;color:#f4efe4}
 .lookup-inner {max-width:1420px;padding:clamp(106px,15vh,166px) 0 clamp(64px,10vh,115px)}
 .lookup-inner > header {margin-bottom:clamp(26px,4vw,48px)}
 .lookup-inner h1 {font-size:clamp(38px,5vw,76px);font-weight:560;line-height:1.12;letter-spacing:.03em}
 .lookup-inner > header p,.find-message {color:#d5d6c8;line-height:1.65;margin-top:12px;font-size:clamp(14px,2vw,17px)}
-.find-form {display:flex;gap:clamp(14px,3vw,36px);align-items:end;padding:0 0 28px;border-bottom:1px solid #a8ab983d}
-.find-field {flex:1;min-width:0;display:flex;align-items:center;min-height:51px;gap:12px;padding:0 12px;background:#171c17;border:1px solid #a3ac8966}
-.find-field:focus-within {border-color:#e0ae86}
+.find-form {display:flex;gap:clamp(14px,3vw,36px);align-items:start;padding-bottom:10px}
+.find-field {flex:1;min-width:0;display:flex;align-items:center;gap:12px;border-bottom:1px solid #a3ac8966}
+.find-field:focus-within {border-color:currentColor;box-shadow:0 1px currentColor}
 .find-field > svg,.find-result > svg,.update-albums h3 svg {flex:none;color:#ebb997}
-.find-field input {color:inherit;font-size:16px;outline:none!important;background:transparent;border:0;width:100%;min-width:0;min-height:48px}
+.find-field input {color:inherit;font-size:16px;outline:none!important;background:transparent;border:0;width:100%;min-width:0;min-height:47px;padding-inline:0}
 .find-field input::-webkit-search-cancel-button {display:none}
 .find-field button,.find-pages button {background:transparent;border:0;color:inherit;min-height:44px;min-width:44px;padding:0;display:inline-flex;align-items:center;justify-content:center}
-.find-dates {display:flex;gap:12px}
-.find-dates label {display:grid;gap:5px;font-size:13px;color:#d8dbcb}
-.find-dates input {min-height:51px;width:100%;min-width:0;color-scheme:dark;color:var(--milk);background:#171c17;border:1px solid #a3ac8966;padding:5px 10px;font-size:16px}
+.find-date-control {min-width:0;color:#d8dbcb}
+.find-date-control summary {display:flex;align-items:center;gap:7px;min-height:48px;width:max-content;cursor:pointer;font-size:14px;list-style:none}
+.find-date-control summary::-webkit-details-marker {display:none}
+.find-date-control summary:hover {text-decoration:underline;text-underline-offset:.26em}
+.find-date-control summary:focus-visible {outline:2px solid currentColor;outline-offset:4px}
+.find-date-control[open] summary svg {transform:rotate(180deg)}
+.find-date-active {width:.35em;height:.35em;border-radius:50%;background:currentColor}
+.find-dates {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding-bottom:6px}
+.find-dates label {display:grid;gap:1px;font-size:13px}
+.find-dates input {min-height:44px;width:100%;min-width:0;color-scheme:dark;color:inherit;background:transparent;border:0;border-bottom:1px solid #a3ac8966;padding:4px 0;font-size:16px}
 .find-message a,.lookup-inner > a {display:inline-flex;align-items:center;min-height:44px;gap:10px;margin-inline:4px;color:#f4cbaa;text-decoration:underline;text-underline-offset:4px}
 .lookup-inner h1 + a {margin:14px 0 0}
 .find-summary {margin:22px 0 6px;color:#d5d6c8;font-size:14px}
@@ -32,17 +41,17 @@
 .find-thumb img {width:100%;height:100%;object-fit:cover}
 .find-group mark {color:#24190f;background:#ecc19f;padding:0 1px}
 .find-pages {display:flex;gap:12px;align-items:center;justify-content:center;margin-top:12px;color:#f1c4a3;font-variant-numeric:tabular-nums}
-.find-pages button {border:1px solid #a3ac8966}
+.find-pages button:hover:not(:disabled) {color:#fff}
 .find-pages button:disabled {opacity:.35;cursor:default}
 .update-albums {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(14px,3vw,30px)}
 .update-albums a {display:block;padding:16px 0}
 .update-albums h3 {display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:12px;font-size:clamp(16px,2.2vw,20px);line-height:1.4}
 .lookup-room[data-custom-palette] {background:var(--lookup-background,#1a211d);color:var(--lookup-ink)}
 .lookup-room[data-custom-palette] :is(.lookup-inner > header p,.find-message,.find-field > svg,.find-result > svg,
-  .update-albums h3 svg,.find-dates label,.find-message a,.lookup-inner > a,.find-summary,.find-group > header :is(a,span),.find-meta,.find-pages) {color:var(--lookup-ink)}
-.lookup-room[data-custom-palette] :is(.find-field,.find-dates input) {
-  color:var(--lookup-ink);background:var(--lookup-background,#1a211d);color-scheme:var(--lookup-color-scheme);
-}
+  .update-albums h3 svg,.find-date-control,.find-message a,.lookup-inner > a,.find-summary,.find-group > header :is(a,span),.find-meta,.find-pages) {color:var(--lookup-ink)}
+.lookup-room[data-custom-palette] :is(.find-field,.find-dates input) {border-color:color-mix(in srgb,currentColor 34%,transparent);color-scheme:var(--lookup-color-scheme)}
+.lookup-room[data-custom-palette] .find-field:focus-within {border-color:currentColor}
+.lookup-room[data-custom-palette] .find-pages button:not(:disabled):hover {opacity:.72;color:inherit}
 .lookup-room[data-custom-palette] .find-field input::placeholder {color:inherit;opacity:.8}
 .lookup-room[data-custom-palette] :is(.find-result:hover,.update-albums a:hover) {background:color-mix(in srgb,currentColor 6%,transparent)}
 @media(max-width:940px) {
@@ -50,8 +59,8 @@
 }
 @media(max-width:670px) {
   .find-results,.updates-layout {grid-template-columns:1fr;gap:30px}
-  .find-form {display:grid}
-  .find-dates {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .find-form {display:grid;gap:4px}
+  .find-date-control summary {min-height:44px}
   .find-meta {font-size:13px}
   .update-albums {gap:12px}
   .update-albums h3 svg {width:13px}

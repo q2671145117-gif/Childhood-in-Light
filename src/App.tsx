@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { Link, Route, useLocation, useSearchParams } from 'react-router-dom'
 import { ArrowUp, ArrowUpRight, ChevronDown, Search, X } from 'lucide-react'
 import { FolioMark } from './components/FolioMark'
@@ -41,6 +41,7 @@ function isSection(pathname: string, path: string) {
 
 function QuickNavigation({ pathname, roomsOnly=false, roomName='摄影展厅' }: { pathname: string;roomsOnly?:boolean;roomName?:string }) {
   const [roomsOpen, setRoomsOpen] = useState(false)
+  const roomLinks = useId()
   const disclosure = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const rooms = navigationForSite().filter(item=>['/teacher','/young-photographers'].includes(item.url))
@@ -61,10 +62,10 @@ function QuickNavigation({ pathname, roomsOnly=false, roomName='摄影展厅' }:
       setRoomsOpen(false)
       trigger.current?.focus()
     }}>
-      <button type="button" ref={trigger} aria-expanded={roomsOpen} aria-controls="quick-room-links"
+      <button type="button" ref={trigger} aria-expanded={roomsOpen} aria-controls={roomLinks}
         aria-current={rooms.some(room => current(room.url)) ? 'true' : undefined}
         onClick={() => setRoomsOpen(value => !value)}>{roomName}<ChevronDown size={14} aria-hidden="true"/></button>
-      <div className="quick-room-links" id="quick-room-links" hidden={!roomsOpen}>
+      <div className="quick-room-links" id={roomLinks} hidden={!roomsOpen}>
         {rooms.map(room => <Link to={room.url} key={room.url} aria-current={current(room.url)}
           onClick={() => setRoomsOpen(false)}>{room.name}<ArrowUpRight size={14} aria-hidden="true"/></Link>)}
       </div>
@@ -149,38 +150,34 @@ function Directory({ initial, onClose }: { initial: number; onClose: () => void 
 function SiteHeader() {
   const { pathname, hash, key, search } = useLocation()
   const [open, setOpen] = useState(false)
-  const [scrolled, setScrolled] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
   const navigation=navigationForSite()
   const index = pathname === '/' && hash === '#future' ? navigation.findIndex(item=>item.url==='/#future') :
     navigation.findIndex(item => item.url === '/' ? pathname === '/' : isSection(pathname, item.url))
   useEffect(() => { setOpen(false) }, [key])
-  useEffect(() => {
-    const sentinel = document.getElementById('top-edge')
-    if (!sentinel || !('IntersectionObserver' in window)) return
-    const observer = new IntersectionObserver(([entry]) => setScrolled(!entry.isIntersecting))
-    observer.observe(sentinel)
-    return () => observer.disconnect()
-  }, [])
   const sectionPath = pathname.replace(/\/$/, '')
   const params = new URLSearchParams(search)
-  const defaultDark = !sectionPath || sectionPath === '/teacher' || (sectionPath === '/albums' && !params.has('date')) ||
-    sectionPath.startsWith('/growth/') || (sectionPath === '/growth' && params.has('child')) ||
-    ['/search', '/updates', '/photo'].includes(sectionPath)
+  const showHome = !sectionPath
   const page = sectionPath === '/teacher' ? 'teacher' : sectionPath === '/young-photographers' ? 'young'
     : sectionPath === '/albums' && !params.has('date') ? 'albums' : sectionPath === '/growth' && !params.has('child') ? 'growth'
     : sectionPath === '/updates' ? 'updates' : undefined
-  const background = page ? pageColors(pageSettings[page], siteAppearance).background
+  const authoredBackground = page ? pageColors(pageSettings[page], siteAppearance).background
     : ['/search', '/photo'].includes(sectionPath) ? siteAppearance.background : undefined
-  const dark = background ? readableInk(background, '#fffaf0') === '#fffaf0' : defaultDark
-  return <><header className="masthead" data-dark={dark} data-travelling={scrolled}>
+  const defaultBackground = showHome ? '#101c1d' : sectionPath === '/teacher' ? '#192d2b'
+    : sectionPath === '/young-photographers' ? '#eee9d5' : page === 'albums' ? '#17282c'
+    : (sectionPath.startsWith('/growth/') || (sectionPath === '/growth' && params.has('child'))) ? '#243230'
+    : ['/search', '/updates', '/photo'].includes(sectionPath) ? '#1a211d' : '#f4f0e7'
+  const background = authoredBackground ?? defaultBackground
+  const defaultInk = readableInk(background, '#fffaf0') === '#fffaf0' ? '#fffaf0' : '#202822'
+  const ink = readableInk(background, siteAppearance.navInk ?? defaultInk)
+  return <><header id="site-masthead" className="masthead" data-home={showHome || undefined} style={{ '--masthead-ink': ink } as CSSProperties}>
     <Brand/>
     {siteAppearance.nav?.length ? <nav className="quick-navigation custom-nav" aria-label="常用导航">{fullNavigation(siteAppearance.nav).filter(item=>!item.hidden).map(({key,label})=>{
       const name=label||navNames[key]
       if(key==='rooms')return <QuickNavigation key={key} pathname={pathname} roomsOnly roomName={name}/>
       if(key==='directory')return <button key={key} className="directory-toggle" type="button" ref={trigger} aria-label={'打开导航 · '+name} aria-haspopup="dialog" aria-expanded={open} onClick={()=>setOpen(true)}><span>{name}</span><i aria-hidden="true"/></button>
       const href=key==='home'?'/':'/'+key
-      return <Link key={key} to={href} className={key==='search'?'masthead-search':undefined} aria-current={pathname.replace(/\/$/,'')===href.replace(/\/$/,'')?'page':undefined} aria-label={name}>{key==='search' && <Search size={18}/>}<span>{name}</span></Link>
+      return <Link key={key} to={href} className={key==='search'?'masthead-search':undefined} aria-current={isSection(pathname.replace(/\/$/, '') || '/',href)?'page':undefined} aria-label={name}>{key==='search' && <Search size={18} aria-hidden="true"/>}<span>{name}</span></Link>
     })}</nav> : <><QuickNavigation pathname={pathname}/>
     <div className="masthead-tools">
       <Link className="masthead-updates" to="/updates" aria-current={isSection(pathname, '/updates') ? 'page' : undefined}>最近更新</Link>
@@ -251,7 +248,7 @@ export default function App() {
     }
   },[siteAppearance])
   return <>
-    <a className="skip-link" href="#main-content">跳到主要内容</a><div id="top-edge" aria-hidden="true"/>
+    <a className="skip-link" href="#main-content">跳到主要内容</a>
     <SiteHeader/>
     <main id="main-content" className={pathname === '/' ? 'home-main' : undefined} tabIndex={-1}>
       <MotionRoutes>

@@ -1,7 +1,7 @@
 import { PagePrints } from '../components/PagePresentation'
 import { pageColors, readableInk } from '../../supabase/functions/_shared/presentation'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
-import { ChevronDown, ChevronLeft, ChevronRight, Focus, Layers3, LayoutGrid, List, Maximize2, SlidersHorizontal, X } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, Focus, Layers3, LayoutGrid, List, Maximize2, SlidersHorizontal } from 'lucide-react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { getChild, photographerName, photos, siteAppearance, pageSettings, teacherGroups, type Photo } from '../data'
 import { openPhotoViewer, PhotoGallery, PhotoViewer, useRestorePhotoViewer, type GalleryLayout } from '../components/PhotoGallery'
@@ -12,9 +12,9 @@ import { filterGallery, filterKeys, galleryMetadata, optionsForGallery, readGall
 import './exhibition.css'
 
 const modes = [
-  { key: 'depth', name: '空间视图', icon: Layers3 },
-  { key: 'grid', name: '网格视图', icon: LayoutGrid },
-  { key: 'list', name: '列表视图', icon: List },
+  { key: 'depth', name: '空间视图', label: '空间', icon: Layers3 },
+  { key: 'grid', name: '网格视图', label: '网格', icon: LayoutGrid },
+  { key: 'list', name: '列表视图', label: '列表', icon: List },
 ] as const
 
 const sorts = [
@@ -145,7 +145,7 @@ function Exposure({ photo, young, works, economy }: { photo: Photo; young: boole
         onClick={event => openPhotoViewer(event.currentTarget, () => setOpenId(photo.id), !economy)}
         onPointerMove={aim} onPointerLeave={() => lens.current?.style.removeProperty('background-position')}>
         <img data-photo-transition={photo.id} src={economy ? photo.thumbSrc ?? photo.src : photo.src} srcSet={economy && photo.thumbSrc ? undefined : photo.srcSet}
-          sizes={economy ? "240px" : "(max-width:720px) 94vw, 59vw"} width={photo.width} height={photo.height} alt={photo.alt} fetchPriority="high"/>
+          sizes={economy ? "240px" : "(max-width:740px) 88vw, 57vw"} width={photo.width} height={photo.height} alt={photo.alt} fetchPriority="high"/>
         {!economy && photo.focusSrc && <span aria-hidden="true" className="exhibit-recede" style={{
           backgroundImage: `url("${photo.focusSrc}")`,
         }}/>}
@@ -170,8 +170,8 @@ function Exposure({ photo, young, works, economy }: { photo: Photo; young: boole
 
 function ViewSelector({ layout, change }: { layout: GalleryLayout; change: (view: GalleryLayout) => void }) {
   return <div className="exhibit-views" role="group" aria-label="浏览方式">
-    {modes.map(({ key, name, icon: Icon }) => <button type="button" key={key} aria-label={name} title={name}
-      aria-pressed={layout === key} onClick={() => change(key)}><Icon size={18} aria-hidden="true"/></button>)}
+    {modes.map(({ key, name, label, icon: Icon }) => <button type="button" key={key} aria-label={name} title={name}
+      aria-pressed={layout === key} onClick={() => change(key)}><Icon size={17} strokeWidth={1.5} aria-hidden="true"/><span>{label}</span></button>)}
   </div>
 }
 
@@ -220,23 +220,24 @@ function ExhibitFilters({ young, works, options, controls, clear, economy, toggl
         <button type="button" key={id} aria-pressed={values.group === id && !values.category}
           onClick={() => setFilter('group', id)}>{label}</button>)}
     </div>}
-    <div className="exhibit-quick">
-      {young && photographer}{young && date}{theme}
+    <div className="exhibit-tool-line">
+      <div className="exhibit-quick">
+        {young && photographer}{young && date}{theme}
+      </div>
+      <div className="exhibit-options">
+        <button ref={button} type="button" className="exhibit-filter-toggle" aria-expanded={expanded} aria-controls="exhibit-filters"
+          onClick={() => setExpanded(value => !value)}>
+          <SlidersHorizontal size={16} strokeWidth={1.5} aria-hidden="true"/>筛选{activeCount > 0 && <span className="exhibit-filter-count">{activeCount}</span>}
+        </button>
+        <FilterSelect label="排序" allLabel="" value={sort} options={sorts} change={value => setFilter('sort', value)}/>
+      </div>
+      <ViewSelector layout={layout} change={setLayout}/>
     </div>
-    <div className="exhibit-options">
-      <button ref={button} type="button" className="exhibit-filter-toggle" aria-expanded={expanded} aria-controls="exhibit-filters"
-        onClick={() => setExpanded(value => !value)}>
-        <SlidersHorizontal size={16} aria-hidden="true"/>筛选{activeCount > 0 && <span className="exhibit-filter-count">{activeCount}</span>}
-      </button>
-      <FilterSelect label="排序" allLabel="" value={sort} options={sorts} change={value => setFilter('sort', value)}/>
-    </div>
-    <ViewSelector layout={layout} change={setLayout}/>
     <div className="exhibit-result">
       <span role="status">{works.length} 幅作品{showNumber < works.length && ` · 本页 ${showNumber} 幅`}</span>
       {activeCount > 0 && <button type="button" onClick={clear}>清除筛选</button>}
     </div>
     <div className="exhibit-filter-panel" role="region" aria-label="展厅筛选" hidden={!expanded} id="exhibit-filters">
-      <button type="button" className="exhibit-filter-close" aria-label="关闭筛选" onClick={closePanel}><X size={19} aria-hidden="true"/></button>
       <form className="exhibit-search" role="search" aria-label="在当前展厅查找"
         onSubmit={event => {
           event.preventDefault()
@@ -265,7 +266,7 @@ function ExhibitFilters({ young, works, options, controls, clear, economy, toggl
       </div>
       <div className="exhibit-filter-footer">
         <label className="exhibit-economy"><input type="checkbox" checked={economy} onChange={toggleEconomy}/>低流量浏览</label>
-        <button type="button" onClick={closePanel}>完成</button>
+        <button type="button" onClick={closePanel}>收起筛选</button>
       </div>
     </div>
   </div>
@@ -337,7 +338,7 @@ function Exhibition({ young = false }: { young?: boolean }) {
     const photography = gsap.timeline({
       defaults: { ease: 'sine.inOut' },
       scrollTrigger: {
-        trigger: scope, start: 'top 34%', end: 'bottom 8%', scrub: compact ? .24 : .55,
+        trigger: scope, start: 'top top', end: 'bottom 8%', scrub: compact ? .24 : .55,
       },
     })
     const soft = scope.querySelector('.exhibit-recede')
@@ -359,20 +360,22 @@ function Exhibition({ young = false }: { young?: boolean }) {
   } as CSSProperties}>
     {depth && !economy && <Atmosphere mood={field} moods={moods} progress={footsteps} className="exhibit-atmosphere"/>}
     <div className="exhibit-air" aria-hidden="true"/>
-    <header className="exhibit-intro">
-      <h1>{title}</h1>
-      <p>{config?.intro || (young ? '把相机交给孩子。镜头离地近一点，世界就大一点。' : '拍下孩子，也拍下他们亲手做出的世界。')}</p>
-      {!depth && (config?.coverId || config?.featuredIds?.length) && !filtered && <PagePrints page={kind}/>}
-    </header>
-    <section id="works" ref={index} tabIndex={-1} className="exhibit-index" aria-label={young ? '孩子拍摄的作品' : '教师摄影作品'}>
-      <ExhibitFilters young={young} works={works} options={options} controls={controls} clear={controls.clearFilters}
-        showNumber={current.length} economy={economy} toggleEconomy={toggle} invalidRange={invalidRange}/>
+    <div className="exhibit-spread" data-leading={Boolean(cover) || undefined}>
+      <header className="exhibit-intro">
+        <h1>{title}</h1>
+        <p>{config?.intro || (young ? '把相机交给孩子。镜头离地近一点，世界就大一点。' : '拍下孩子，也拍下他们亲手做出的世界。')}</p>
+      </header>
       {cover && <section ref={section} className="exhibit-prologue" aria-label="开场作品">
         <div className="exhibit-echo" aria-hidden="true" style={!economy && current[1]?.focusSrc ? {
           backgroundImage: `url("${current[1].focusSrc}")`,
         } : undefined}/>
         <Exposure key={cover.id} photo={cover} works={ordered} young={young} economy={economy}/>
       </section>}
+    </div>
+    <section id="works" ref={index} tabIndex={-1} className="exhibit-index" aria-label={young ? '孩子拍摄的作品' : '教师摄影作品'}>
+      <ExhibitFilters young={young} works={works} options={options} controls={controls} clear={controls.clearFilters}
+        showNumber={current.length} economy={economy} toggleEconomy={toggle} invalidRange={invalidRange}/>
+      {!depth && (config?.coverId || config?.featuredIds?.length) && !filtered && <PagePrints page={kind}/>}
       {works.length ? <PhotoGallery photos={cover ? current.slice(1) : current} viewerPhotos={ordered}
         layout={layout} kind={kind} economy={economy}/>
         : <p className="photo-empty">{invalidRange ? '开始日期须早于或等于结束日期。' : '没有符合当前条件的作品。可以更换条件或清除筛选。'}</p>}

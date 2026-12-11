@@ -768,18 +768,19 @@ function EditorForm({
                   <a className="site-scope-link" href="#home?style=global" onClick={leave}>首页全局样式</a>
                 </div>
                 <details>
-                  <summary>导航样式</summary>
+                  <summary>展览目录样式</summary>
                   <div className="site-field-grid">
                     <label>
-                      导航呈现
+                      全屏目录呈现
                       <select value={fields.navStyle || ''} onChange={(e) => change({ navStyle: e.target.value === 'solid' ? 'solid' : undefined })}>
-                        <option value="">随场景变化</option><option value="solid">统一底色</option>
+                        <option value="">原版环境色</option><option value="solid">自定义底色</option>
                       </select>
                     </label>
-                    <ColorField label="导航背景" value={fields.navBackground} fallback={fields.background ?? '#20241f'}
+                    <ColorField label="目录背景" value={fields.navBackground} fallback={fields.background ?? '#20241f'}
                       onChange={(navBackground) => change({ ...(navBackground && { navStyle: 'solid' }), navBackground })}/>
-                    <ColorField label="导航文字" value={fields.navInk} fallback={readableInk(fields.navBackground ?? fields.background ?? '#20241f', fields.ink ?? '#fff8e9')}
-                      onChange={(navInk) => change({ ...(navInk && { navStyle: 'solid' }), navInk })}/>
+                    <ColorField label="导航与目录文字" value={fields.navInk} fallback={readableInk(fields.navBackground ?? fields.background ?? '#20241f', fields.ink ?? '#fff8e9')}
+                      onChange={(navInk) => change({ navInk })}/>
+                    <p className="site-scope-note">顶部导航没有底色，文字随页面明暗适配。</p>
                   </div>
                 </details>
                 <details>

@@ -714,6 +714,7 @@ export function GrowthPage() {
   const style = (tones.background || tones.ink) ? {
     '--index-background': tones.background,
     '--index-ink': readableInk(tones.background ?? '#f7f0e3', tones.ink ?? '#213336'),
+    '--index-color-scheme': tones.background && readableInk(tones.background, '#ffffff') === '#ffffff' ? 'dark' : 'light',
   } as CSSProperties : undefined
   const defaultMode=config?.mode || (siteAppearance.mode==='depth'?'spreads':siteAppearance.mode==='list'?'list':'covers')
   const mode = ['covers','list','spreads'].includes(params.get('view') ?? '') ? params.get('view')! : defaultMode
