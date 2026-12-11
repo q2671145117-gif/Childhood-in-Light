@@ -272,7 +272,7 @@ export default function UploadQueue(props: Props) {
       <header className="cms-queue-heading">
         <div><h2>照片队列 <small>{entries.length} 张</small></h2>
           <p>已处理 {handled} / {entries.length} 张 · {total}%{failures ? ` · ${failures} 项失败` : ''}</p></div>
-        <button type="button" disabled={running} onClick={clear}>清空队列</button>
+        <button type="button" disabled={running} onClick={clear}>移除待处理照片</button>
       </header>
       <progress className="cms-queue-total" aria-label="本批导入进度" max={100} value={total}/>
       <ul className="cms-queue-grid">

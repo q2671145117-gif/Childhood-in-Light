@@ -235,6 +235,16 @@
   color: #4c6356;
 }
 
+.cms-upload-previous {
+  margin: 10px 0 0;
+  color: #4c6356;
+  font-size: 0.86rem;
+}
+.cms-upload-previous a {
+  color: inherit;
+  text-decoration: underline;
+}
+
 .cms-upload-queue-preview {
   margin-top: 10px;
   max-height: clamp(220px, 40vh, 420px);
