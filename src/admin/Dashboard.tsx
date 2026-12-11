@@ -8,6 +8,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react'
 import { client, chineseError, type CmsItem } from './client'
+import { labelOf } from './contentActions'
 import { chapterNames } from '../data/chapters'
 import './dashboard.css'
 
@@ -117,10 +118,12 @@ export default function Dashboard({ items, storage }: { items: CmsItem[]; storag
   }, [items, counter])
   const records = items.filter((i) => !i.deleted_at),
     photos = records.filter((i) => i.kind === 'photo')
+  const pending = photos.filter((item) => item.status === 'draft').length
+  const recent = [...photos].sort((a, b) => b.updated_at.localeCompare(a.updated_at)).slice(0, 5)
   const counts = [
     ['photos', '全部照片', photos.length],
     ['photos', '公开展示中', report?.livePhotos],
-    ['drafts', '照片草稿', photos.filter((i) => i.status === 'draft').length],
+    ['drafts', '待发布照片', pending],
     ['photos', '仅后台可见', report?.privatePhotos],
     ['albums', '日期相册', records.filter((i) => i.kind === 'album').length],
     ['children', '成长小册', records.filter((i) => i.kind === 'child').length],
@@ -282,14 +285,19 @@ export default function Dashboard({ items, storage }: { items: CmsItem[]; storag
     )
   return (
     <>
-      <div className="cms-welcome">
-        <div>
-          <h2>摄影档案</h2>
-          <p>整理拍摄日、查看发布记录，或进入首页策展。</p>
-        </div>
+      <div className="cms-dash-actions" aria-label="常用操作">
         <a className="cms-primary" href="#upload">
-          <CloudUpload size={18} />
+          <CloudUpload size={17} />
           上传照片
+        </a>
+        <a href="#photos">
+          打开照片库 <ArrowUpRight size={15} />
+        </a>
+        <a href="#drafts">
+          查看待发布 <ArrowUpRight size={15} />
+        </a>
+        <a href="#home">
+          编辑首页 <ArrowUpRight size={15} />
         </a>
       </div>
       <div className="cms-metrics cms-stats">
@@ -301,6 +309,30 @@ export default function Dashboard({ items, storage }: { items: CmsItem[]; storag
         ))}
       </div>
       <div className="cms-dash-grid">
+        <section className="cms-panel cms-recent">
+          <header>
+            <h2>最近整理的照片</h2>
+            <a href="#photos">
+              全部照片 <ArrowUpRight size={15} />
+            </a>
+          </header>
+          {recent.length ? (
+            <ul className="cms-log-list">
+              {recent.map((photo) => (
+                <li key={photo.id}>
+                  <span>
+                    {labelOf(photo)}
+                    <small>{photo.data.takenAt || '拍摄日未填'}</small>
+                  </span>
+                  <small>{photo.status === 'published' ? '已发布' : '草稿'}</small>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>照片会在导入后出现在这里。</p>
+          )}
+        </section>
+
         <section className="cms-panel">
           <header>
             <h2>

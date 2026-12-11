@@ -1,5 +1,21 @@
-import { useEffect, useMemo, useState } from 'react'
-import { ArrowDown, ArrowUp, Eye, Image as ImageIcon, LayoutTemplate, Save, Send } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowUp,
+  Ellipsis,
+  Eye,
+  Image as ImageIcon,
+  Maximize2,
+  Monitor,
+  PanelRight,
+  Pencil,
+  Redo2,
+  Smartphone,
+  Tablet,
+  Undo2,
+  X,
+} from 'lucide-react'
 import {
   fullNavigation,
   fontNames,
@@ -21,13 +37,21 @@ import { publicArchive } from '../data/publication'
 import { projectUrl, type CmsItem } from './client'
 import { labelOf, runContentAction, errorText } from './contentActions'
 import StudioCanvas from './StudioCanvas'
+import { ContentDialog } from './ContentDialog'
+import type { Device } from './studio/model'
 import { loadImages } from './studio/privateImages'
 import './site-editor.css'
 
 type Props = { section: 'pages' | 'settings'; items: CmsItem[]; onDone: () => void }
 type Fields = PageSettings & Omit<SiteAppearance, 'mode'>
 type Assets = ReadonlyMap<string, { id: string; photographerType: string }>
-const pageKeys = Object.keys(pageNames) as PageKey[]
+const devices = [
+  ['desktop', '电脑', Monitor],
+  ['tablet', '平板', Tablet],
+  ['mobile', '手机', Smartphone],
+] as const
+type Preview = { archive: ArchiveData | null; status: string; retry: () => void }
+type PageSelection = { page: PageKey; select: (page: PageKey) => void }
 function TextField({
   label,
   value,
@@ -219,27 +243,46 @@ function EditorForm({
   rows,
   record,
   assets,
+  preview,
+  pages,
   onDone,
 }: {
   target: PageKey | 'site'
   rows: CmsItem[]
   record?: CmsItem
   assets: Assets
+  preview: Preview
+  pages?: PageSelection
   onDone: () => void
 }) {
   const isSite = target === 'site'
   const key = isSite ? 'site-appearance' : 'page-' + target
+  const title = isSite ? '导航与视觉设置' : pageNames[target]
+  const inTrash = Boolean(record?.deleted_at)
   function clean(value: unknown): Fields {
     return isSite ? sitePresentation(value, assets) : pagePresentation(target, value, assets)
   }
   const [fields, setFields] = useState<Fields>(() => clean(record?.data))
   const [expected, setExpected] = useState(record?.updated_at ?? null)
-  const [consent, setConsent] = useState(false),
-    [dirty, setDirty] = useState(false),
-    [busy, setBusy] = useState(false),
-    [message, setMessage] = useState('')
-  const [archive, setArchive] = useState<ArchiveData | null>(null),
-    [device, setDevice] = useState<'desktop' | 'tablet' | 'mobile'>('desktop')
+  const [consent, setConsent] = useState(false)
+  const [dirty, setDirty] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  const [device, setDevice] = useState<Device>(() =>
+    matchMedia('(max-width: 700px)').matches ? 'mobile' : 'desktop',
+  )
+  const [previewing, setPreviewing] = useState(false)
+  const [focused, setFocused] = useState(false)
+  const [confirmPublish, setConfirmPublish] = useState(false)
+  const [properties, setProperties] = useState(() => !matchMedia('(max-width: 700px)').matches)
+  const [history, setHistory] = useState<{ previous: Fields[]; next: Fields[] }>({
+    previous: [],
+    next: [],
+  })
+  const menu = useRef<HTMLDetailsElement>(null)
+  const focusToggle = useRef<HTMLButtonElement>(null)
+  const closeFocus = useRef<HTMLButtonElement>(null)
+  const showProperties = properties && !previewing && !focused
   const eligible = useMemo(
     () =>
       rows.filter(
@@ -258,11 +301,87 @@ function EditorForm({
       )
     }
   }, [record?.updated_at, target, assets, dirty, isSite])
-  function change(values: Partial<Fields>) {
-    setFields((current) => ({ ...current, ...values }))
+  function apply(next: Fields) {
+    setFields(next)
     setConsent(false)
     setDirty(true)
     setMessage('')
+  }
+  function change(values: Partial<Fields>) {
+    setHistory({ previous: [...history.previous.slice(-49), fields], next: [] })
+    apply({ ...fields, ...values })
+  }
+  function undo() {
+    const prior = history.previous.at(-1)
+    if (!prior) return
+    setHistory({ previous: history.previous.slice(0, -1), next: [fields, ...history.next] })
+    apply(prior)
+  }
+  function redo() {
+    const next = history.next[0]
+    if (!next) return
+    setHistory({ previous: [...history.previous, fields], next: history.next.slice(1) })
+    apply(next)
+  }
+  function exitFocus() {
+    setFocused(false)
+    requestAnimationFrame(() => focusToggle.current?.focus())
+  }
+  function shortcut(action: 'focus' | 'undo' | 'redo') {
+    if (busy || confirmPublish) return
+    if (action === 'focus') {
+      if (focused) exitFocus()
+      else setFocused(true)
+    } else if (action === 'undo') undo()
+    else redo()
+  }
+  useEffect(() => {
+    if (focused) closeFocus.current?.focus()
+  }, [focused])
+  useEffect(() => {
+    function handleKey(event: KeyboardEvent) {
+      const target = event.target as HTMLElement | null
+      if (
+        event.defaultPrevented ||
+        confirmPublish ||
+        document.fullscreenElement ||
+        target?.closest('input, textarea, select, [contenteditable], dialog')
+      )
+        return
+      if (event.key === 'Escape') {
+        if (menu.current?.open) {
+          menu.current.open = false
+          menu.current.querySelector('summary')?.focus()
+        } else if (focused) exitFocus()
+        return
+      }
+      const key = event.key.toLowerCase()
+      if (event.altKey) return
+      if (!event.ctrlKey && !event.metaKey && !event.shiftKey && key === 'f' && !event.repeat) {
+        event.preventDefault()
+        shortcut('focus')
+      } else if ((event.ctrlKey || event.metaKey) && (key === 'z' || key === 'y')) {
+        event.preventDefault()
+        shortcut(key === 'y' || event.shiftKey ? 'redo' : 'undo')
+      }
+    }
+    window.addEventListener('keydown', handleKey)
+    return () => window.removeEventListener('keydown', handleKey)
+  })
+  useEffect(() => {
+    if (!dirty) return
+    const beforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', beforeUnload)
+    return () => window.removeEventListener('beforeunload', beforeUnload)
+  }, [dirty])
+  function mayLeave() {
+    return !busy && (!dirty || window.confirm('此配置有未保存的修改。仍要离开吗？'))
+  }
+  function leave(event: MouseEvent<HTMLAnchorElement>) {
+    if (!mayLeave()) event.preventDefault()
   }
   const recommendedInk = readableInk(fields.background, fields.ink)
   const lowContrast = isSite && recommendedInk.toLowerCase() !== (fields.ink || '#191c19').toLowerCase()
@@ -272,7 +391,7 @@ function EditorForm({
     change({ nav: nav.map((n, i) => (i === index ? { ...n, ...patch } : n)) })
   }
   async function save(publish: boolean) {
-    if (busy || lowContrast || (publish && !consent)) return
+    if (busy || inTrash || lowContrast || (publish && !consent)) return
     setBusy(true)
     setMessage('')
     try {
@@ -287,39 +406,16 @@ function EditorForm({
       await onDone()
       setDirty(false)
       setConsent(false)
+      setConfirmPublish(false)
       setMessage(publish ? '配置已发布。' : '草稿已保存。')
     } catch (e) {
+      setConfirmPublish(false)
       setMessage(errorText(e))
     } finally {
       setBusy(false)
     }
   }
-  async function openPreview() {
-    if (archive) {
-      setArchive(null)
-      return
-    }
-    setBusy(true)
-    setMessage('')
-    try {
-      const url =
-        publicArchiveEndpoint || (projectUrl && projectUrl.replace(/\/$/, '') + '/functions/v1/archive')
-      if (!url) throw new Error('请先连接本站公开目录，再预览有实际作品的页面。')
-      const result = await fetch(url, {
-        cache: 'no-store',
-        credentials: 'omit',
-        referrerPolicy: 'no-referrer',
-        redirect: 'error',
-        signal: AbortSignal.timeout(15000),
-      })
-      if (!result.ok) throw new Error('读取已发布作品失败，请重试。')
-      setArchive(publicArchive(await result.json()))
-    } catch (e) {
-      setMessage(errorText(e))
-    } finally {
-      setBusy(false)
-    }
-  }
+  const { archive } = preview
   const snapshot = useMemo(
     () =>
       archive &&
@@ -334,302 +430,480 @@ function EditorForm({
           }),
     [archive, fields, assets, target],
   )
+  let note = '沿用原版设置'
+  if (inTrash) note = '配置在回收站'
+  else if (dirty) note = '有未保存修改'
+  else if (record) note = record.status === 'published' ? '已发布' : '已存草稿'
+
   return (
-    <section className="cms-panel site-editor">
-      <header>
-        <div>
-          <h2>{isSite ? '网站外观与导航' : pageNames[target]}</h2>
-          <small>
-            {dirty
-              ? '有未保存修改'
-              : record?.status === 'published'
-                ? '已发布'
-                : record
-                  ? '已存草稿'
-                  : '沿用原版设置'}
-          </small>
-        </div>
-        <button disabled={busy} onClick={() => void openPreview()}>
-          <Eye size={16} />
-          {archive ? '收起预览' : '预览实际页面'}
-        </button>
-      </header>
-      {snapshot && (
-        <section className="site-preview" aria-label="实际网页预览">
-          <div className="cms-actions">
-            {(['desktop', 'tablet', 'mobile'] as const).map((d, i) => (
-              <button key={d} aria-pressed={device === d} onClick={() => setDevice(d)}>
-                {['电脑', '平板', '手机'][i]}
+    <section
+      className="site-editor"
+      data-focus={focused || undefined}
+      data-properties={showProperties || undefined}
+    >
+      {focused ? (
+        <header className="site-toolbar site-focus-toolbar">
+          <span>{title}</span>
+          <button ref={closeFocus} type="button" onClick={exitFocus}>
+            <X size={16} /> 退出专注模式
+          </button>
+        </header>
+      ) : (
+        <header className="site-toolbar">
+          <div className="site-toolbar-start">
+            <a href="#dashboard" onClick={leave} aria-label="返回工作台">
+              <ArrowLeft size={17} />
+              <span>工作台</span>
+            </a>
+            {pages ? (
+              <select
+                aria-label="可编辑页面"
+                value={pages.page}
+                onChange={(e) => {
+                  if (mayLeave()) pages.select(e.target.value as PageKey)
+                  else e.currentTarget.value = pages.page
+                }}
+              >
+                {Object.entries(pageNames).map(([page, name]) => (
+                  <option key={page} value={page}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <h1>{title}</h1>
+            )}
+          </div>
+          <div className="site-device-control" aria-label="预览设备" role="group">
+            {devices.map(([d, label, Icon]) => (
+              <button
+                key={d}
+                aria-pressed={device === d}
+                title={label}
+                aria-label={label}
+                onClick={() => setDevice(d)}
+              >
+                <Icon size={16} />
+                <span>{label}</span>
               </button>
             ))}
           </div>
-          <StudioCanvas
-            archive={snapshot}
-            device={device}
-            readOnly
-            initialRoute={isSite ? '/' : pageRoutes[target]}
-            title="网站配置草稿预览"
-          />
-        </section>
-      )}
-      <fieldset disabled={busy}>
-        {!isSite ? (
-          <>
-            <div className="site-field-grid">
-              <TextField label="页面标题" value={fields.title} change={(title) => change({ title })} />
-              <TextField
-                label="介绍文字"
-                multiline
-                limit={420}
-                value={fields.intro}
-                change={(intro) => change({ intro })}
-              />
-              <ColorField
-                label="环境色"
-                value={fields.ambient}
-                placeholder="#263c33"
-                change={(ambient) => change({ ambient })}
-              />
-              {!!pageViews[target].length && (
-                <label>
-                  首次访问浏览方式
-                  <select
-                    value={fields.mode || ''}
-                    onChange={(e) => change({ mode: e.target.value as Fields['mode'] })}
-                  >
-                    <option value="">沿用网站设置</option>
-                    {pageViews[target].map((v) => (
-                      <option key={v} value={v}>
-                        {viewNames[v]}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
+          <div className="site-toolbar-end">
+            <div className="site-history" aria-label="编辑历史" role="group">
+              <button
+                type="button"
+                aria-label="撤销"
+                title="撤销"
+                disabled={busy || !history.previous.length}
+                onClick={undo}
+              >
+                <Undo2 size={16} />
+              </button>
+              <button
+                type="button"
+                aria-label="重做"
+                title="重做"
+                disabled={busy || !history.next.length}
+                onClick={redo}
+              >
+                <Redo2 size={16} />
+              </button>
             </div>
-            <PickPhoto
-              label="页面封面"
-              rows={eligible}
-              selected={fields.coverId}
-              choose={(coverId) => change({ coverId })}
-            />
-            <h3>精选作品及展示顺序</h3>
-            <ol className="site-order">
-              {featured.map((id, i) => (
-                <li key={id}>
-                  <span>{labelOf(rows.find((r) => r.id === id) ?? ({ id, data: {} } as CmsItem))}</span>
-                  <OrderButtons
-                    index={i}
-                    length={featured.length}
-                    change={(d) => change({ featuredIds: move(featured, i, d) })}
-                  />
-                  <button onClick={() => change({ featuredIds: featured.filter((key) => key !== id) })}>
-                    移除
-                  </button>
-                </li>
-              ))}
-            </ol>
-            {featured.length < 100 && (
-              <PickPhoto
-                label="添加精选"
-                rows={eligible.filter((r) => !featured.includes(r.id))}
-                choose={(id) => id && change({ featuredIds: [...featured, id] })}
-              />
-            )}
-          </>
-        ) : (
-          <>
-            <div className="site-field-grid">
-              <TextField
-                label="网站名称"
-                value={fields.name}
-                limit={40}
-                change={(name) => change({ name })}
-              />
-              <TextField
-                label="英文名称"
-                value={fields.englishName}
-                change={(englishName) => change({ englishName })}
-              />
-              <TextField
-                label="网站介绍"
-                value={fields.description}
-                multiline
-                limit={300}
-                change={(description) => change({ description })}
-              />
-              <TextField
-                label="页脚文字"
-                value={fields.footer}
-                limit={180}
-                change={(footer) => change({ footer })}
-              />
-              <TextField
-                label="公开联系方式"
-                value={fields.contact}
-                limit={140}
-                change={(contact) => change({ contact })}
-              />
-              <label>
-                默认字体
-                <select
-                  value={fields.font || ''}
-                  onChange={(e) => change({ font: e.target.value as SiteAppearance['font'] })}
+            <span className="site-save-status" role="status" title={note}>
+              {note}
+            </span>
+            <button type="button" aria-pressed={previewing} onClick={() => setPreviewing(!previewing)}>
+              {previewing ? <Pencil size={16} /> : <Eye size={16} />}
+              <span>{previewing ? '继续编辑' : '预览'}</span>
+            </button>
+            <button
+              type="button"
+              className="primary"
+              disabled={busy || inTrash || lowContrast}
+              onClick={() => setConfirmPublish(true)}
+            >
+              发布
+            </button>
+            <button
+              ref={focusToggle}
+              className="site-tool-icon"
+              type="button"
+              aria-label="专注模式"
+              title="专注模式"
+              onClick={() => setFocused(true)}
+            >
+              <Maximize2 size={16} />
+            </button>
+            <details
+              ref={menu}
+              className="site-more"
+              onBlur={(event) => {
+                if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget))
+                  event.currentTarget.open = false
+              }}
+            >
+              <summary aria-label="更多操作" title="更多操作">
+                <Ellipsis size={19} />
+              </summary>
+              <div>
+                <button
+                  type="button"
+                  disabled={busy || inTrash || lowContrast}
+                  onClick={() => {
+                    if (menu.current) menu.current.open = false
+                    void save(false)
+                  }}
                 >
-                  <option value="">原版字体</option>
-                  {Object.entries(fontNames).map(([key, name]) => (
-                    <option key={key} value={key}>
-                      {name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <ColorField
-                label="默认背景"
-                value={fields.background}
-                placeholder="#f4f0e7"
-                change={(background) => change({ background })}
-              />
-              <ColorField
-                label="默认文字"
-                value={fields.ink}
-                placeholder="#191c19"
-                change={(ink) => change({ ink })}
-              />
-              <label>
-                默认浏览模式
-                <select
-                  value={fields.mode || ''}
-                  onChange={(e) => change({ mode: e.target.value as Fields['mode'] })}
+                  保存草稿
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    if (menu.current) menu.current.open = false
+                    setHistory({ previous: [...history.previous.slice(-49), fields], next: [] })
+                    apply({})
+                    setMessage('已还原，保存后生效。')
+                  }}
                 >
-                  <option value="">各页原版模式</option>
-                  {pageViews.teacher.map((v) => (
-                    <option key={v} value={v}>
-                      {viewNames[v]}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            <PickPhoto
-              label="网站标志"
-              rows={rows}
-              selected={fields.logoId}
-              choose={(logoId) => change({ logoId })}
-            />
-            <PickPhoto
-              label="浏览器标签图标"
-              rows={rows}
-              selected={fields.iconId}
-              choose={(iconId) => change({ iconId })}
-            />
-            <details>
-              <summary>顶部导航</summary>
-              <ol className="site-order">
-                {nav.map((n, i) => (
-                  <li key={n.key}>
-                    <label>
-                      {navNames[n.key]}
-                      <input
-                        aria-label={navNames[n.key] + '名称'}
-                        value={n.label || ''}
-                        maxLength={20}
-                        placeholder={navNames[n.key]}
-                        onChange={(e) => changeNav(i, { label: e.target.value })}
-                      />
-                    </label>
-                    <OrderButtons
-                      index={i}
-                      length={nav.length}
-                      change={(d) => change({ nav: move(nav, i, d) })}
-                    />
-                    {n.key !== 'directory' && (
-                      <label>
-                        <input
-                          type="checkbox"
-                          checked={!n.hidden}
-                          onChange={(e) => changeNav(i, { hidden: !e.target.checked })}
-                        />
-                        显示
-                      </label>
-                    )}
-                  </li>
-                ))}
-              </ol>
-            </details>
-            <details>
-              <summary>高级动画设置</summary>
-              <div className="site-field-grid">
-                {(
-                  [
-                    ['speed', '开场播放速度'],
-                    ['follow', '镜头跟随强度'],
-                    ['blur', '背景虚化'],
-                    ['distance', '章节滚动距离'],
-                  ] as const
-                ).map(([key, label]) => (
-                  <label key={key}>
-                    {label} · {(fields.motion?.[key] ?? 1).toFixed(2)} 倍
-                    <input
-                      type="range"
-                      min=".65"
-                      max="1.45"
-                      step=".05"
-                      value={fields.motion?.[key] ?? 1}
-                      onChange={(e) =>
-                        change({ motion: { ...fields.motion, [key]: Number(e.target.value) } })
-                      }
-                    />
-                  </label>
-                ))}
+                  恢复默认配置
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (menu.current) menu.current.open = false
+                    preview.retry()
+                  }}
+                >
+                  刷新预览素材
+                </button>
               </div>
             </details>
-          </>
-        )}
-      </fieldset>
-      {lowContrast && (
-        <p className="cms-notice" role="alert">
-          所选文字和背景的对比度低于 4.5∶1。调整配色后即可保存或发布。{' '}
-          <button type="button" onClick={() => change({ ink: recommendedInk })}>
-            采用清晰文字色
-          </button>
+          </div>
+        </header>
+      )}
+      {message && (
+        <p className="site-editor-feedback" role="status">
+          {message}
         </p>
       )}
-      <div className="site-editor-save">
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => {
-            if (window.confirm('将此配置恢复为原版设置？保存前可以重新载入草稿。')) {
-              setFields({})
-              setConsent(false)
-              setDirty(true)
-              setMessage('已还原，保存后生效。')
-            }
-          }}
-        >
-          恢复默认配置
-        </button>
-        <label>
-          <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-          已确认所选作品、联系方式及文字的公开授权
-        </label>
-        <div className="cms-actions">
-          <button disabled={busy || lowContrast} onClick={() => void save(false)}>
-            <Save size={16} />
-            保存草稿
-          </button>
-          <button
-            className="primary"
-            disabled={!consent || busy || lowContrast}
-            onClick={() => void save(true)}
-          >
-            <Send size={16} />
-            发布配置
-          </button>
-        </div>
+      <div className="site-workarea">
+        <section className="site-preview" aria-label="实际网页预览">
+          {snapshot ? (
+            <StudioCanvas
+              archive={snapshot}
+              device={device}
+              readOnly
+              chapter={target === 'future' ? 'future' : 'opening'}
+              initialRoute={isSite ? '/' : pageRoutes[target]}
+              title="网站配置草稿预览"
+              onFocusExit={focused ? exitFocus : undefined}
+              onKeyCommand={shortcut}
+            />
+          ) : (
+            <div className="site-preview-status" role="status">
+              <p>{preview.status}</p>
+              {preview.status !== '正在载入实际页面…' && (
+                <button type="button" onClick={preview.retry}>
+                  重试
+                </button>
+              )}
+            </div>
+          )}
+          {!focused && !previewing && !showProperties && (
+            <button className="site-properties-toggle" type="button" onClick={() => setProperties(true)}>
+              <PanelRight size={16} /> 显示属性
+            </button>
+          )}
+        </section>
+        <aside className="site-properties" hidden={!showProperties}>
+          <header>
+            <h2>{isSite ? '网站设置' : '页面属性'}</h2>
+            <button
+              type="button"
+              title="隐藏属性"
+              aria-label="隐藏属性"
+              onClick={() => setProperties(false)}
+            >
+              <PanelRight size={16} />
+            </button>
+          </header>
+          {inTrash && (
+            <p className="cms-notice">
+              请先从<a href="#trash">回收站</a>恢复此配置。
+            </p>
+          )}
+          <fieldset disabled={busy || inTrash}>
+            {!isSite ? (
+              <>
+                <div className="site-field-grid">
+                  <TextField
+                    label="页面标题"
+                    value={fields.title}
+                    change={(title) => change({ title })}
+                  />
+                  <TextField
+                    label="介绍文字"
+                    multiline
+                    limit={420}
+                    value={fields.intro}
+                    change={(intro) => change({ intro })}
+                  />
+                  <ColorField
+                    label="环境色"
+                    value={fields.ambient}
+                    placeholder="#263c33"
+                    change={(ambient) => change({ ambient })}
+                  />
+                  {!!pageViews[target].length && (
+                    <label>
+                      首次访问浏览方式
+                      <select
+                        value={fields.mode || ''}
+                        onChange={(e) => change({ mode: e.target.value as Fields['mode'] })}
+                      >
+                        <option value="">沿用网站设置</option>
+                        {pageViews[target].map((v) => (
+                          <option key={v} value={v}>
+                            {viewNames[v]}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                </div>
+                <PickPhoto
+                  label="页面封面"
+                  rows={eligible}
+                  selected={fields.coverId}
+                  choose={(coverId) => change({ coverId })}
+                />
+                <h3>精选作品及展示顺序</h3>
+                <ol className="site-order">
+                  {featured.map((id, i) => (
+                    <li key={id}>
+                      <span>
+                        {labelOf(rows.find((r) => r.id === id) ?? ({ id, data: {} } as CmsItem))}
+                      </span>
+                      <OrderButtons
+                        index={i}
+                        length={featured.length}
+                        change={(d) => change({ featuredIds: move(featured, i, d) })}
+                      />
+                      <button
+                        onClick={() => change({ featuredIds: featured.filter((key) => key !== id) })}
+                      >
+                        移除
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+                {featured.length < 100 && (
+                  <PickPhoto
+                    label="添加精选"
+                    rows={eligible.filter((r) => !featured.includes(r.id))}
+                    choose={(id) => id && change({ featuredIds: [...featured, id] })}
+                  />
+                )}
+              </>
+            ) : (
+              <>
+                <div className="site-field-grid">
+                  <TextField
+                    label="网站名称"
+                    value={fields.name}
+                    limit={40}
+                    change={(name) => change({ name })}
+                  />
+                  <TextField
+                    label="英文名称"
+                    value={fields.englishName}
+                    change={(englishName) => change({ englishName })}
+                  />
+                  <TextField
+                    label="网站介绍"
+                    value={fields.description}
+                    multiline
+                    limit={300}
+                    change={(description) => change({ description })}
+                  />
+                  <TextField
+                    label="页脚文字"
+                    value={fields.footer}
+                    limit={180}
+                    change={(footer) => change({ footer })}
+                  />
+                  <TextField
+                    label="公开联系方式"
+                    value={fields.contact}
+                    limit={140}
+                    change={(contact) => change({ contact })}
+                  />
+                  <label>
+                    默认字体
+                    <select
+                      value={fields.font || ''}
+                      onChange={(e) => change({ font: e.target.value as SiteAppearance['font'] })}
+                    >
+                      <option value="">原版字体</option>
+                      {Object.entries(fontNames).map(([key, name]) => (
+                        <option key={key} value={key}>
+                          {name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <ColorField
+                    label="默认背景"
+                    value={fields.background}
+                    placeholder="#f4f0e7"
+                    change={(background) => change({ background })}
+                  />
+                  <ColorField
+                    label="默认文字"
+                    value={fields.ink}
+                    placeholder="#191c19"
+                    change={(ink) => change({ ink })}
+                  />
+                  <label>
+                    默认浏览模式
+                    <select
+                      value={fields.mode || ''}
+                      onChange={(e) => change({ mode: e.target.value as Fields['mode'] })}
+                    >
+                      <option value="">各页原版模式</option>
+                      {pageViews.teacher.map((v) => (
+                        <option key={v} value={v}>
+                          {viewNames[v]}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <PickPhoto
+                  label="网站标志"
+                  rows={rows}
+                  selected={fields.logoId}
+                  choose={(logoId) => change({ logoId })}
+                />
+                <PickPhoto
+                  label="浏览器标签图标"
+                  rows={rows}
+                  selected={fields.iconId}
+                  choose={(iconId) => change({ iconId })}
+                />
+                <details>
+                  <summary>顶部导航</summary>
+                  <ol className="site-order">
+                    {nav.map((n, i) => (
+                      <li key={n.key}>
+                        <label>
+                          {navNames[n.key]}
+                          <input
+                            aria-label={navNames[n.key] + '名称'}
+                            value={n.label || ''}
+                            maxLength={20}
+                            placeholder={navNames[n.key]}
+                            onChange={(e) => changeNav(i, { label: e.target.value })}
+                          />
+                        </label>
+                        <OrderButtons
+                          index={i}
+                          length={nav.length}
+                          change={(d) => change({ nav: move(nav, i, d) })}
+                        />
+                        {n.key !== 'directory' && (
+                          <label>
+                            <input
+                              type="checkbox"
+                              checked={!n.hidden}
+                              onChange={(e) => changeNav(i, { hidden: !e.target.checked })}
+                            />
+                            显示
+                          </label>
+                        )}
+                      </li>
+                    ))}
+                  </ol>
+                </details>
+                <details>
+                  <summary>高级动画设置</summary>
+                  <div className="site-field-grid">
+                    {(
+                      [
+                        ['speed', '开场播放速度'],
+                        ['follow', '镜头跟随强度'],
+                        ['blur', '背景虚化'],
+                        ['distance', '章节滚动距离'],
+                      ] as const
+                    ).map(([key, label]) => (
+                      <label key={key}>
+                        {label} · {(fields.motion?.[key] ?? 1).toFixed(2)} 倍
+                        <input
+                          type="range"
+                          min=".65"
+                          max="1.45"
+                          step=".05"
+                          value={fields.motion?.[key] ?? 1}
+                          onChange={(e) =>
+                            change({ motion: { ...fields.motion, [key]: Number(e.target.value) } })
+                          }
+                        />
+                      </label>
+                    ))}
+                  </div>
+                </details>
+              </>
+            )}
+          </fieldset>
+          {lowContrast && (
+            <p className="cms-notice" role="alert">
+              所选文字和背景的对比度低于 4.5∶1。调整配色后即可保存或发布。{' '}
+              <button type="button" onClick={() => change({ ink: recommendedInk })}>
+                采用清晰文字色
+              </button>
+            </p>
+          )}
+        </aside>
       </div>
-      {message && <p role="status">{message}</p>}
+      {confirmPublish && (
+        <ContentDialog
+          title={'发布' + title}
+          close={() => {
+            setConfirmPublish(false)
+            setConsent(false)
+          }}
+          busy={busy}
+        >
+          <div className="site-publish-review">
+            <p>确认后，此配置会显示在访客看到的正式页面。</p>
+            <label>
+              <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+              已确认所选作品、联系方式及文字的公开授权
+            </label>
+          </div>
+          <footer>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setConfirmPublish(false)
+                setConsent(false)
+              }}
+            >
+              取消
+            </button>
+            <button
+              type="button"
+              className="primary"
+              disabled={!consent || busy || lowContrast}
+              onClick={() => void save(true)}
+            >
+              {busy ? '正在发布…' : '确认发布'}
+            </button>
+          </footer>
+        </ContentDialog>
+      )}
     </section>
   )
 }
@@ -637,7 +911,7 @@ export default function SiteEditor({ section, items, onDone }: Props) {
   const [page, setPage] = useState<PageKey>('teacher')
   const target = section === 'settings' ? 'site' : page
   const key = target === 'site' ? 'site-appearance' : 'page-' + target
-  const record = items.find((r) => r.kind === 'settings' && r.id === key && !r.deleted_at)
+  const record = items.find((r) => r.kind === 'settings' && r.id === key)
   const rows = useMemo(
     () => items.filter((r) => r.kind === 'photo' && !r.deleted_at && !!r.published_at),
     [items],
@@ -649,31 +923,50 @@ export default function SiteEditor({ section, items, onDone }: Props) {
       ),
     [rows],
   )
+  const [archive, setArchive] = useState<ArchiveData | null>(null)
+  const [status, setStatus] = useState('正在载入实际页面…')
+  const [revision, setRevision] = useState(0)
+  useEffect(() => {
+    const controller = new AbortController()
+    setStatus('正在载入实际页面…')
+    async function load() {
+      const url =
+        publicArchiveEndpoint || (projectUrl && projectUrl.replace(/\/$/, '') + '/functions/v1/archive')
+      if (!url) throw new Error('请先连接本站公开目录。')
+      const response = await fetch(url, {
+        cache: 'no-store',
+        credentials: 'omit',
+        referrerPolicy: 'no-referrer',
+        redirect: 'error',
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]),
+      })
+      if (!response.ok) throw new Error('读取已发布作品失败，请重试。')
+      const catalogue = publicArchive(await response.json())
+      if (!controller.signal.aborted) setArchive(catalogue)
+    }
+    void load().catch((e) => {
+      if (!controller.signal.aborted) setStatus(errorText(e))
+    })
+    return () => controller.abort()
+  }, [revision])
+
   return (
-    <>
-      {section === 'pages' && (
-        <nav className="site-page-tabs" aria-label="可编辑页面">
-          {pageKeys.map((k) => (
-            <button
-              type="button"
-              key={k}
-              aria-current={page === k ? 'page' : undefined}
-              onClick={() => setPage(k)}
-            >
-              <LayoutTemplate size={15} />
-              {pageNames[k]}
-            </button>
-          ))}
-        </nav>
-      )}
-      <EditorForm
-        key={key}
-        target={target}
-        record={record}
-        rows={rows}
-        assets={assets}
-        onDone={onDone}
-      />
-    </>
+    <EditorForm
+      key={key}
+      target={target}
+      record={record}
+      rows={rows}
+      assets={assets}
+      preview={{
+        archive,
+        status,
+        retry: () => {
+          setArchive(null)
+          setRevision((value) => value + 1)
+        },
+      }}
+      pages={section === 'pages' ? { page, select: setPage } : undefined}
+      onDone={onDone}
+    />
   )
 }

@@ -1,0 +1,110 @@
+.studio-canvas[data-device] {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  place-items: stretch;
+  min-width: 0;
+  overflow: clip;
+  color: #e2e7e3;
+  background: #202522;
+}
+.studio-canvas .studio-viewport {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  overflow: clip;
+}
+.studio-canvas .studio-screen {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  overflow: hidden;
+  box-shadow:
+    0 0 0 1px #4e5852,
+    0 10px 22px #0c110e3d;
+}
+.studio-canvas .studio-screen iframe {
+  position: absolute;
+  inset: 0 auto auto 0;
+  display: block;
+  border: 0;
+  transform-origin: 0 0;
+  background: #202522;
+  color-scheme: normal;
+}
+.studio-canvas .studio-pan-surface {
+  position: absolute;
+  inset: 0;
+  cursor: grab;
+  touch-action: none;
+}
+.studio-canvas .studio-pan-surface[data-dragging='true'] {
+  cursor: grabbing;
+}
+.studio-canvas .studio-canvas-tools {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  gap: 3px;
+  padding: 3px 6px;
+  font:
+    12px/1.3 system-ui,
+    sans-serif;
+  background: #282e2a;
+  border-top: 1px solid #414944;
+}
+.cms-shell .studio-canvas-tools button,
+.studio-canvas .studio-exit-fullscreen {
+  gap: 4px;
+  padding: 2px 6px;
+  min-inline-size: 26px;
+  min-block-size: 28px;
+  color: inherit;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+}
+.studio-canvas .studio-canvas-tools button:where(:hover, [aria-pressed='true']),
+.studio-canvas .studio-exit-fullscreen {
+  background: #3c473f;
+  border-color: #516055;
+}
+.studio-canvas .studio-canvas-tools output {
+  color: #b9c5ba;
+  min-width: 35px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.studio-canvas[data-fullscreen] {
+  padding: 0;
+}
+.studio-canvas[data-fullscreen='overlay'] {
+  position: fixed;
+  z-index: 110;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+}
+.studio-canvas .studio-exit-fullscreen {
+  position: absolute;
+  z-index: 2;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(14px, env(safe-area-inset-right));
+  padding: 8px 14px;
+}
+@media (max-width: 710px) {
+  .cms-shell .studio-canvas-tools button {
+    min-inline-size: 31px;
+    min-block-size: 35px;
+  }
+  .studio-canvas .studio-canvas-tools button span {
+    display: none;
+  }
+}
+@media (pointer: coarse) {
+  .cms-shell .studio-canvas-tools button {
+    min-block-size: 40px;
+  }
+}

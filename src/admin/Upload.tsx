@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Folder, ImagePlus, UploadCloud } from 'lucide-react'
 import { newUploadIdentity, photoAccept, supportedPhotoName, uploadPhoto } from './media'
 import { client, type CmsItem } from './client'
 import UploadBatchFields from './UploadBatchFields'
@@ -85,7 +86,7 @@ export default function Upload({
     }))
     setEntries((previous) => [...previous, ...additions])
     setNotice(
-      `已加入 ${accepted.length} 张${list.length > accepted.length ? `，已略过 ${list.length - accepted.length} 个不支持的文件` : ''}。`,
+      list.length > accepted.length ? `已略过 ${list.length - accepted.length} 个不支持的文件。` : '',
     )
   }
   function update(entry: Entry, patch: Partial<Entry>) {
@@ -158,10 +159,21 @@ export default function Upload({
   const pages = Math.max(1, Math.ceil(entries.length / pageSize)),
     current = Math.min(page, pages - 1)
   const visible = entries.slice(current * pageSize, (current + 1) * pageSize)
+  const savedIds = entries.filter((item) => item.state === 'saved').map((item) => item.identity.id)
+  const queued = waiting.length > 0
+  const step = running || queued || failed.length ? 1 : savedIds.length ? 2 : entries.length ? 2 : 0
   return (
     <section className="cms-upload" aria-label="照片批量导入">
+      <ol className="cms-upload-steps" aria-label="导入流程">
+        {['选择照片', '拍摄信息与导入', '核对与发布'].map((name, index) => (
+          <li key={name} aria-current={step === index ? 'step' : undefined}>
+            {name}
+          </li>
+        ))}
+      </ol>
       <div
         className={`cms-drop${dragging ? ' dragging' : ''}`}
+        data-selected={entries.length > 0}
         onDragOver={(e) => {
           e.preventDefault()
           if (!busy.current) setDragging(true)
@@ -173,8 +185,15 @@ export default function Upload({
           addFiles(e.dataTransfer.files)
         }}
       >
-        <h2>把照片拖到这里</h2>
-        <p>支持 JPG、PNG、WebP，可一次选择整个活动的照片。每张最大 64 MB。</p>
+        <div className="cms-upload-source">
+          <ImagePlus size={24} aria-hidden="true" />
+          <div>
+            <h2 aria-live="polite">
+              {entries.length ? '已加入 ' + entries.length + ' 张照片' : '拖入照片或选择文件'}
+            </h2>
+            <p>JPG、PNG、WebP · 每张不超过 64 MB</p>
+          </div>
+        </div>
         <div className="cms-upload-actions">
           <label className="cms-upload-picker">
             选择照片
@@ -191,6 +210,7 @@ export default function Upload({
             />
           </label>
           <label className="cms-upload-picker alternate">
+            <Folder size={16} aria-hidden="true" />
             选择文件夹
             <input
               type="file"
@@ -217,53 +237,33 @@ export default function Upload({
         overrideDate={overrideDate}
         setOverrideDate={setOverrideDate}
       />
-      <div className="cms-queue-title">
-        <h2>
-          导入队列 <small>{entries.length} 张</small>
-        </h2>
+      <section className="cms-upload-next" aria-label="导入与发布操作">
         <div className="cms-upload-actions">
-          <button type="button" disabled={running || !waiting.length} onClick={() => void run(waiting)}>
-            开始导入{waiting.length ? `（${waiting.length}）` : ''}
-          </button>
+          {(!savedIds.length || queued || running) && (
+            <button
+              className="primary"
+              type="button"
+              disabled={running || !queued}
+              onClick={() => void run(waiting)}
+            >
+              <UploadCloud size={17} aria-hidden="true" />
+              开始导入{queued ? `（${waiting.length}）` : ''}
+            </button>
+          )}
           {failed.length > 0 && (
             <button type="button" disabled={running} onClick={() => void run(failed)}>
               重试失败项（{failed.length}）
             </button>
           )}
-          {entries.length > 0 && (
-            <button
-              type="button"
-              disabled={running}
-              onClick={() => {
-                setEntries([])
-                sequence.current = 0
-                setPage(0)
-                setNotice('已清空本页队列。')
-              }}
-            >
-              清空队列
+          {!running && savedIds.length > 0 && (
+            <button className={queued ? '' : 'primary'} onClick={() => setReview(savedIds)}>
+              检查并发布本批照片
             </button>
           )}
         </div>
-      </div>
-      <p role="status">{notice || '开始导入后会自动处理，并将照片暂存为私密草稿。'}</p>
-      {auditWarning && <p role="status">{auditWarning}</p>}
-      {!running && entries.some((item) => item.state === 'saved') && (
-        <div className="cms-upload-checkpoint">
-          <div>
-            <strong>本批照片已暂存</strong>
-            <small>可检查实际图像和归档信息，再决定哪些照片公开。</small>
-          </div>
-          <button
-            className="primary"
-            onClick={() =>
-              setReview(entries.filter((item) => item.state === 'saved').map((item) => item.identity.id))
-            }
-          >
-            检查并发布本批照片
-          </button>
-        </div>
-      )}
+        <p role="status">{notice || '导入时自动压缩和识别重复项，处理后的照片保留为私密草稿。'}</p>
+        {auditWarning && <p role="status">{auditWarning}</p>}
+      </section>
       {review && (
         <UploadReview
           ids={review}
@@ -282,41 +282,64 @@ export default function Upload({
           }}
         />
       )}
-      {visible.length > 0 && (
-        <ul className="cms-upload-list">
-          {visible.map((item) => (
-            <li key={item.identity.id}>
-              <span className="cms-file-name">{item.file.name}</span>
-              <span className="cms-file-state">
-                {item.state === 'running'
-                  ? `${stateText.running} ${item.percent}%`
-                  : stateText[item.state]}
+      {entries.length > 0 && (
+        <details className="cms-upload-queue" open={failed.length ? true : undefined}>
+          <summary>导入队列 · {entries.length} 张</summary>
+          <div className="cms-queue-title">
+            <span>
+              {waiting.length ? '待导入 ' + waiting.length + ' 张' : running ? '正在处理' : '队列已处理'}
+            </span>
+            <button
+              type="button"
+              disabled={running}
+              onClick={() => {
+                if (waiting.length && !window.confirm('移除尚未导入的照片？')) return
+                setEntries([])
+                sequence.current = 0
+                setPage(0)
+                setNotice('已清空本页队列。')
+              }}
+            >
+              清空队列
+            </button>
+          </div>
+          {visible.length > 0 && (
+            <ul className="cms-upload-list">
+              {visible.map((item) => (
+                <li key={item.identity.id}>
+                  <span className="cms-file-name">{item.file.name}</span>
+                  <span className="cms-file-state">
+                    {item.state === 'running'
+                      ? `${stateText.running} ${item.percent}%`
+                      : stateText[item.state]}
+                  </span>
+                  {item.state === 'running' && (
+                    <progress aria-label={`${item.file.name} 导入进度`} max={100} value={item.percent} />
+                  )}
+                  {item.message && <span className="cms-file-error">{item.message}</span>}
+                  {item.state === 'failed' && (
+                    <button type="button" disabled={running} onClick={() => void run([item])}>
+                      重试此项
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {pages > 1 && (
+            <nav className="cms-upload-pages" aria-label="导入队列分页">
+              <button type="button" disabled={current === 0} onClick={() => setPage(current - 1)}>
+                上一页
+              </button>
+              <span>
+                第 {current + 1} / {pages} 页
               </span>
-              {item.state === 'running' && (
-                <progress aria-label={`${item.file.name} 导入进度`} max={100} value={item.percent} />
-              )}
-              {item.message && <span className="cms-file-error">{item.message}</span>}
-              {item.state === 'failed' && (
-                <button type="button" disabled={running} onClick={() => void run([item])}>
-                  重试此项
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      {pages > 1 && (
-        <nav className="cms-upload-pages" aria-label="导入队列分页">
-          <button type="button" disabled={current === 0} onClick={() => setPage(current - 1)}>
-            上一页
-          </button>
-          <span>
-            第 {current + 1} / {pages} 页
-          </span>
-          <button type="button" disabled={current + 1 >= pages} onClick={() => setPage(current + 1)}>
-            下一页
-          </button>
-        </nav>
+              <button type="button" disabled={current + 1 >= pages} onClick={() => setPage(current + 1)}>
+                下一页
+              </button>
+            </nav>
+          )}
+        </details>
       )}
     </section>
   )

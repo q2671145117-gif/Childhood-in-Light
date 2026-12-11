@@ -1,27 +1,41 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import {
-  BookOpen,
+  ArrowLeft,
+  Ellipsis,
+  EyeOff,
+  FilePenLine,
+  Film,
   Check,
-  ChevronDown,
-  ChevronRight,
   Columns2,
   Eye,
   Image as Picture,
-  Layers,
+  LockKeyhole,
+  LockKeyholeOpen,
   Maximize2,
+  Minimize2,
+  PanelLeft,
+  PanelRight,
   Monitor,
   Pause,
   Play,
   Redo2,
+  RotateCcw,
   Save,
   Smartphone,
   Tablet,
+  Type,
   Undo2,
   X,
 } from 'lucide-react'
 import { publicArchiveEndpoint, type ArchiveData } from '../data'
 import { publicArchive } from '../data/publication'
-import { chapterHref, chapterNames, publicChapters, type ChapterId, type HomeChapter } from '../data/chapters'
+import {
+  chapterHref,
+  chapterNames,
+  publicChapters,
+  type ChapterId,
+  type HomeChapter,
+} from '../data/chapters'
 import { projectUrl, type CmsItem } from './client'
 import { ContentDialog } from './ContentDialog'
 import { previewMedia } from './previewArchive'
@@ -44,6 +58,7 @@ import {
 import Inspector from './studio/Inspector'
 import Audit from './studio/Audit'
 import PhotoLibrary from './studio/PhotoLibrary'
+import { StudioResize, useStudioLayout, type StudioPanel } from './studio/useStudioLayout'
 import './content.css'
 import './home-editor.css'
 
@@ -64,13 +79,38 @@ export default function HomeEditor({ section, items, onDone }: Props) {
     callback.current()
   })
   const draft = useStudioDrafts(afterPublish)
+  const [leaving, requestLeave] = useState(false)
+  useEffect(() => {
+    if (!leaving || draft.busy) return
+    if (draft.blocked) {
+      requestLeave(false)
+      return
+    }
+    if (draft.dirty.length) void draft.commit(chapterIds)
+    else if (['#home', '#future'].includes(location.hash.split('?')[0])) location.hash = 'dashboard'
+  }, [leaving, draft.busy, draft.blocked, draft.dirty.length, draft.commit])
   const [chapter, setChapter] = useState<ChapterId>(section === 'future' ? 'future' : 'opening')
-  const [selected, select] = useState<ElementKey>('main'),
-    [device, setDevice] = useState<Device>('desktop'),
+  const [selected, select] = useState<ElementKey | undefined>(),
+    [device, setDevice] = useState<Device>(() =>
+      matchMedia('(max-width: 760px)').matches ? 'mobile' : 'desktop',
+    ),
     [paused, pause] = useState(true)
-  const [mode, setMode] = useState<'draft' | 'live' | 'compare'>('draft'),
-    [library, showLibrary] = useState(false),
-    [full, expand] = useState(false)
+  const [mode, setMode] = useState<'draft' | 'live' | 'compare'>('draft')
+  const [focused, setFocused] = useState(false)
+  const [locks, setLocks] = useState<Partial<Record<ChapterId, ElementKey[]>>>({})
+  const { panels, openPanel, resize } = useStudioLayout()
+  const [writing, setWriting] = useState(0)
+  const [picking, setPicking] = useState(0)
+  const inspector = useRef<HTMLDivElement>(null)
+  const focusTrigger = useRef<HTMLButtonElement>(null)
+  const exitTrigger = useRef<HTMLButtonElement>(null)
+  const more = useRef<HTMLDetailsElement>(null)
+  const currentFocus = useRef(focused)
+  const [filmOpened, setFilmOpened] = useState(false)
+  const locked = locks[chapter] ?? []
+  useEffect(() => {
+    if (panels.film.open) setFilmOpened(true)
+  }, [panels.film.open])
   const [inspected, markInspected] = useState(false)
   const [auditComplete] = useState(() => () => markInspected(true))
   const [review, setReview] = useState<ChapterId[] | null>(null),
@@ -80,31 +120,77 @@ export default function HomeEditor({ section, items, onDone }: Props) {
     [mediaError, setMediaError] = useState('')
   const [media, setMedia] = useState<ArchiveData>(empty),
     [mediaReady, setMediaReady] = useState(false)
-  const lib = useRef<HTMLDetailsElement>(null)
+  const lib = useRef<HTMLElement>(null)
+  useEffect(() => {
+    function dismiss(event: PointerEvent) {
+      if (more.current?.open && !more.current.contains(event.target as Node)) more.current.open = false
+    }
+    document.addEventListener('pointerdown', dismiss)
+    return () => document.removeEventListener('pointerdown', dismiss)
+  }, [])
+  useEffect(() => {
+    if (currentFocus.current === focused) return
+    currentFocus.current = focused
+    if (focused) exitTrigger.current?.focus()
+    else focusTrigger.current?.focus()
+  }, [focused])
+  useEffect(() => {
+    if (!writing) return
+    inspector.current?.querySelector<HTMLElement>('[data-studio-text-entry]')?.focus()
+  }, [writing])
+  useEffect(() => {
+    if (picking)
+      lib.current
+        ?.querySelector<HTMLInputElement>('input[type="search"]')
+        ?.focus({ preventScroll: true })
+  }, [picking])
+  function command(name: 'undo' | 'redo' | 'focus') {
+    if (review) return
+    if (name === 'focus') setFocused((old) => !old)
+    else if (paused && mode !== 'live' && name === 'undo') draft.undo()
+    else if (paused && mode !== 'live' && name === 'redo') draft.redo()
+  }
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
-      const field = event.target as HTMLElement
+      const field = event.target as HTMLElement | null
       if (
-        (!event.ctrlKey && !event.metaKey) ||
-        event.altKey ||
-        field.isContentEditable ||
-        /^(INPUT|TEXTAREA|SELECT)$/.test(field.tagName) ||
+        event.defaultPrevented ||
         review ||
-        mode === 'live'
+        field?.isContentEditable ||
+        /^(INPUT|TEXTAREA|SELECT)$/.test(field?.tagName ?? '')
       )
         return
+      if (event.key === 'Escape' && more.current?.open) {
+        more.current.open = false
+        more.current.querySelector('summary')?.focus()
+        return
+      }
+      if (event.key === 'Escape' && focused) {
+        setFocused(false)
+        return
+      }
+      if (
+        !event.altKey &&
+        !event.metaKey &&
+        !event.ctrlKey &&
+        event.key.toLowerCase() === 'f' &&
+        !event.repeat
+      ) {
+        event.preventDefault()
+        command('focus')
+      }
+      if ((!event.ctrlKey && !event.metaKey) || event.altKey || !paused || mode === 'live') return
       if (event.key.toLowerCase() === 'z') {
         event.preventDefault()
-        if (event.shiftKey) draft.redo()
-        else draft.undo()
+        command(event.shiftKey ? 'redo' : 'undo')
       } else if (event.key.toLowerCase() === 'y') {
         event.preventDefault()
-        draft.redo()
+        command('redo')
       }
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
-  }, [draft.undo, draft.redo, mode, review])
+  })
   const doc = draft.book[chapter],
     usage = useMemo(() => uses(draft.book), [draft.book])
   const mediaSignature = useMemo(() => {
@@ -160,7 +246,10 @@ export default function HomeEditor({ section, items, onDone }: Props) {
   }, [media, live])
   const safeLinks = useMemo(
     () => ({
-      photos: new Set([...sceneAssets.photos.map((p) => p.id), ...(live?.photos ?? []).map((p) => p.id)]),
+      photos: new Set([
+        ...sceneAssets.photos.map((p) => p.id),
+        ...(live?.photos ?? []).map((p) => p.id),
+      ]),
       albums: new Set(sceneAssets.albums.map((a) => a.id)),
       children: new Set(sceneAssets.children.map((c) => c.id)),
     }),
@@ -202,13 +291,14 @@ export default function HomeEditor({ section, items, onDone }: Props) {
   }, [liveEpoch])
   const pickChapter = (id: ChapterId) => {
     setChapter(id)
-    select('main')
+    select(undefined)
     pause(true)
   }
   function patch(value: Partial<HomeChapter>) {
     draft.update(chapter, { ...draft.book[chapter], version: 2, ...value })
   }
   function move(key: ElementKey, dx: number, dy: number) {
+    if (locked.includes(key)) return
     const profile = device === 'mobile' ? 'mobile' : 'desktop'
     if (isSlot(key)) {
       const layer = doc.layers?.[key],
@@ -236,13 +326,46 @@ export default function HomeEditor({ section, items, onDone }: Props) {
       })
     }
   }
-  const slot = isSlot(selected) ? selected : 'main'
+  function resizePhoto(key: Slot, factor: number) {
+    if (locked.includes(key)) return
+    const profile = device === 'mobile' ? 'mobile' : 'desktop'
+    const current = doc.layers?.[key]?.[profile]
+    const scale = Math.round(Math.max(0.5, Math.min(1.5, (current?.scale ?? 1) * factor)) * 100) / 100
+    patch({
+      layers: { ...doc.layers, [key]: { ...doc.layers?.[key], [profile]: { ...current, scale } } },
+    })
+  }
+  function toggleLock(key: ElementKey) {
+    setLocks((old) => {
+      const entries = old[chapter] ?? []
+      return {
+        ...old,
+        [chapter]: entries.includes(key) ? entries.filter((value) => value !== key) : [...entries, key],
+      }
+    })
+  }
+  const photoCount = useMemo(
+    () => items.filter((item) => item.kind === 'photo' && !item.deleted_at).length,
+    [items],
+  )
+  const slot = selected && isSlot(selected) ? selected : 'main'
   const activePhoto = items.find(
     (i) => i.kind === 'photo' && i.id === doc[photoFields[slot]] && !i.deleted_at,
   )
-  const openLibrary = () => {
-    showLibrary(true)
-    requestAnimationFrame(() => lib.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }))
+  function openLibrary() {
+    setFocused(false)
+    setFilmOpened(true)
+    openPanel('film', true)
+    setPicking((n) => n + 1)
+  }
+  function activate(key: ElementKey) {
+    select(key)
+    if (isSlot(key)) openLibrary()
+    else {
+      setFocused(false)
+      openPanel('right', true)
+      setWriting((n) => n + 1)
+    }
   }
   const choose = (id: string) => {
     const other = usage.get(id)?.some((p) => p.chapter === chapter && p.slot !== slot)
@@ -280,36 +403,44 @@ export default function HomeEditor({ section, items, onDone }: Props) {
       )
     return (
       <div className="studio-pane">
-        <header>
-          {isDraft ? '编辑草稿' : '当前正式版本'}
-          <span>
-            {device === 'desktop' ? '1440 × 900' : device === 'tablet' ? '820 × 1024' : '390 × 844'}
-          </span>
-        </header>
+        {mode === 'compare' && <header>{isDraft ? '草稿' : '正式版'}</header>}
         <StudioCanvas
           archive={sourceArchive}
           chapter={chapter}
           device={device}
           paused={paused}
-          readOnly={!isDraft}
+          readOnly={!isDraft || !paused}
           selected={selected}
           title={isDraft ? '首页草稿真实画布' : '正式首页对照画布'}
           onSelect={select}
+          onClearSelection={() => select(undefined)}
           onDrag={move}
+          onResize={resizePhoto}
+          onDoubleClick={activate}
+          onFocusExit={() => setFocused(false)}
+          onKeyCommand={command}
+          locked={locked}
+          bare={focused}
         />
       </div>
     )
   }
-  useEffect(() => {
-    const escape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') expand(false)
+  function returnToDashboard(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+    if (!draft.dirty.length && !draft.busy) return
+    event.preventDefault()
+    if (draft.blocked) {
+      if (confirm('草稿未保存。确定返回工作台？')) location.hash = 'dashboard'
+      return
     }
-    if (full) window.addEventListener('keydown', escape)
-    return () => window.removeEventListener('keydown', escape)
-  }, [full])
+    requestLeave(true)
+  }
   if (!draft.ready)
     return (
-      <section className="cms-panel">
+      <section className="studio-loading">
+        <a href="#dashboard">
+          <ArrowLeft size={16} /> 返回工作台
+        </a>
         {draft.error ? (
           <>
             <p role="alert">{draft.error}</p>
@@ -320,227 +451,397 @@ export default function HomeEditor({ section, items, onDone }: Props) {
         )}
       </section>
     )
+  const status = draft.busy
+    ? '正在保存'
+    : draft.error
+      ? '保存待处理'
+      : draft.dirty.length
+        ? '等待自动保存'
+        : draft.message || '草稿已同步'
+  const left = !focused && panels.left.open
+  const right = !focused && panels.right.open
+  const film = !focused && panels.film.open
+
+  function handlePanel(panel: StudioPanel) {
+    if (panel === 'film' && !panels.film.open) setFilmOpened(true)
+    openPanel(panel)
+  }
+  function switchVersion(version: typeof mode) {
+    setMode(version)
+    if (more.current) more.current.open = false
+  }
+  function pickLayer(key: ElementKey) {
+    select(key)
+    pause(true)
+    if (mode === 'live') setMode('draft')
+  }
+  function toggleVisibility(key: ElementKey) {
+    const profile = device === 'mobile' ? 'mobile' : 'desktop'
+    if (isSlot(key)) {
+      const layer = doc.layers?.[key]
+      patch({
+        layers: {
+          ...doc.layers,
+          [key]: { ...layer, [profile]: { ...layer?.[profile], hidden: !layer?.[profile]?.hidden } },
+        },
+      })
+    } else {
+      const layer = doc.typography?.[key]
+      patch({
+        typography: {
+          ...doc.typography,
+          [key]: { ...layer, [profile]: { ...layer?.[profile], hidden: !layer?.[profile]?.hidden } },
+        },
+      })
+    }
+  }
+  const layerRow = (key: ElementKey, name: string) => {
+    const profile = device === 'mobile' ? 'mobile' : 'desktop'
+    const hidden = (isSlot(key) ? doc.layers?.[key] : doc.typography?.[key])?.[profile]?.hidden
+    const isLocked = locked.includes(key)
+    return (
+      <div className="studio-layer-row" key={key} data-active={selected === key}>
+        <button aria-pressed={selected === key} title={name} onClick={() => pickLayer(key)}>
+          {isSlot(key) ? <Picture size={13} /> : <Type size={13} />} <span>{name}</span>
+        </button>
+        <button
+          aria-label={(hidden ? '显示' : '隐藏') + name}
+          title={hidden ? '显示图层' : '隐藏图层'}
+          disabled={!paused || mode === 'live'}
+          onClick={() => toggleVisibility(key)}
+        >
+          {hidden ? <EyeOff size={13} /> : <Eye size={13} />}
+        </button>
+        <button
+          aria-label={(isLocked ? '解锁' : '锁定') + name}
+          title={isLocked ? '解锁图层' : '锁定画布拖动'}
+          disabled={!paused || mode === 'live'}
+          onClick={() => toggleLock(key)}
+        >
+          {isLocked ? <LockKeyhole size={13} /> : <LockKeyholeOpen size={13} />}
+        </button>
+      </div>
+    )
+  }
   return (
-    <div className={'studio' + (full ? ' studio-full' : '')}>
-      <header className="studio-top">
-        <div className="studio-top-title">
-          <Layers size={20} />
-          <h2>策展工作室</h2>
-        </div>
-        <div className="studio-toolbar" aria-label="策展工具栏">
-          <div className="studio-segment">
-            {Object.entries(devices).map(([k, [label, Icon]]) => (
-              <button key={k} aria-pressed={device === k} onClick={() => setDevice(k as Device)}>
-                <Icon size={16} />
-                {label}
+    <div
+      className="studio"
+      data-focus={focused}
+      data-left={left}
+      data-right={right}
+      data-film={film}
+      aria-label="首页策展工作室"
+      style={
+        {
+          '--studio-left': panels.left.size + 'px',
+          '--studio-right': panels.right.size + 'px',
+          '--studio-film': panels.film.size + 'px',
+        } as CSSProperties
+      }
+    >
+      {focused ? (
+        <header className="studio-focus-bar">
+          <span>
+            {chapterNames[chapter]} · {paused ? '编辑' : '预览'}
+          </span>
+          <button ref={exitTrigger} aria-label="退出专注模式" onClick={() => setFocused(false)}>
+            <Minimize2 size={16} />
+            退出专注模式 <kbd>Esc</kbd>
+          </button>
+        </header>
+      ) : (
+        <>
+          <header className="studio-top">
+            <div className="studio-top-title">
+              <a
+                className="studio-back"
+                href="#dashboard"
+                aria-label="返回工作台"
+                title="返回工作台"
+                onClick={returnToDashboard}
+              >
+                <ArrowLeft size={17} />
+                <span>返回工作台</span>
+              </a>
+              <select
+                className="studio-chapter-select"
+                aria-label="当前章节"
+                value={chapter}
+                onChange={(e) => pickChapter(e.target.value as ChapterId)}
+              >
+                {chapterIds.map((id) => (
+                  <option key={id} value={id}>
+                    {chapterNames[id]}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="studio-toolbar">
+              <div className="studio-segment studio-devices" aria-label="预览设备">
+                {Object.entries(devices).map(([key, [label, Icon]]) => (
+                  <button
+                    key={key}
+                    aria-label={label}
+                    title={label}
+                    aria-pressed={device === key}
+                    onClick={() => setDevice(key as Device)}
+                  >
+                    <Icon size={16} />
+                    <span>{label}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="studio-row studio-history">
+                <button
+                  aria-label="撤销"
+                  title="撤销"
+                  disabled={!draft.canUndo || !paused || mode === 'live'}
+                  onClick={draft.undo}
+                >
+                  <Undo2 size={16} />
+                </button>
+                <button
+                  aria-label="重做"
+                  title="重做"
+                  disabled={!draft.canRedo || !paused || mode === 'live'}
+                  onClick={draft.redo}
+                >
+                  <Redo2 size={16} />
+                </button>
+              </div>
+            </div>
+            <div className="studio-toolbar studio-actions" aria-label="发布与预览">
+              <span role="status" title={status} className="studio-save-state">
+                <span data-pending={draft.busy || !!draft.dirty.length} />
+                {status}
+              </span>
+              <button
+                aria-pressed={!paused}
+                title={paused ? '播放完整滚动预览' : '返回画布编辑'}
+                onClick={() => pause(!paused)}
+              >
+                {paused ? <Play size={15} /> : <Pause size={15} />}{' '}
+                <span>{paused ? '预览' : '编辑'}</span>
               </button>
-            ))}
-          </div>
-          <div className="studio-row">
+              <button
+                className="studio-publish"
+                disabled={draft.busy || draft.blocked}
+                onClick={() => openReview([chapter])}
+              >
+                发布
+              </button>
+              <button
+                ref={focusTrigger}
+                aria-label="专注模式"
+                title="专注模式（F）"
+                onClick={() => setFocused(true)}
+              >
+                <Maximize2 size={16} />
+              </button>
+              <details ref={more} className="studio-more">
+                <summary aria-label="更多编辑操作" title="更多编辑操作">
+                  <Ellipsis size={17} />
+                </summary>
+                <div className="studio-more-menu">
+                  <button
+                    disabled={draft.busy || !draft.dirty.length || draft.blocked}
+                    onClick={() => {
+                      if (more.current) more.current.open = false
+                      void draft.commit(chapterIds)
+                    }}
+                  >
+                    <Save size={15} />
+                    保存草稿
+                  </button>
+                  <button aria-pressed={mode === 'draft'} onClick={() => switchVersion('draft')}>
+                    <FilePenLine size={15} />
+                    草稿画面
+                  </button>
+                  <button aria-pressed={mode === 'live'} onClick={() => switchVersion('live')}>
+                    <Eye size={15} />
+                    正式画面
+                  </button>
+                  <button aria-pressed={mode === 'compare'} onClick={() => switchVersion('compare')}>
+                    <Columns2 size={15} />
+                    草稿与正式版对照
+                  </button>
+                  <button
+                    onClick={() => {
+                      if (more.current) more.current.open = false
+                      if (confirm('将本章恢复到默认展览素材、文字和构图？可以撤销此操作。'))
+                        draft.update(chapter, { id: chapter, version: 2 })
+                    }}
+                  >
+                    <RotateCcw size={15} />
+                    恢复本章默认设置
+                  </button>
+                </div>
+              </details>
+            </div>
+          </header>
+          <div className="studio-viewbar" aria-label="编辑器面板">
             <button
-              aria-label="撤销"
-              title="撤销"
-              disabled={!draft.canUndo || mode === 'live'}
-              onClick={draft.undo}
+              aria-controls="studio-left"
+              aria-expanded={left}
+              title="章节与图层"
+              onClick={() => handlePanel('left')}
             >
-              <Undo2 size={16} />
+              <PanelLeft size={16} />
+              <span>章节与图层</span>
             </button>
             <button
-              aria-label="重做"
-              title="重做"
-              disabled={!draft.canRedo || mode === 'live'}
-              onClick={draft.redo}
+              aria-controls="studio-film"
+              aria-expanded={film}
+              title="摄影作品胶卷"
+              onClick={() => handlePanel('film')}
             >
-              <Redo2 size={16} />
+              <Film size={16} />
+              <span>摄影作品</span>
+            </button>
+            <span className="studio-stage-mode">
+              {mode === 'compare'
+                ? '版本对照'
+                : (mode === 'live' ? '正式画面' : '草稿') +
+                  ' · ' +
+                  (paused && mode !== 'live' ? '编辑' : '预览')}
+            </span>
+            <button
+              aria-controls="studio-right"
+              aria-expanded={right}
+              title="属性面板"
+              onClick={() => handlePanel('right')}
+            >
+              <PanelRight size={16} />
+              <span>属性</span>
             </button>
           </div>
-          <button
-            disabled={draft.busy || !draft.dirty.length || draft.blocked}
-            onClick={() => void draft.commit(chapterIds)}
-          >
-            <Save size={15} />
-            保存草稿
-          </button>
-          <button
-            className="studio-publish"
-            disabled={draft.busy || draft.blocked}
-            onClick={() => openReview([chapter])}
-          >
-            发布
-            <ChevronRight size={15} />
-          </button>
-          <button
-            aria-label={full ? '退出宽屏编辑' : '宽屏编辑'}
-            title={full ? '退出宽屏编辑' : '宽屏编辑'}
-            onClick={() => expand(!full)}
-          >
-            {full ? <X size={16} /> : <Maximize2 size={16} />}
-          </button>
-        </div>
-      </header>
-      {draft.error && (
-        <div className="cms-error" role="alert">
-          {draft.error} <button onClick={draft.retry}>重试保存</button>{' '}
+        </>
+      )}
+      {draft.error && !focused && (
+        <div className="studio-error" role="alert">
+          {draft.error} <button onClick={draft.retry}>重试保存</button>
           <button
             onClick={() => {
-              if (!draft.dirty.length || confirm('重新载入将舍弃尚未保存的改动。继续？')) void draft.reload()
+              if (!draft.dirty.length || confirm('重新载入将舍弃尚未保存的改动。继续？'))
+                void draft.reload()
             }}
           >
             重新载入服务器草稿
           </button>
         </div>
       )}
-      {mediaError && (
-        <div className="cms-error" role="alert">
-          {mediaError}
-          <button onClick={() => increment((n) => n + 1)}>重新读取</button>
+      {mediaError && !focused && (
+        <div className="studio-error" role="alert">
+          {mediaError} <button onClick={() => increment((n) => n + 1)}>重新读取</button>
         </div>
       )}
       <div className="studio-layout">
-        <aside className="studio-structure">
-          <h3>首页章节</h3>
-          <nav aria-label="选择首页章节">
-            {chapterIds.map((id) => (
-              <button
-                key={id}
-                data-active={chapter === id}
-                aria-pressed={chapter === id}
-                onClick={() => pickChapter(id)}
-              >
-                {chapterNames[id]} {chapter === id && <ChevronRight size={14} />}
-              </button>
-            ))}
-          </nav>
-          <h3>图层</h3>
-          <nav aria-label="选择照片图层">
-            {slots(chapter).map((k) => (
-              <button
-                key={k}
-                data-active={selected === k}
-                onClick={() => {
-                  select(k)
-                  pause(true)
-                }}
-              >
-                <Picture size={13} />
-                {slotName(k, chapter)}
-              </button>
-            ))}
-          </nav>
-          <details className="studio-text-tree" open={!isSlot(selected) || undefined}>
-            <summary>文字图层</summary>
-            <nav aria-label="选择文字元素">
-              {(Object.keys(textNames) as TextPart[]).map((k) => (
+        <aside id="studio-left" className="studio-structure" hidden={!left}>
+          <div className="studio-panel-content">
+            <h3>章节</h3>
+            <nav aria-label="选择首页章节">
+              {chapterIds.map((id) => (
                 <button
-                  key={k}
-                  data-active={selected === k}
-                  onClick={() => {
-                    select(k)
-                    pause(true)
-                  }}
+                  key={id}
+                  data-active={chapter === id}
+                  aria-pressed={chapter === id}
+                  onClick={() => pickChapter(id)}
                 >
-                  {textNames[k]}
+                  {chapterNames[id]}
                 </button>
               ))}
             </nav>
-          </details>
-        </aside>
-        <section className="studio-center">
-          <header className="studio-viewbar">
-            <div className="studio-segment">
-              {(['draft', 'live', 'compare'] as const).map((k, i) => (
-                <button key={k} aria-pressed={mode === k} onClick={() => setMode(k)}>
-                  {k === 'compare' ? <Columns2 size={14} /> : k === 'live' ? <Eye size={14} /> : null}
-                  {['草稿', '正式版', '对照'][i]}
-                </button>
-              ))}
+            <h3>照片图层</h3>
+            <div className="studio-layer-list" aria-label="照片图层">
+              {slots(chapter).map((key) => layerRow(key, slotName(key, chapter)))}
             </div>
-            <button aria-pressed={!paused} onClick={() => pause(!paused)}>
-              {paused ? <Play size={13} /> : <Pause size={13} />} {paused ? '滚动预览' : '暂停编辑'}
-            </button>
-          </header>
-          <div className={'studio-stage ' + (mode === 'compare' ? 'studio-compare' : '')}>
-            {mode !== 'live' && source('draft')}
-            {mode !== 'draft' && source('live')}
+            <h3>文字图层</h3>
+            <div className="studio-layer-list" aria-label="文字图层">
+              {(Object.keys(textNames) as TextPart[]).map((key) => layerRow(key, textNames[key]))}
+            </div>
           </div>
-          <footer className="studio-status">
-            <span>
-              {chapterNames[chapter]} / {isSlot(selected) ? slotName(selected, chapter) : textNames[selected]}
-            </span>
-            <span role="status">
-              {draft.busy
-                ? '正在写入…'
-                : draft.error
-                  ? '保存待处理'
-                  : draft.dirty.length
-                    ? '等待自动保存'
-                    : draft.message || '草稿已同步'}
-            </span>
-          </footer>
+          <StudioResize panel="left" size={panels.left.size} resize={(size) => resize('left', size)} />
+        </aside>
+        <section
+          className={'studio-stage ' + (mode === 'compare' ? 'studio-compare' : '')}
+          aria-label="网页画布"
+        >
+          {mode !== 'live' && source('draft')}
+          {mode !== 'draft' && source('live')}
         </section>
-        <div className="studio-props">
-          {mode === 'live' ? (
-            <section className="studio-inspector">
-              <h3>正式版本</h3>
-              <p>当前画布读取公开目录。</p>
-              <button onClick={() => setMode('draft')}>返回编辑</button>
-            </section>
-          ) : (
-            <Inspector
-              chapter={doc}
-              selected={selected}
-              device={device}
-              patch={patch}
-              choose={openLibrary}
-              selectedName={
-                activePhoto &&
-                (activePhoto.data.title || activePhoto.data.activity || activePhoto.data.takenAt)
-              }
+        <aside id="studio-right" className="studio-props" hidden={!right} aria-label="编辑属性">
+          <StudioResize
+            panel="right"
+            size={panels.right.size}
+            resize={(size) => resize('right', size)}
+          />
+          <div ref={inspector} className="studio-panel-content">
+            {!paused || mode === 'live' ? (
+              <section className="studio-inspector">
+                <h3>画布预览</h3>
+                <button
+                  onClick={() => {
+                    pause(true)
+                    setMode('draft')
+                  }}
+                >
+                  返回编辑
+                </button>
+              </section>
+            ) : (
+              <Inspector
+                chapter={doc}
+                selected={selected}
+                device={device}
+                patch={patch}
+                choose={openLibrary}
+                selectedName={
+                  activePhoto &&
+                  (activePhoto.data.title || activePhoto.data.activity || activePhoto.data.takenAt)
+                }
+              />
+            )}
+          </div>
+        </aside>
+      </div>
+      <section
+        id="studio-film"
+        ref={lib}
+        className="studio-drawer"
+        hidden={!film}
+        aria-label="摄影作品胶卷"
+      >
+        <StudioResize panel="film" size={panels.film.size} resize={(size) => resize('film', size)} />
+        <header>
+          <span>
+            <Film size={15} />
+            摄影作品 <small>{photoCount} 张</small>
+          </span>
+          <button
+            title="收起摄影作品"
+            aria-label="收起摄影作品"
+            onClick={() => openPanel('film', false)}
+          >
+            <X size={16} />
+          </button>
+        </header>
+        <div className="studio-film-content">
+          {(film || filmOpened) && (
+            <PhotoLibrary
+              items={items}
+              book={draft.book}
+              chapter={chapter}
+              slot={slot}
+              choose={(id) => {
+                pause(true)
+                setMode('draft')
+                select(slot)
+                choose(id)
+              }}
             />
           )}
-          {mode !== 'live' && (
-            <details className="studio-reset">
-              <summary>还原本章</summary>
-              <button
-                onClick={() => {
-                  if (confirm('将本章恢复到默认展览素材、文字和构图？可通过撤销找回。'))
-                    draft.update(chapter, { id: chapter, version: 2 })
-                }}
-              >
-                恢复章节默认设置
-              </button>
-            </details>
-          )}
         </div>
-      </div>
-      <details
-        ref={lib}
-        open={library}
-        className="studio-drawer"
-        onToggle={(e) => showLibrary(e.currentTarget.open)}
-      >
-        <summary>
-          <span>
-            <BookOpen size={16} />
-            摄影作品库
-          </span>
-          <small>{items.filter((i) => i.kind === 'photo' && !i.deleted_at).length} 张</small>
-          <ChevronDown size={15} />
-        </summary>
-        {library && (
-          <PhotoLibrary
-            items={items}
-            book={draft.book}
-            chapter={chapter}
-            slot={slot}
-            choose={(id) => {
-              setMode('draft')
-              select(slot)
-              choose(id)
-            }}
-          />
-        )}
-      </details>
+      </section>
       {review && (
         <ContentDialog
           title="策展发布检查"
@@ -583,7 +884,9 @@ export default function HomeEditor({ section, items, onDone }: Props) {
             )}
           </ul>
           <p>
-            <small>未指定图源的图位使用独立默认展览素材。需回退已发布版本时，可到「发布记录」操作。</small>
+            <small>
+              未指定图源的图位使用独立默认展览素材。需回退已发布版本时，可到「发布记录」操作。
+            </small>
           </p>
           <label className="studio-check">
             <input type="checkbox" checked={consent} onChange={(e) => authorize(e.target.checked)} />
@@ -600,7 +903,9 @@ export default function HomeEditor({ section, items, onDone }: Props) {
             </button>
             <button
               className="primary"
-              disabled={!consent || draft.busy || checks.some((i) => i.blocking) || !mediaReady || !inspected}
+              disabled={
+                !consent || draft.busy || checks.some((i) => i.blocking) || !mediaReady || !inspected
+              }
               onClick={async () => {
                 if (await draft.commit(review, true)) setReview(null)
               }}

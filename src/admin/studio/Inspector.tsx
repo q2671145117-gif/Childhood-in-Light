@@ -67,7 +67,7 @@ function Sliders<T extends object>({
 }
 type Props = {
   chapter: HomeChapter
-  selected: ElementKey
+  selected?: ElementKey
   device: Device
   patch: (value: Partial<HomeChapter>) => void
   choose: () => void
@@ -76,8 +76,8 @@ type Props = {
 export default function Inspector({ chapter: c, selected, device, patch, choose, selectedName }: Props) {
   const profile = device === 'mobile' ? 'mobile' : 'desktop'
   const mood = c.mood ?? chapterMoods[c.id]
-  const slot = isSlot(selected) ? selected : undefined,
-    text = !isSlot(selected) ? selected : undefined
+  const slot = selected && isSlot(selected) ? selected : undefined,
+    text = selected && !isSlot(selected) ? selected : undefined
   const layers = c.layers ?? {},
     typography = c.typography ?? {}
   const layer = slot ? (layers[slot]?.[profile] ?? {}) : {},
@@ -101,9 +101,11 @@ export default function Inspector({ chapter: c, selected, device, patch, choose,
   return (
     <aside className="studio-inspector" aria-label="选中元素属性">
       <div className="studio-inspector-head">
-        <h3>{slot ? slotName(slot, c.id) : textNames[text!]}</h3>
+        <h3>{slot ? slotName(slot, c.id) : text ? textNames[text] : '章节属性'}</h3>
+
         <span>{profile === 'mobile' ? '手机构图' : '电脑构图'}</span>
       </div>
+      {!selected && <p className="studio-hint">在画布或图层面板选择照片、文字，即可编辑。</p>}
       {slot && (
         <>
           <label className="studio-image-name">
@@ -130,7 +132,7 @@ export default function Inspector({ chapter: c, selected, device, patch, choose,
           </label>
           <Sliders axes={geometry.slice(0, 3)} value={layer} change={(k, v) => setLayer({ [k]: v })} />
           <details>
-            <summary>空间与取景</summary>
+            <summary>高级空间与取景</summary>
             <Sliders axes={geometry.slice(3)} value={layer} change={(k, v) => setLayer({ [k]: v })} />
           </details>
           {slot !== 'background' && (
@@ -159,6 +161,7 @@ export default function Inspector({ chapter: c, selected, device, patch, choose,
           <label>
             {textNames[text]}文字
             <textarea
+              data-studio-text-entry
               rows={text === 'line' ? 4 : 2}
               value={valueKey ? (c[valueKey] ?? '') : ''}
               maxLength={text === 'line' ? 360 : text === 'action' ? 40 : text === 'caption' ? 120 : 80}
@@ -184,8 +187,8 @@ export default function Inspector({ chapter: c, selected, device, patch, choose,
             />
             显示文字
           </label>
-          <details open>
-            <summary>字体与排版</summary>
+          <details>
+            <summary>高级排版</summary>
             <label>
               字体
               <select
@@ -232,8 +235,8 @@ export default function Inspector({ chapter: c, selected, device, patch, choose,
           </button>
         </>
       )}
-      <details>
-        <summary>章节环境</summary>
+      <details open={slot === 'background' || undefined}>
+        <summary>背景与环境光</summary>
         {(['background', 'blob1', 'blob2'] as const).map((k, i) => (
           <label className="studio-color" key={k}>
             {['主背景色', '环境色一', '环境色二'][i]}
@@ -244,11 +247,14 @@ export default function Inspector({ chapter: c, selected, device, patch, choose,
             />
           </label>
         ))}
-        <Sliders
-          axes={envAxes}
-          value={c.environment ?? {}}
-          change={(k, v) => patch({ environment: { ...c.environment, [k]: v } })}
-        />
+        <details>
+          <summary>高级光线与虚化</summary>
+          <Sliders
+            axes={envAxes}
+            value={c.environment ?? {}}
+            change={(k, v) => patch({ environment: { ...c.environment, [k]: v } })}
+          />
+        </details>
         <button onClick={() => patch({ environment: undefined, mood: undefined })}>恢复默认环境</button>
       </details>
     </aside>

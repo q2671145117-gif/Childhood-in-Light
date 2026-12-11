@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { CheckCheck, LayoutGrid, List, Plus, Search } from 'lucide-react'
+import { CheckCheck, LayoutGrid, List, Plus, Search, SlidersHorizontal } from 'lucide-react'
 import type { CmsItem } from './client'
 import { privateStorage } from './privateStorage'
 import { ContentDialog } from './ContentDialog'
@@ -172,6 +172,7 @@ const initialFilters = {
   query: '',
   child: '',
   status: '',
+  date: '',
   from: '',
   to: '',
   source: '',
@@ -190,7 +191,8 @@ export default function Content({
   const photoSection = ['photos', 'teacher', 'young', 'art'].includes(section)
   const [filters, setFilters] = useState(() => ({
     ...initialFilters,
-    child: section === 'photos' ? new URLSearchParams(location.hash.split('?')[1]).get('child') || '' : '',
+    child:
+      section === 'photos' ? new URLSearchParams(location.hash.split('?')[1]).get('child') || '' : '',
   }))
   const [mode, setMode] = useState<'grid' | 'list'>(() => {
     try {
@@ -199,12 +201,25 @@ export default function Content({
       return 'grid'
     }
   })
-  const [size, setSize] = useState(152)
+  const [size, setSize] = useState(() => {
+    try {
+      const stored = Number(localStorage.getItem('cms-library-thumbnail-size'))
+      return stored >= 116 && stored <= 260 ? stored : 176
+    } catch {
+      return 176
+    }
+  })
   const [groupBy, setGroupBy] = useState<GroupBy>('none')
   const [importing, setImporting] = useState(false)
   const [inspecting, setInspecting] = useState<CmsItem | null>(null)
   const [assigning, setAssigning] = useState<CmsItem | null>(null)
   const anchor = useRef<string | undefined>(undefined)
+  const dirtyPhoto = useRef(false)
+  const [inspectorClosed, setInspectorClosed] = useState(false)
+  const [inspectorReady, setInspectorReady] = useState(false)
+  function canLeavePhoto() {
+    return !dirtyPhoto.current || window.confirm('当前照片还有未保存的修改。放弃修改并继续？')
+  }
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [page, setPage] = useState(1)
   const [editing, setEditing] = useState<{ kind: string; item?: CmsItem } | null>(null)
@@ -214,7 +229,9 @@ export default function Content({
   const [thumbs, setThumbs] = useState<Record<string, string>>({})
   const parents = useMemo(
     () =>
-      new Map(items.filter((row) => row.kind === 'child' && !row.deleted_at).map((row) => [row.id, row])),
+      new Map(
+        items.filter((row) => row.kind === 'child' && !row.deleted_at).map((row) => [row.id, row]),
+      ),
     [items],
   )
   const photoKeys = useMemo(
@@ -226,7 +243,10 @@ export default function Content({
       ),
     [items],
   )
-  const sectionRows = useMemo(() => items.filter((row) => matchesSection(row, section)), [items, section])
+  const sectionRows = useMemo(
+    () => items.filter((row) => matchesSection(row, section)),
+    [items, section],
+  )
   const rows = useMemo(() => {
     const query = filters.query.trim().toLocaleLowerCase()
     return sectionRows
@@ -235,6 +255,7 @@ export default function Content({
         const date = String(data.takenAt || data.date || row.updated_at.slice(0, 10))
         if (
           (filters.status && row.status !== filters.status) ||
+          (filters.date && date !== filters.date) ||
           (filters.from && date < filters.from) ||
           (filters.to && date > filters.to)
         )
@@ -324,6 +345,39 @@ export default function Content({
     }
   }, [requested])
   const chosen = rows.filter((row) => selected.has(keyOf(row)))
+  const singlePhoto = photoSection && chosen.length === 1 ? chosen[0] : null
+  const hasSinglePhoto = !!singlePhoto
+  useEffect(() => {
+    if (!hasSinglePhoto || inspectorClosed) {
+      setInspectorReady(false)
+      return
+    }
+    // Keep the first click from moving the image out from under a following double-click.
+    const timer = window.setTimeout(() => setInspectorReady(true), 240)
+    return () => window.clearTimeout(timer)
+  }, [hasSinglePhoto, inspectorClosed])
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => {
+      if (!dirtyPhoto.current) return
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [])
+  function clearSelection() {
+    if (!canLeavePhoto()) return
+    setSelected(new Set())
+    anchor.current = undefined
+  }
+  const inspector = singlePhoto && inspectorReady && !inspectorClosed ? singlePhoto : null
+  const hasExtraFilters = !!(
+    filters.child ||
+    filters.status ||
+    filters.source ||
+    filters.from ||
+    filters.to
+  )
   useEffect(() => {
     if (section !== 'photos') return
     function byLinkedPerson() {
@@ -332,12 +386,14 @@ export default function Content({
       setFilters((previous) => ({ ...previous, child }))
       setPage(1)
       setSelected(new Set())
+      setInspectorClosed(false)
       anchor.current = undefined
     }
     window.addEventListener('hashchange', byLinkedPerson)
     return () => window.removeEventListener('hashchange', byLinkedPerson)
   }, [section])
   function filter(key: keyof typeof filters, value: string) {
+    if (!canLeavePhoto()) return
     if (key === 'child' && section === 'photos')
       history.replaceState(
         history.state,
@@ -352,10 +408,16 @@ export default function Content({
   function pick(row: CmsItem, modifier: { add?: boolean; range?: boolean }) {
     const key = keyOf(row),
       start = anchor.current
-    setSelected((old) => selectRecord(rows.map(keyOf), old, key, start, !!modifier.add, !!modifier.range))
+    if (singlePhoto && (singlePhoto.id !== row.id || modifier.add || modifier.range) && !canLeavePhoto())
+      return
+    setInspectorClosed(false)
+    setSelected((old) =>
+      selectRecord(rows.map(keyOf), old, key, start, !!modifier.add, !!modifier.range),
+    )
     if (!modifier.range || !start) anchor.current = key
   }
   function selectPage(add: boolean) {
+    if (!canLeavePhoto()) return
     setSelected((old) => {
       const next = new Set(old)
       for (const item of visible) {
@@ -378,151 +440,42 @@ export default function Content({
   function edit(row: CmsItem) {
     if (row.kind === 'chapter') location.hash = 'home'
     else if (row.kind === 'settings') location.hash = row.id.startsWith('page-') ? 'pages' : 'settings'
-    else setEditing({ kind: row.kind, item: row })
+    else if (photoSection && row.kind === 'photo') {
+      pick(row, {})
+      setInspectorReady(true)
+    } else setEditing({ kind: row.kind, item: row })
   }
   return (
-    <section className="cms-records">
-      <div className="cms-record-tools">
-        <label className="cms-record-search">
-          <Search size={17} />
-          <input
-            type="search"
-            aria-label="搜索当前栏目"
-            placeholder={section === 'children' ? '查找孩子昵称' : '搜索标题、日期、活动或昵称'}
-            value={filters.query}
-            onChange={(e) => filter('query', e.target.value)}
-          />
-        </label>
-        <select aria-label="排序" value={filters.sort} onChange={(e) => filter('sort', e.target.value)}>
-          <option value="updated">最近修改</option>
-          <option value="recent">日期从新到旧</option>
-          <option value="old">日期从旧到新</option>
-          <option value="name">按名称排序</option>
-        </select>
-        {(section === 'children' || section === 'albums') && (
-          <button
-            className="cms-primary"
-            onClick={() => setEditing({ kind: section === 'children' ? 'child' : 'album' })}
-          >
-            <Plus size={16} />
-            {section === 'children' ? '新建成长册' : '新建日期相册'}
-          </button>
-        )}
-        {section === 'children' && <button onClick={() => setImporting(true)}>表格导入昵称</button>}
-        {photoSection && (
-          <a className="cms-record-link" href="#upload">
-            <Plus size={16} />
-            上传照片
-          </a>
-        )}
-      </div>
-      {photoSection && (
-        <div className="cms-library-bar">
-          <div className="cms-mode-switch" aria-label="照片视图">
-            {(['grid', 'list'] as const).map((key) => (
-              <button
-                aria-pressed={mode === key}
-                key={key}
-                onClick={() => {
-                  setMode(key)
-                  try {
-                    localStorage.setItem('cms-library-mode', key)
-                  } catch {}
-                }}
-              >
-                {key === 'grid' ? <LayoutGrid size={16} /> : <List size={16} />}{' '}
-                {key === 'grid' ? '网格' : '列表'}
-              </button>
-            ))}
-          </div>
-          {mode === 'grid' && (
-            <label>
-              缩略图
+    <section className={photoSection ? 'cms-records cms-photo-library' : 'cms-records'}>
+      <div className="cms-record-work" data-inspector={!!inspector}>
+        <div className="cms-record-work-results">
+          <div className="cms-record-tools">
+            <label className="cms-record-search">
+              <Search size={17} />
               <input
-                aria-label="缩略图大小"
-                type="range"
-                min={116}
-                max={236}
-                step={12}
-                value={size}
-                onChange={(e) => setSize(+e.target.value)}
+                type="search"
+                aria-label="搜索当前栏目"
+                placeholder={section === 'children' ? '查找孩子昵称' : '搜索标题、日期、活动或昵称'}
+                value={filters.query}
+                onChange={(e) => filter('query', e.target.value)}
               />
             </label>
-          )}
-          <select
-            aria-label="照片分组"
-            value={groupBy}
-            onChange={(e) => {
-              setGroupBy(e.target.value as GroupBy)
-              setPage(1)
-              anchor.current = undefined
-            }}
-          >
-            <option value="none">不分组</option>
-            <option value="date">按拍摄日期分组</option>
-            <option value="activity">按活动分组</option>
-          </select>
-          <label>
-            关联孩子
-            <select
-              aria-label="按关联孩子查找照片"
-              value={filters.child}
-              onChange={(e) => filter('child', e.target.value)}
-            >
-              <option value="">全部人物</option>
-              {[...parents.values()].map((c) => (
-                <option key={c.id} value={c.id}>
-                  {labelOf(c)}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-      )}
-      <details className="cms-filter-box">
-        <summary>筛选条件</summary>
-        <div className="cms-filter-controls">
-          <label>
-            开始日期
-            <input
-              type="date"
-              value={filters.from}
-              max={filters.to || undefined}
-              onChange={(e) => filter('from', e.target.value)}
-            />
-          </label>
-          <label>
-            结束日期
-            <input
-              type="date"
-              value={filters.to}
-              min={filters.from || undefined}
-              onChange={(e) => filter('to', e.target.value)}
-            />
-          </label>
-          {!['trash', 'drafts'].includes(section) && (
-            <label>
-              发布状态
-              <select value={filters.status} onChange={(e) => filter('status', e.target.value)}>
-                <option value="">全部状态</option>
-                <option value="draft">草稿</option>
-                <option value="published">已发布</option>
-              </select>
-            </label>
-          )}
-          {photoSection && (
-            <>
-              <label>
-                摄影来源
-                <select value={filters.source} onChange={(e) => filter('source', e.target.value)}>
-                  <option value="">全部来源</option>
-                  <option value="teacher">周老师的镜头</option>
-                  <option value="child">小小摄影师</option>
-                </select>
-              </label>
-              <label>
-                作品类别
-                <select value={filters.group} onChange={(e) => filter('group', e.target.value)}>
+            {photoSection && (
+              <>
+                <label className="cms-library-date">
+                  <span>拍摄日期</span>
+                  <input
+                    type="date"
+                    aria-label="按拍摄日期查找照片"
+                    value={filters.date}
+                    onChange={(e) => filter('date', e.target.value)}
+                  />
+                </label>
+                <select
+                  aria-label="作品类别"
+                  value={filters.group}
+                  onChange={(e) => filter('group', e.target.value)}
+                >
                   <option value="">全部类别</option>
                   {Object.entries(photoGroups).map(([key, label]) => (
                     <option key={key} value={key}>
@@ -530,101 +483,326 @@ export default function Content({
                     </option>
                   ))}
                 </select>
+              </>
+            )}
+            <select
+              aria-label="排序"
+              value={filters.sort}
+              onChange={(e) => filter('sort', e.target.value)}
+            >
+              <option value="updated">最近修改</option>
+              <option value="recent">日期从新到旧</option>
+              <option value="old">日期从旧到新</option>
+              <option value="name">按名称排序</option>
+            </select>
+            {(section === 'children' || section === 'albums') && (
+              <button
+                className="cms-primary"
+                onClick={() => setEditing({ kind: section === 'children' ? 'child' : 'album' })}
+              >
+                <Plus size={16} />
+                {section === 'children' ? '新建成长册' : '新建日期相册'}
+              </button>
+            )}
+            {section === 'children' && <button onClick={() => setImporting(true)}>表格导入昵称</button>}
+            {photoSection && (
+              <a className="cms-record-link" href="#upload">
+                <Plus size={16} />
+                上传照片
+              </a>
+            )}
+          </div>
+          {photoSection && (
+            <div className="cms-library-bar">
+              <div className="cms-mode-switch" aria-label="照片视图">
+                {(['grid', 'list'] as const).map((key) => (
+                  <button
+                    aria-pressed={mode === key}
+                    key={key}
+                    onClick={() => {
+                      setMode(key)
+                      try {
+                        localStorage.setItem('cms-library-mode', key)
+                      } catch {}
+                    }}
+                  >
+                    {key === 'grid' ? <LayoutGrid size={16} /> : <List size={16} />}{' '}
+                    {key === 'grid' ? '网格' : '列表'}
+                  </button>
+                ))}
+              </div>
+              {mode === 'grid' && (
+                <label>
+                  缩略图
+                  <input
+                    aria-label="缩略图大小"
+                    type="range"
+                    min={116}
+                    max={260}
+                    step={12}
+                    value={size}
+                    onChange={(e) => {
+                      setSize(+e.target.value)
+                      try {
+                        localStorage.setItem('cms-library-thumbnail-size', e.target.value)
+                      } catch {}
+                    }}
+                  />
+                </label>
+              )}
+              <select
+                aria-label="照片分组"
+                value={groupBy}
+                onChange={(e) => {
+                  setGroupBy(e.target.value as GroupBy)
+                  setPage(1)
+                  anchor.current = undefined
+                }}
+              >
+                <option value="none">不分组</option>
+                <option value="date">按拍摄日期分组</option>
+                <option value="activity">按活动分组</option>
+              </select>
+            </div>
+          )}
+          <details className="cms-filter-box">
+            <summary>
+              <SlidersHorizontal size={15} aria-hidden="true" />
+              {photoSection ? '更多筛选' : '筛选条件'}
+              {hasExtraFilters && <span> · 已启用</span>}
+            </summary>
+            <div className="cms-filter-controls">
+              <label>
+                开始日期
+                <input
+                  type="date"
+                  value={filters.from}
+                  max={filters.to || undefined}
+                  onChange={(e) => filter('from', e.target.value)}
+                />
               </label>
-            </>
+              <label>
+                结束日期
+                <input
+                  type="date"
+                  value={filters.to}
+                  min={filters.from || undefined}
+                  onChange={(e) => filter('to', e.target.value)}
+                />
+              </label>
+              {!['trash', 'drafts'].includes(section) && (
+                <label>
+                  发布状态
+                  <select value={filters.status} onChange={(e) => filter('status', e.target.value)}>
+                    <option value="">全部状态</option>
+                    <option value="draft">草稿</option>
+                    <option value="published">已发布</option>
+                  </select>
+                </label>
+              )}
+              {photoSection && (
+                <>
+                  <label>
+                    摄影来源
+                    <select value={filters.source} onChange={(e) => filter('source', e.target.value)}>
+                      <option value="">全部来源</option>
+                      <option value="teacher">周老师的镜头</option>
+                      <option value="child">小小摄影师</option>
+                    </select>
+                  </label>
+                  <label>
+                    关联孩子
+                    <select
+                      aria-label="按关联孩子查找照片"
+                      value={filters.child}
+                      onChange={(e) => filter('child', e.target.value)}
+                    >
+                      <option value="">全部人物</option>
+                      {[...parents.values()].map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {labelOf(c)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </>
+              )}
+              <button
+                onClick={() => {
+                  if (!canLeavePhoto()) return
+                  if (section === 'photos') history.replaceState(history.state, '', '#photos')
+                  setFilters(initialFilters)
+                  setPage(1)
+                  setSelected(new Set())
+                  anchor.current = undefined
+                }}
+              >
+                重置条件
+              </button>
+            </div>
+          </details>
+          {notice && (
+            <p className="cms-record-notice" role="status">
+              <CheckCheck size={18} />
+              {notice}
+            </p>
           )}
-          <button
-            onClick={() => {
-              setFilters(initialFilters)
-              setPage(1)
-              setSelected(new Set())
-            }}
-          >
-            重置条件
-          </button>
-        </div>
-      </details>
-      {notice && (
-        <p className="cms-record-notice" role="status">
-          <CheckCheck size={18} />
-          {notice}
-        </p>
-      )}
-      <div className="cms-record-count">
-        <span>
-          共 {rows.length} 项{chosen.length > 0 && ' · 已选 ' + chosen.length + ' 项'}
-        </span>
-        {photoSection && mode === 'grid' && visible.length > 0 && (
-          <button onClick={() => selectPage(!visible.every((row) => selected.has(keyOf(row))))}>
-            {visible.every((row) => selected.has(keyOf(row))) ? '取消本页选择' : '本页全选'}
-          </button>
-        )}
-        {rows.length > pageSize && chosen.length < rows.length && (
-          <button onClick={() => setSelected(new Set(rows.map(keyOf)))}>选择全部 {rows.length} 项</button>
-        )}
-        {!!chosen.length && <button onClick={() => setSelected(new Set())}>取消选择</button>}
-      </div>
-      {!!chosen.length && (
-        <div className="cms-record-actions" aria-label="所选项目操作">
-          {section === 'trash' ? (
-            <button onClick={() => setRelease({ action: 'restore', rows: chosen })}>恢复所选</button>
+          <div className="cms-record-count">
+            <span>
+              共 {rows.length} 项{chosen.length > 0 && ' · 已选 ' + chosen.length + ' 项'}
+            </span>
+            {photoSection && mode === 'grid' && visible.length > 0 && (
+              <button onClick={() => selectPage(!visible.every((row) => selected.has(keyOf(row))))}>
+                {visible.every((row) => selected.has(keyOf(row))) ? '取消本页选择' : '本页全选'}
+              </button>
+            )}
+            {rows.length > pageSize && chosen.length < rows.length && (
+              <button onClick={() => canLeavePhoto() && setSelected(new Set(rows.map(keyOf)))}>
+                选择全部 {rows.length} 项
+              </button>
+            )}
+            {!!chosen.length && <button onClick={clearSelection}>取消选择</button>}
+            {singlePhoto && (
+              <button
+                className={inspectorClosed ? undefined : 'cms-phone-inspector'}
+                aria-controls="cms-photo-information"
+                onClick={() => {
+                  setInspectorClosed(false)
+                  setInspectorReady(true)
+                  requestAnimationFrame(() => {
+                    if (matchMedia('(max-width: 920px)').matches) {
+                      document
+                        .getElementById('cms-photo-information')
+                        ?.scrollIntoView({ block: 'start' })
+                    }
+                  })
+                }}
+              >
+                {inspectorClosed ? '打开照片信息' : '查看照片信息'}
+              </button>
+            )}
+          </div>
+          {!!chosen.length && (
+            <div className="cms-record-actions" aria-label="所选项目操作">
+              {section === 'trash' ? (
+                <button onClick={() => setRelease({ action: 'restore', rows: chosen })}>恢复所选</button>
+              ) : (
+                <>
+                  {(!photoSection || chosen.length > 1) &&
+                    chosen.every((row) => row.kind === 'photo') && (
+                      <button onClick={() => setBulk(chosen)}>批量修改</button>
+                    )}
+                  {chosen.length === 1 &&
+                    chosen[0].kind === 'photo' &&
+                    chosen[0].status === 'published' &&
+                    chosen[0].consented && (
+                      <button
+                        onClick={() => {
+                          if (canLeavePhoto()) {
+                            setInspectorClosed(true)
+                            setAssigning(chosen[0])
+                          }
+                        }}
+                      >
+                        设置展示位置
+                      </button>
+                    )}
+                  <button
+                    onClick={() => {
+                      if (canLeavePhoto()) {
+                        setInspectorClosed(true)
+                        setRelease({ action: 'publish', rows: chosen })
+                      }
+                    }}
+                  >
+                    {singlePhoto ? '发布照片' : '发布所选'}
+                  </button>
+                  {chosen.some((row) => !!row.published_at || row.status === 'published') && (
+                    <button
+                      onClick={() => {
+                        if (canLeavePhoto()) {
+                          setInspectorClosed(true)
+                          setRelease({ action: 'unpublish', rows: chosen })
+                        }
+                      }}
+                    >
+                      取消发布
+                    </button>
+                  )}
+                  <button
+                    onClick={() => {
+                      if (canLeavePhoto()) {
+                        setInspectorClosed(true)
+                        setRelease({ action: 'trash', rows: chosen })
+                      }
+                    }}
+                  >
+                    移入回收站
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+          {rows.length ? (
+            <RecordViews
+              rows={visible}
+              thumbs={thumbs}
+              media={(row) => row.media_key || photoKeys.get(row.data.coverId)}
+              grid={photoSection && mode === 'grid'}
+              size={size}
+              selected={selected}
+              group={photoSection ? groupBy : 'none'}
+              choose={pick}
+              selectPage={selectPage}
+              inspect={setInspecting}
+              trash={section === 'trash'}
+              edit={(row) =>
+                section === 'trash' ? setRelease({ action: 'restore', rows: [row] }) : edit(row)
+              }
+            />
           ) : (
-            <>
-              {chosen.every((row) => row.kind === 'photo') && (
-                <button onClick={() => setBulk(chosen)}>批量修改</button>
-              )}
-              {chosen.length === 1 &&
-                chosen[0].kind === 'photo' &&
-                chosen[0].status === 'published' &&
-                chosen[0].consented && (
-                  <button onClick={() => setAssigning(chosen[0])}>设置展示位置</button>
-                )}
-              <button onClick={() => setRelease({ action: 'publish', rows: chosen })}>发布所选</button>
-              {chosen.some((row) => !!row.published_at || row.status === 'published') && (
-                <button onClick={() => setRelease({ action: 'unpublish', rows: chosen })}>取消发布</button>
-              )}
-              <button onClick={() => setRelease({ action: 'trash', rows: chosen })}>移入回收站</button>
-            </>
+            <p className="cms-record-empty">
+              {sectionRows.length
+                ? '没有找到匹配的档案。可调整搜索词或筛选条件。'
+                : section === 'trash'
+                  ? '回收站是空的。移入这里的档案可以恢复。'
+                  : '这个栏目暂时没有档案。'}
+            </p>
+          )}
+          {rows.length > pageSize && (
+            <nav aria-label="档案分页" className="cms-pagination">
+              <button disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>
+                上一页
+              </button>
+              <span>
+                第 {currentPage} / {pages} 页
+              </span>
+              <button disabled={currentPage === pages} onClick={() => setPage(currentPage + 1)}>
+                下一页
+              </button>
+            </nav>
           )}
         </div>
-      )}
-      {rows.length ? (
-        <RecordViews
-          rows={visible}
-          thumbs={thumbs}
-          media={(row) => row.media_key || photoKeys.get(row.data.coverId)}
-          grid={photoSection && mode === 'grid'}
-          size={size}
-          selected={selected}
-          group={photoSection ? groupBy : 'none'}
-          choose={pick}
-          selectPage={selectPage}
-          inspect={setInspecting}
-          trash={section === 'trash'}
-          edit={(row) => (section === 'trash' ? setRelease({ action: 'restore', rows: [row] }) : edit(row))}
-        />
-      ) : (
-        <p className="cms-record-empty">
-          {sectionRows.length
-            ? '没有找到匹配的档案。可调整搜索词或筛选条件。'
-            : section === 'trash'
-              ? '回收站是空的。移入这里的档案可以恢复。'
-              : '这个栏目暂时没有档案。'}
-        </p>
-      )}
-      {rows.length > pageSize && (
-        <nav aria-label="档案分页" className="cms-pagination">
-          <button disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>
-            上一页
-          </button>
-          <span>
-            第 {currentPage} / {pages} 页
-          </span>
-          <button disabled={currentPage === pages} onClick={() => setPage(currentPage + 1)}>
-            下一页
-          </button>
-        </nav>
-      )}
+        {inspector && (
+          <ItemEditor
+            inline
+            key={inspector.id + ':' + inspector.updated_at}
+            kind="photo"
+            item={inspector}
+            items={items}
+            close={() => {
+              if (canLeavePhoto()) setInspectorClosed(true)
+            }}
+            onDirtyChange={(dirty) => {
+              dirtyPhoto.current = dirty
+            }}
+            saved={(message) => {
+              setNotice(message)
+              onDone()
+            }}
+          />
+        )}
+      </div>
       {importing && (
         <ChildImport people={[...parents.values()]} close={() => setImporting(false)} saved={saved} />
       )}

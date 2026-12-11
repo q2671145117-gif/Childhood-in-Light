@@ -467,7 +467,6 @@
 .cms-mode-switch,
 .cms-library-bar label,
 .cms-row-tools,
-.cms-tile-tools,
 .cms-related {
   display: flex;
   align-items: center;
@@ -590,17 +589,6 @@
 .cms-tile-info small {
   font-size: 0.77rem;
 }
-.cms-tile-tools {
-  padding: 0 7px 4px;
-  justify-content: space-between;
-}
-.cms-records .cms-tile-tools button {
-  min-height: 32px;
-  padding: 3px 5px;
-  font-size: 0.8rem;
-  border: 0;
-  background: transparent;
-}
 .cms-record-table tr[data-selected='true'] {
   background: #eef5ef;
 }
@@ -676,7 +664,6 @@
     );
     gap: 9px;
   }
-  .cms-records .cms-tile-tools button,
   .cms-records .cms-mode-switch button,
   .cms-related {
     min-height: 44px;
@@ -700,4 +687,253 @@
   padding: 0;
   border: 0;
   background: transparent;
+}
+
+/* Photo browsing keeps the archive wall unobstructed until one record is selected. */
+.cms-photo-library .cms-record-tools {
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.cms-photo-library .cms-record-search {
+  max-width: none;
+  flex-basis: 205px;
+}
+.cms-library-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+}
+.cms-photo-library .cms-library-bar {
+  gap: 8px 13px;
+  margin-bottom: 2px;
+}
+.cms-photo-library .cms-filter-box {
+  margin-bottom: 7px;
+}
+.cms-photo-library .cms-filter-box summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  padding: 7px 2px;
+}
+.cms-photo-library .cms-filter-box summary::after {
+  content: '＋';
+}
+.cms-photo-library .cms-filter-box[open] summary::after {
+  content: '−';
+}
+.cms-photo-library .cms-filter-controls {
+  padding-block: 8px;
+}
+.cms-photo-library .cms-record-count {
+  min-height: 26px;
+  margin-bottom: 8px;
+}
+.cms-photo-library .cms-record-actions {
+  padding: 7px 9px;
+  gap: 6px;
+  background: #e9f1eb;
+}
+.cms-photo-library .cms-record-actions button {
+  min-height: 34px;
+  padding-inline: 10px;
+}
+.cms-record-work {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+}
+.cms-record-work[data-inspector='true'] {
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 300px);
+}
+.cms-record-work-results {
+  min-width: 0;
+}
+.cms-photo-library .cms-thumb-grid {
+  gap: 10px;
+}
+.cms-photo-library .cms-image-tile {
+  border-radius: 5px;
+}
+.cms-photo-library .cms-tile-print {
+  background: #e1e6e2;
+}
+.cms-photo-library .cms-image-tile[data-selected='true']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 2px solid #46745b;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.cms-photo-library .cms-tile-info {
+  padding: 7px 9px 8px;
+  gap: 3px;
+}
+.cms-photo-library .cms-tile-info strong {
+  font-size: 0.84rem;
+  font-weight: 610;
+}
+.cms-photo-library .cms-tile-info small {
+  font-size: 0.72rem;
+}
+.cms-records .cms-tile-expand,
+.cms-records .cms-tile-expand:hover {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  min-width: 42px;
+  min-height: 42px;
+  padding: 0;
+  border: 0;
+  color: white;
+  background: #162921c9;
+  border-radius: 4px;
+}
+@media (hover: hover) {
+  .cms-records .cms-tile-expand {
+    opacity: 0;
+  }
+  .cms-image-tile:is(:hover, :focus-within) .cms-tile-expand {
+    opacity: 1;
+  }
+}
+.cms-photo-inspector {
+  position: sticky;
+  top: 12px;
+  align-self: start;
+  min-width: 0;
+  max-height: calc(100dvh - 104px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: #fff;
+  border: 1px solid var(--rec-border);
+  border-radius: 6px;
+}
+.cms-photo-inspector > header,
+.cms-photo-inspector footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  padding: 9px 12px;
+}
+.cms-photo-inspector > header {
+  border-bottom: 1px solid var(--rec-border);
+}
+.cms-photo-inspector h2 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+.cms-photo-inspector > header button {
+  min-width: 38px;
+  padding: 6px;
+}
+.cms-photo-inspector .cms-fields {
+  padding: 12px;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.cms-photo-inspector .cms-fields label {
+  font-size: 0.82rem;
+}
+.cms-photo-inspector .cms-fields label:has(textarea) {
+  display: grid;
+}
+.cms-photo-inspector .cms-preview {
+  background: #242d28;
+  border-radius: 4px;
+  padding: 8px;
+}
+.cms-photo-inspector .cms-preview img {
+  height: 104px;
+  width: 100%;
+}
+.cms-photo-inspector .cms-preview figcaption {
+  color: #d1dfd5;
+}
+.cms-photo-inspector footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  justify-content: end;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--rec-border);
+  background: #fff;
+}
+.cms-photo-inspector footer span {
+  width: 100%;
+  color: var(--rec-muted);
+  font-size: 0.75rem;
+}
+.cms-photo-more summary {
+  cursor: pointer;
+  padding-block: 6px;
+  color: #365743;
+  font-size: 0.86rem;
+}
+.cms-photo-extra {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 11px;
+  padding-block: 7px;
+}
+.cms-photo-inspector .cms-photo-extra {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (max-width: 920px) {
+  .cms-record-work[data-inspector='true'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cms-photo-inspector {
+    position: static;
+    max-height: none;
+    grid-row: 1;
+  }
+  .cms-photo-inspector .cms-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cms-photo-inspector footer {
+    position: static;
+  }
+}
+@media (max-width: 540px) {
+  .cms-library-date {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .cms-photo-library .cms-record-search {
+    flex-basis: 100%;
+  }
+  .cms-photo-library .cms-record-tools select {
+    flex: 1;
+  }
+  .cms-photo-library .cms-filter-box summary,
+  .cms-photo-library .cms-record-actions button {
+    min-height: 44px;
+  }
+  .cms-photo-library .cms-record-tools a {
+    flex: 1 0 100%;
+  }
+  .cms-photo-inspector .cms-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cms-photo-extra {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.cms-records .cms-phone-inspector {
+  display: none;
+}
+@media (max-width: 920px) {
+  .cms-records .cms-phone-inspector {
+    display: inline-flex;
+  }
+  .cms-photo-inspector {
+    grid-row: auto;
+  }
 }

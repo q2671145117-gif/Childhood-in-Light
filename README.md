@@ -45,3 +45,5 @@ Depth Scroll Effects 的距离和焦带算法，及 Atmospheric Depth Gallery �
 V3.2 后台的真实服务测试、界面截图及云端验收范围见 [验收记录](docs/cms-verification.md)。
 
 V3.3 把六章首页策展与日常入库分开。操作视频、截图及常用步骤见[可视化策展手册](docs/v3.3/studio.md)，升级前的回退标签为 `pre-v3.3`。
+
+V3.3.1 将策展、页面编辑和日常档案工作分开，使用可隐藏的导航与画布工具。操作说明和浏览器验收见[管理工作台手册](docs/v3.3.1/workspace.md)。

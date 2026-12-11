@@ -1,5 +1,5 @@
 import { Fragment, type CSSProperties, type MouseEvent } from 'react'
-import { Check, Image as ImageIcon, Maximize2, Pencil } from 'lucide-react'
+import { Check, Image as ImageIcon, Maximize2 } from 'lucide-react'
 import { itemTypes, labelOf, statusOf } from './contentActions'
 import { keyOf, groupName, type GroupBy } from './libraryModel'
 import type { CmsItem } from './client'
@@ -103,15 +103,15 @@ export default function RecordViews({
                     >
                       <span className="cms-tile-check">{checked && <Check size={14} />}</span>
                     </button>
-                    <div className="cms-tile-tools">
-                      <button aria-label={'编辑' + labelOf(row)} onClick={() => edit(row)}>
-                        <Pencil size={14} />
-                        编辑
-                      </button>
-                      <button aria-label={'放大' + labelOf(row)} onClick={() => inspect(row)}>
-                        <Maximize2 size={14} />
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      className="cms-tile-expand"
+                      aria-label={'放大' + labelOf(row)}
+                      title="查看原幅"
+                      onClick={() => inspect(row)}
+                    >
+                      <Maximize2 size={15} />
+                    </button>
                   </article>
                 )
               })}

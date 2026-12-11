@@ -2,32 +2,24 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEven
 import type { Session } from '@supabase/supabase-js'
 import {
   Aperture,
-  Archive,
+  ArrowLeft,
   ArrowUpRight,
-  BookOpen,
-  CalendarDays,
-  Camera,
-  ChevronRight,
-  CircleUserRound,
-  CloudUpload,
-  FilePen,
-  FolderClock,
-  Home,
-  Image,
-  LayoutDashboard,
-  PanelsTopLeft,
-  HardDrive,
   LogOut,
   Menu,
-  Palette,
+  PanelLeftOpen,
   RefreshCw,
-  Send,
-  Settings,
   ShieldCheck,
-  Trash2,
-  X,
 } from 'lucide-react'
 import { chineseError, client, configured, fetchItems, type CmsItem } from './client'
+import {
+  currentSection,
+  groupForSection,
+  savedSidebar,
+  sidebarKey,
+  type MenuGroup,
+  type SidebarMode,
+} from './navigation'
+import AdminNavigation from './AdminNavigation'
 
 const Dashboard = lazy(() => import('./Dashboard'))
 const SiteEditor = lazy(() => import('./SiteEditor'))
@@ -35,29 +27,6 @@ const Upload = lazy(() => import('./Upload'))
 const Content = lazy(() => import('./Content'))
 const HomeEditor = lazy(() => import('./HomeEditor'))
 const Maintenance = lazy(() => import('./Maintenance'))
-const sections = [
-  ['dashboard', '工作台', LayoutDashboard],
-  ['upload', '上传照片', CloudUpload],
-  ['photos', '全部照片', Image],
-  ['teacher', '周老师的镜头', Camera],
-  ['young', '小小摄影师', Aperture],
-  ['art', '绘画与手工', Palette],
-  ['albums', '时光相册', CalendarDays],
-  ['children', '成长小册', BookOpen],
-  ['home', '首页管理', Home],
-  ['pages', '页面管理', PanelsTopLeft],
-  ['future', '写给未来', Send],
-  ['drafts', '草稿箱', FilePen],
-  ['trash', '回收站', Trash2],
-  ['logs', '发布记录', FolderClock],
-  ['backup', '数据备份', Archive],
-  ['storage', '存储管理', HardDrive],
-  ['settings', '网站设置', Settings],
-] as const
-export type Section = (typeof sections)[number][0]
-function currentSection(): Section {
-  return sections.find(([key]) => key === location.hash.slice(1).split('?')[0])?.[0] ?? 'dashboard'
-}
 function Brand() {
   return (
     <div className="cms-brand">
@@ -124,7 +93,60 @@ function Login({
 
 function Workspace({ session }: { session: Session }) {
   const [section, setSection] = useState(currentSection)
+  const [narrow, setNarrow] = useState(() => window.matchMedia('(max-width: 800px)').matches)
   const [mobile, setMobile] = useState(false)
+  const [sidebar, setSidebar] = useState(() => savedSidebar(session.user.id))
+  const [expanded, setExpanded] = useState<MenuGroup | null>(() => groupForSection(currentSection()).id)
+  const showNavigation = narrow ? mobile : sidebar !== 'hidden'
+  const editor =
+    section === 'home' || section === 'future' || section === 'pages' || section === 'settings'
+  const navTrigger = useRef<HTMLButtonElement>(null)
+  const sidebarWasFocused = useRef(false)
+  const focusSidebar = useRef(false)
+  function changeSidebar(mode: SidebarMode) {
+    sidebarWasFocused.current = mode === 'hidden'
+    focusSidebar.current = sidebar === 'hidden' && mode !== 'hidden'
+    setSidebar(mode)
+    try {
+      localStorage.setItem(sidebarKey(session.user.id), mode)
+    } catch {
+      /* Preference remains usable for this session. */
+    }
+  }
+  function closeMobile() {
+    if (mobile) sidebarWasFocused.current = true
+    setMobile(false)
+  }
+  useEffect(() => {
+    const query = window.matchMedia('(max-width: 800px)')
+    function sync() {
+      setNarrow(query.matches)
+      setMobile(false)
+    }
+    query.addEventListener('change', sync)
+    return () => query.removeEventListener('change', sync)
+  }, [])
+  useEffect(() => {
+    if (sidebarWasFocused.current) {
+      sidebarWasFocused.current = false
+      navTrigger.current?.focus()
+    }
+    if (focusSidebar.current) {
+      focusSidebar.current = false
+      document.querySelector<HTMLButtonElement>('#cms-sidebar button')?.focus()
+    }
+    if (!narrow || !mobile) return
+    document.querySelector<HTMLButtonElement>('#cms-sidebar button[aria-label="关闭导航"]')?.focus()
+    function escape(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      sidebarWasFocused.current = true
+      setMobile(false)
+    }
+    window.addEventListener('keydown', escape)
+    return () => window.removeEventListener('keydown', escape)
+  }, [mobile, narrow, sidebar])
+
   const [items, setItems] = useState<CmsItem[]>([])
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
@@ -161,7 +183,8 @@ function Workspace({ session }: { session: Session }) {
     window.addEventListener('hashchange', sync)
     return () => window.removeEventListener('hashchange', sync)
   }, [])
-  const title = sections.find(([key]) => key === section)![1]
+  useEffect(() => setExpanded(groupForSection(section).id), [section])
+  const title = groupForSection(section).links.find(([key]) => key === section)![1]
   const defaults = items.find((i) => i.kind === 'settings' && i.id === 'upload')?.data
   // Keep an active upload queue mounted when moving between management screens.
   const [visitedUpload, setVisitedUpload] = useState(section === 'upload')
@@ -169,72 +192,102 @@ function Workspace({ session }: { session: Session }) {
     if (section === 'upload') setVisitedUpload(true)
   }, [section])
   return (
-    <div className="cms-shell">
-      <aside className="cms-rail" data-open={mobile}>
-        <Brand />
-        <nav aria-label="后台功能">
-          {sections.map(([key, label, Icon], index) => (
-            <a
-              className={[1, 6, 10, 12].includes(index) ? 'cms-divider' : undefined}
-              href={'#' + key}
-              key={key}
-              aria-current={section === key ? 'page' : undefined}
-            >
-              <Icon size={17} />
-              {label}
-            </a>
-          ))}
-        </nav>
-        <a className="cms-visit" href={import.meta.env.BASE_URL} target="_blank" rel="noreferrer">
-          打开摄影展 <ArrowUpRight size={16} />
-        </a>
-      </aside>
-      {mobile && <button className="cms-scrim" aria-label="关闭侧栏" onClick={() => setMobile(false)} />}
-      <div className="cms-body">
-        <header className="cms-bar">
-          <button
-            className="cms-menu"
-            aria-label="打开功能菜单"
-            aria-expanded={mobile}
-            onClick={() => setMobile(!mobile)}
-          >
-            {mobile ? <X /> : <Menu />}
-          </button>
-          <span>
-            摄影档案 <ChevronRight size={14} /> {title}
-          </span>
-          <div>
-            <CircleUserRound size={17} />
-            <span>管理员</span>
-            <button
-              aria-label="退出登录"
-              onClick={async () => {
-                const result = await client.auth.signOut({ scope: 'local' })
-                if (result.error) setError(chineseError(result.error))
-              }}
-            >
-              <LogOut size={16} />
-              退出
-            </button>
-          </div>
-        </header>
-        <main
-          className={
-            section === 'home' || section === 'future' ? 'cms-main cms-main-studio' : 'cms-main'
-          }
-        >
-          <header className="cms-page-heading">
-            <h1>{title}</h1>
-            <button aria-label="刷新档案" disabled={loading} onClick={() => void refresh()}>
-              <RefreshCw size={16} />
-            </button>
+    <div className={editor ? 'cms-shell cms-shell-editor' : 'cms-shell'} data-sidebar={sidebar}>
+      {!editor && showNavigation && (
+        <AdminNavigation
+          {...{ section, expanded, setExpanded, narrow, closeMobile }}
+          mode={sidebar}
+          setMode={changeSidebar}
+        />
+      )}
+      {!editor && narrow && mobile && (
+        <button
+          type="button"
+          className="cms-scrim"
+          aria-label="关闭导航遮罩"
+          tabIndex={-1}
+          onClick={closeMobile}
+        />
+      )}
+      <div className="cms-body" inert={!editor && narrow && mobile}>
+        {!editor && (
+          <header className="cms-bar">
+            <div className="cms-bar-page">
+              {(narrow || sidebar === 'hidden') && (
+                <button
+                  type="button"
+                  ref={navTrigger}
+                  className="cms-show-nav"
+                  aria-label="显示导航"
+                  title="显示导航"
+                  aria-expanded={showNavigation}
+                  aria-controls="cms-sidebar"
+                  onClick={() => (narrow ? setMobile(true) : changeSidebar('full'))}
+                >
+                  {narrow ? (
+                    <Menu size={20} aria-hidden="true" />
+                  ) : (
+                    <PanelLeftOpen size={19} aria-hidden="true" />
+                  )}
+                </button>
+              )}
+              <h1>{title}</h1>
+            </div>
+            <div className="cms-bar-actions">
+              <button
+                type="button"
+                aria-label="刷新档案"
+                title="刷新档案"
+                disabled={loading}
+                onClick={() => void refresh()}
+              >
+                <RefreshCw size={17} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                aria-label="退出登录"
+                title="退出登录"
+                onClick={async () => {
+                  const result = await client.auth.signOut({ scope: 'local' })
+                  if (result.error) setError(chineseError(result.error))
+                }}
+              >
+                <LogOut size={16} aria-hidden="true" />
+                <span>退出</span>
+              </button>
+            </div>
           </header>
+        )}
+        <main className={editor ? 'cms-main cms-main-studio' : 'cms-main'}>
           {error && (
-            <p className="cms-error" role="alert">
+            <div className="cms-error" role="alert">
               {error}
-            </p>
+              {editor && (
+                <button type="button" onClick={() => void refresh()}>
+                  重试
+                </button>
+              )}
+            </div>
           )}
-          <Suspense fallback={<p role="status">正在打开…</p>}>
+          {editor && !initialized && !loading && (
+            <a className="cms-editor-return" href="#dashboard">
+              <ArrowLeft size={16} />
+              返回工作台
+            </a>
+          )}
+          <Suspense
+            fallback={
+              <div className="cms-loading">
+                <p role="status">正在打开…</p>
+                {editor && <a href="#dashboard">返回工作台</a>}
+              </div>
+            }
+          >
+            {editor && !initialized && loading && (
+              <p className="cms-loading" role="status">
+                正在打开编辑器…
+              </p>
+            )}
             {(section === 'dashboard' || section === 'storage') &&
               (loading && !items.length ? (
                 <p role="status">正在读取档案…</p>
@@ -252,10 +305,10 @@ function Workspace({ session }: { session: Session }) {
             {initialized && (section === 'settings' || section === 'pages') && (
               <SiteEditor section={section} items={items} onDone={refresh} />
             )}
-            {(section === 'logs' || section === 'backup' || section === 'settings') && (
+            {(section === 'logs' || section === 'backup' || section === 'account') && (
               <Maintenance
                 key={section}
-                section={section}
+                section={section === 'account' ? 'settings' : section}
                 items={items}
                 onDone={refresh}
                 email={session.user.email ?? ''}

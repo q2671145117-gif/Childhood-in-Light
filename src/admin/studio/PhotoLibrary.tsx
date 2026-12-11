@@ -114,31 +114,36 @@ export default function PhotoLibrary({ items, book, chapter, slot, choose }: Pro
           <option value="tall">竖幅</option>
           <option value="square">正方形</option>
         </select>
-        <select aria-label="照片活动" value={activity} onChange={(e) => setActivity(e.target.value)}>
-          <option value="">全部活动</option>
-          {activities.map((a) => (
-            <option key={a}>{a}</option>
-          ))}
-        </select>
-        <select aria-label="摄影来源" value={source} onChange={(e) => setSource(e.target.value)}>
-          <option value="">全部来源</option>
-          <option value="teacher">周老师的镜头</option>
-          <option value="child">小小摄影师</option>
-        </select>
-        <select aria-label="作品分类" value={category} onChange={(e) => setCategory(e.target.value)}>
-          <option value="">全部分类</option>
-          {categories.map((c) => (
-            <option key={c} value={c}>
-              {photoGroups[c] || c}
-            </option>
-          ))}
-        </select>
-        <input
-          aria-label="按拍摄日期筛选"
-          type="date"
-          value={date}
-          onChange={(e) => setDate(e.target.value)}
-        />
+        <details className="studio-library-filters">
+          <summary>更多筛选</summary>
+          <div>
+            <select aria-label="照片活动" value={activity} onChange={(e) => setActivity(e.target.value)}>
+              <option value="">全部活动</option>
+              {activities.map((a) => (
+                <option key={a}>{a}</option>
+              ))}
+            </select>
+            <select aria-label="摄影来源" value={source} onChange={(e) => setSource(e.target.value)}>
+              <option value="">全部来源</option>
+              <option value="teacher">周老师的镜头</option>
+              <option value="child">小小摄影师</option>
+            </select>
+            <select aria-label="作品分类" value={category} onChange={(e) => setCategory(e.target.value)}>
+              <option value="">全部分类</option>
+              {categories.map((c) => (
+                <option key={c} value={c}>
+                  {photoGroups[c] || c}
+                </option>
+              ))}
+            </select>
+            <input
+              aria-label="按拍摄日期筛选"
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+            />
+          </div>
+        </details>
       </div>
       {error && <p role="status">{error}</p>}
       <div className="studio-library-grid">
