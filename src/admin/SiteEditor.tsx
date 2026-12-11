@@ -37,6 +37,7 @@ import { publicArchive } from '../data/publication'
 import { projectUrl, type CmsItem } from './client'
 import { labelOf, runContentAction, errorText, hasArchivePublication } from './contentActions'
 import StudioCanvas from './StudioCanvas'
+import ColorField from './ColorField'
 import { ContentDialog } from './ContentDialog'
 import type { Device } from './studio/model'
 import { loadImages } from './studio/privateImages'
@@ -52,6 +53,37 @@ const devices = [
 ] as const
 type Preview = { archive: ArchiveData | null; status: string; retry: () => void }
 type PageSelection = { page: PageKey; select: (page: PageKey) => void }
+const pageAmbientDefaults: Record<PageKey, string> = {
+  teacher: '#192d2b', young: '#eee9d5', albums: '#17282c',
+  growth: '#f7f0e3', future: '#bccfd4', updates: '#1a211d',
+}
+
+async function fetchPublicSite(signal?: AbortSignal) {
+  const url = publicArchiveEndpoint || (projectUrl && projectUrl.replace(/\/$/, '') + '/functions/v1/archive')
+  if (!url) throw new Error('请先连接本站公开目录。')
+  const response = await fetch(url, {
+    cache: 'no-store',
+    credentials: 'omit',
+    referrerPolicy: 'no-referrer',
+    redirect: 'error',
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(10000),
+  })
+  if (!response.ok) throw new Error('读取已发布作品失败，请重试。')
+  return publicArchive(await response.json())
+}
+
+function preservesPublicContent(target: PageKey | 'site', fields: Fields, archive: ArchiveData) {
+  if (target !== 'site') {
+    const live = archive.pageSettings?.[target]
+    return (['title', 'intro', 'coverId'] as const).every((key) => fields[key] === live?.[key]) &&
+      (fields.featuredIds ?? []).join('/') === (live?.featuredIds ?? []).join('/')
+  }
+  const live = archive.siteAppearance
+  const liveLabels = new Map(fullNavigation(live?.nav).map(({ key, label }) => [key, label || navNames[key]]))
+  return (['name', 'englishName', 'description', 'footer', 'contact', 'logoId', 'iconId'] as const)
+    .every((key) => fields[key] === live?.[key]) &&
+    fullNavigation(fields.nav).every(({ key, label }) => (label || navNames[key]) === liveLabels.get(key))
+}
 function TextField({
   label,
   value,
@@ -81,32 +113,6 @@ function TextField({
     </label>
   )
 }
-function ColorField({
-  label,
-  value,
-  placeholder,
-  change,
-}: {
-  label: string
-  value?: string
-  placeholder: string
-  change: (s?: string) => void
-}) {
-  return (
-    <div className="site-color">
-      <label>
-        {label}
-        <input type="color" value={value || placeholder} onChange={(e) => change(e.target.value)} />
-      </label>
-      {value && (
-        <button type="button" onClick={() => change()}>
-          沿用默认
-        </button>
-      )}
-    </div>
-  )
-}
-
 function PickPhoto({
   label,
   rows,
@@ -257,7 +263,7 @@ function EditorForm({
 }) {
   const isSite = target === 'site'
   const key = isSite ? 'site-appearance' : 'page-' + target
-  const title = isSite ? '导航与视觉设置' : pageNames[target]
+  const title = isSite ? '网站设置' : pageNames[target]
   const inTrash = Boolean(record?.deleted_at)
   function clean(value: unknown): Fields {
     return isSite ? sitePresentation(value, assets) : pagePresentation(target, value, assets)
@@ -385,13 +391,15 @@ function EditorForm({
   }
   const recommendedInk = readableInk(fields.background, fields.ink)
   const lowContrast = isSite && recommendedInk.toLowerCase() !== (fields.ink || '#191c19').toLowerCase()
+  const site = preview.archive?.siteAppearance
+  const ownPage = fields.useOwnAmbient ?? (!!fields.ambient && !site?.background)
   const nav = fullNavigation(fields.nav)
   const featured = fields.featuredIds ?? []
   function changeNav(index: number, patch: Partial<NavItem>) {
     change({ nav: nav.map((n, i) => (i === index ? { ...n, ...patch } : n)) })
   }
   async function save(publish: boolean) {
-    if (busy || inTrash || lowContrast || (publish && !consent)) return
+    if (busy || inTrash) return
     setBusy(true)
     setMessage('')
     try {
@@ -401,6 +409,14 @@ function EditorForm({
         data: { ...clean(fields), configVersion: 1, visibility: 'public' },
         expected_updated_at: expected,
       }
+      if (publish && !consent) {
+        const previewMatches = preview.archive && preservesPublicContent(target, item.data, preview.archive)
+        const latest = previewMatches ? await fetchPublicSite().catch(() => null) : null
+        if (!latest || !preservesPublicContent(target, item.data, latest)) {
+          setConfirmPublish(true)
+          return
+        }
+      }
       if (publish) await runContentAction('cms_publish_reviewed', { p_items: [item], p_consent: true })
       else await runContentAction('cms_save_items', { p_items: [item] })
       await onDone()
@@ -408,6 +424,7 @@ function EditorForm({
       setConsent(false)
       setConfirmPublish(false)
       setMessage(publish ? '配置已发布。' : '草稿已保存。')
+      if (publish) preview.retry()
     } catch (e) {
       setConfirmPublish(false)
       setMessage(errorText(e))
@@ -519,10 +536,10 @@ function EditorForm({
             <button
               type="button"
               className="primary"
-              disabled={busy || inTrash || lowContrast}
-              onClick={() => setConfirmPublish(true)}
+              disabled={busy || inTrash}
+              onClick={() => void save(true)}
             >
-              发布
+              {busy && !confirmPublish ? '处理中…' : '发布'}
             </button>
             <button
               ref={focusToggle}
@@ -548,7 +565,7 @@ function EditorForm({
               <div>
                 <button
                   type="button"
-                  disabled={busy || inTrash || lowContrast}
+                  disabled={busy || inTrash}
                   onClick={() => {
                     if (menu.current) menu.current.open = false
                     void save(false)
@@ -649,12 +666,23 @@ function EditorForm({
                     value={fields.intro}
                     change={(intro) => change({ intro })}
                   />
-                  <ColorField
-                    label="环境色"
-                    value={fields.ambient}
-                    placeholder="#263c33"
-                    change={(ambient) => change({ ambient })}
-                  />
+                  {target === 'future' ? (
+                    <a className="site-scope-link" href="#home?chapter=future" onClick={leave}>在首页编辑「写给未来」章节样式</a>
+                  ) : (
+                    <div className="site-field-grid site-page-scope">
+                      <label className="site-scope-toggle">
+                        <input type="checkbox" checked={ownPage} onChange={(e) => change({ useOwnAmbient: e.target.checked })}/>
+                        本页面使用独立环境色
+                      </label>
+                      {ownPage ? (
+                        <>
+                          <ColorField label="页面环境色" value={fields.ambient}
+                            fallback={site?.background ?? pageAmbientDefaults[target]} onChange={(ambient) => change({ ambient })}/>
+                          <button type="button" onClick={() => change({ useOwnAmbient: false })}>恢复网站默认样式</button>
+                        </>
+                      ) : <a className="site-scope-link" href="#settings" onClick={leave}>查看全站视觉设置</a>}
+                    </div>
+                  )}
                   {!!pageViews[target].length && (
                     <label>
                       首次访问浏览方式
@@ -708,37 +736,8 @@ function EditorForm({
               </>
             ) : (
               <>
+                <h3 className="site-visual-heading">全站视觉</h3>
                 <div className="site-field-grid">
-                  <TextField
-                    label="网站名称"
-                    value={fields.name}
-                    limit={40}
-                    change={(name) => change({ name })}
-                  />
-                  <TextField
-                    label="英文名称"
-                    value={fields.englishName}
-                    change={(englishName) => change({ englishName })}
-                  />
-                  <TextField
-                    label="网站介绍"
-                    value={fields.description}
-                    multiline
-                    limit={300}
-                    change={(description) => change({ description })}
-                  />
-                  <TextField
-                    label="页脚文字"
-                    value={fields.footer}
-                    limit={180}
-                    change={(footer) => change({ footer })}
-                  />
-                  <TextField
-                    label="公开联系方式"
-                    value={fields.contact}
-                    limit={140}
-                    change={(contact) => change({ contact })}
-                  />
                   <label>
                     默认字体
                     <select
@@ -754,17 +753,65 @@ function EditorForm({
                     </select>
                   </label>
                   <ColorField
-                    label="默认背景"
+                    label="网站默认背景"
                     value={fields.background}
-                    placeholder="#f4f0e7"
-                    change={(background) => change({ background })}
+                    fallback="#f4f0e7"
+                    onChange={(background) => change({ background })}
                   />
                   <ColorField
-                    label="默认文字"
+                    label="网站默认文字"
                     value={fields.ink}
-                    placeholder="#191c19"
-                    change={(ink) => change({ ink })}
+                    fallback={readableInk(fields.background)}
+                    onChange={(ink) => change({ ink })}
                   />
+                  {lowContrast && <p className="site-scope-note" role="status">预览与发布会采用清晰文字色 {recommendedInk.toUpperCase()}。</p>}
+                  <a className="site-scope-link" href="#home?style=global" onClick={leave}>首页全局样式</a>
+                </div>
+                <details>
+                  <summary>导航样式</summary>
+                  <div className="site-field-grid">
+                    <label>
+                      导航呈现
+                      <select value={fields.navStyle || ''} onChange={(e) => change({ navStyle: e.target.value === 'solid' ? 'solid' : undefined })}>
+                        <option value="">随场景变化</option><option value="solid">统一底色</option>
+                      </select>
+                    </label>
+                    <ColorField label="导航背景" value={fields.navBackground} fallback={fields.background ?? '#20241f'}
+                      onChange={(navBackground) => change({ ...(navBackground && { navStyle: 'solid' }), navBackground })}/>
+                    <ColorField label="导航文字" value={fields.navInk} fallback={readableInk(fields.navBackground ?? fields.background ?? '#20241f', fields.ink ?? '#fff8e9')}
+                      onChange={(navInk) => change({ ...(navInk && { navStyle: 'solid' }), navInk })}/>
+                  </div>
+                </details>
+                <details>
+                  <summary>页脚样式</summary>
+                  <div className="site-field-grid">
+                    <label>
+                      页脚排列
+                      <select value={fields.footerStyle || ''} onChange={(e) => change({ footerStyle: e.target.value === 'centered' ? 'centered' : undefined })}>
+                        <option value="">原版排版</option><option value="centered">居中</option>
+                      </select>
+                    </label>
+                    <ColorField label="页脚背景" value={fields.footerBackground} fallback={fields.background ?? '#161d1b'}
+                      onChange={(footerBackground) => change({ footerBackground })}/>
+                    <ColorField label="页脚文字色" value={fields.footerInk} fallback={readableInk(fields.footerBackground ?? fields.background ?? '#161d1b', fields.ink ?? '#f4efe6')}
+                      onChange={(footerInk) => change({ footerInk })}/>
+                    <TextField label="页脚文案" value={fields.footer} limit={180} change={(footer) => change({ footer })}/>
+                  </div>
+                </details>
+                <details>
+                  <summary>网站名称与标志</summary>
+                  <div className="site-field-grid">
+                    <TextField label="网站名称" value={fields.name} limit={40} change={(name) => change({ name })}/>
+                    <TextField label="英文名称" value={fields.englishName} change={(englishName) => change({ englishName })}/>
+                    <TextField label="网站介绍" value={fields.description} multiline limit={300} change={(description) => change({ description })}/>
+                    <TextField label="公开联系方式" value={fields.contact} limit={140} change={(contact) => change({ contact })}/>
+                  </div>
+                  <PickPhoto label="网站标志" rows={rows} selected={fields.logoId} choose={(logoId) => change({ logoId })}/>
+                  <PickPhoto label="浏览器标签图标" rows={rows} selected={fields.iconId} choose={(iconId) => change({ iconId })}/>
+                </details>
+                <details>
+                  <summary>网站默认浏览方式</summary>
+                  <div className="site-field-grid">
                   <label>
                     默认浏览模式
                     <select
@@ -779,21 +826,10 @@ function EditorForm({
                       ))}
                     </select>
                   </label>
-                </div>
-                <PickPhoto
-                  label="网站标志"
-                  rows={rows}
-                  selected={fields.logoId}
-                  choose={(logoId) => change({ logoId })}
-                />
-                <PickPhoto
-                  label="浏览器标签图标"
-                  rows={rows}
-                  selected={fields.iconId}
-                  choose={(iconId) => change({ iconId })}
-                />
+                  </div>
+                </details>
                 <details>
-                  <summary>顶部导航</summary>
+                  <summary>导航名称与顺序</summary>
                   <ol className="site-order">
                     {nav.map((n, i) => (
                       <li key={n.key}>
@@ -827,13 +863,13 @@ function EditorForm({
                   </ol>
                 </details>
                 <details>
-                  <summary>高级动画设置</summary>
+                  <summary>首页高级动画节奏</summary>
                   <div className="site-field-grid">
                     {(
                       [
                         ['speed', '开场播放速度'],
                         ['follow', '镜头跟随强度'],
-                        ['blur', '背景虚化'],
+                        ['blur', '摄影层景深'],
                         ['distance', '章节滚动距离'],
                       ] as const
                     ).map(([key, label]) => (
@@ -856,14 +892,6 @@ function EditorForm({
               </>
             )}
           </fieldset>
-          {lowContrast && (
-            <p className="cms-notice" role="alert">
-              所选文字和背景的对比度低于 4.5∶1。调整配色后即可保存或发布。{' '}
-              <button type="button" onClick={() => change({ ink: recommendedInk })}>
-                采用清晰文字色
-              </button>
-            </p>
-          )}
         </aside>
       </div>
       {confirmPublish && (
@@ -874,6 +902,7 @@ function EditorForm({
             setConsent(false)
           }}
           busy={busy}
+          closeButton={false}
         >
           <div className="site-publish-review">
             <p>确认后，此配置会显示在访客看到的正式页面。</p>
@@ -896,7 +925,7 @@ function EditorForm({
             <button
               type="button"
               className="primary"
-              disabled={!consent || busy || lowContrast}
+              disabled={!consent || busy}
               onClick={() => void save(true)}
             >
               {busy ? '正在发布…' : '确认发布'}
@@ -940,22 +969,9 @@ export default function SiteEditor({ section, items, onDone }: Props) {
   useEffect(() => {
     const controller = new AbortController()
     setStatus('正在载入实际页面…')
-    async function load() {
-      const url =
-        publicArchiveEndpoint || (projectUrl && projectUrl.replace(/\/$/, '') + '/functions/v1/archive')
-      if (!url) throw new Error('请先连接本站公开目录。')
-      const response = await fetch(url, {
-        cache: 'no-store',
-        credentials: 'omit',
-        referrerPolicy: 'no-referrer',
-        redirect: 'error',
-        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]),
-      })
-      if (!response.ok) throw new Error('读取已发布作品失败，请重试。')
-      const catalogue = publicArchive(await response.json())
+    void fetchPublicSite(controller.signal).then((catalogue) => {
       if (!controller.signal.aborted) setArchive(catalogue)
-    }
-    void load().catch((e) => {
+    }).catch((e) => {
       if (!controller.signal.aborted) setStatus(errorText(e))
     })
     return () => controller.abort()

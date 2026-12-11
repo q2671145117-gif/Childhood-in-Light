@@ -1,4 +1,5 @@
 import { PagePrints } from '../components/PagePresentation'
+import { pageColors, readableInk } from '../../supabase/functions/_shared/presentation'
 import { pageSettings,siteAppearance } from '../data'
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react'
@@ -176,10 +177,12 @@ function ArchiveScene({
   className,
   children: contents,
   sceneKey,
+  style,
 }: {
   className: string
   children: ReactNode
   sceneKey?: string
+  style?: CSSProperties
 }) {
   const ref = useRef<HTMLDivElement>(null)
   useScrollScene(
@@ -243,7 +246,7 @@ function ArchiveScene({
     [className, sceneKey],
   )
   return (
-    <div ref={ref} className={'memory-page ' + className}>
+    <div ref={ref} className={'memory-page ' + className} data-custom-palette={!!style || undefined} style={style}>
       {contents}
     </div>
   )
@@ -371,6 +374,12 @@ export function AlbumsPage() {
   const dates = useMemo(() => prepRows(filters.source), [albums, photos, filters.source])
   const availableYears = Array.from(new Set(albums.map(album => album.date.slice(0, 4))))
   const config=pageSettings.albums
+  const tones = pageColors(config, siteAppearance)
+  const style = (tones.background || tones.ink) ? {
+    '--index-background': tones.background,
+    '--index-ink': readableInk(tones.background ?? '#17282c', tones.ink ?? '#f7f4eb'),
+    '--index-color-scheme': tones.background && readableInk(tones.background, '#ffffff') !== '#ffffff' ? 'light' : 'dark',
+  } as CSSProperties : undefined
   const defaultMode=config?.mode || (siteAppearance.mode==='grid'?'covers':siteAppearance.mode==='list'?'calendar':'timeline')
   const mode = ['calendar','covers','timeline'].includes(params.get('view') ?? '') ? params.get('view')! : defaultMode
   const requestedMonth = params.get('month') ?? ''
@@ -410,9 +419,9 @@ export function AlbumsPage() {
   }
   return (
     <ArchiveScene className={'memory-index' + (mode !== 'timeline' ? ' memory-index-fast' : '')}
-      sceneKey={mode + String(Boolean(current?.cover))}>
+      sceneKey={mode + String(Boolean(current?.cover))} style={style}>
       {mode === 'timeline' ? <section className="memory-projector" data-memory-opening aria-label="日期相册预览">
-        <Atmosphere className="archive-mood" mood={config?.ambient?{...dateMood,background:config.ambient}:dateMood}/>
+        <Atmosphere className="archive-mood" mood={tones.background ? { ...dateMood, background: tones.background } : dateMood}/>
         <Air photo={projected} before={leaving} />
         <div className="archive-frame memory-projector-inner">
           <h1>{config?.title || '时光相册'}</h1>
@@ -458,7 +467,7 @@ export function AlbumsPage() {
           )}
         </div>
       </section> : <div className="archive-frame archive-index-intro"><h1>{config?.title || '时光相册'}</h1></div>}
-      <div className="archive-frame memory-calendar" id="memory-calendar" style={config?.ambient?{borderTopColor:config.ambient}:undefined}>
+      <div className="archive-frame memory-calendar" id="memory-calendar" style={tones.background ? { borderTopColor: tones.background } : undefined}>
         {config?.intro && <p className="page-introduction">{config.intro}</p>}<PagePrints page="albums"/>
         <div className="memory-calendar-tools">
           <ModeSwitch label="相册浏览方式" mode={mode} choices={albumViews} choose={next => {
@@ -701,6 +710,11 @@ export function GrowthPage() {
   const { params, change } = useArchiveQuery()
   const state = useArchiveLinkState()
   const config=pageSettings.growth
+  const tones = pageColors(config, siteAppearance)
+  const style = (tones.background || tones.ink) ? {
+    '--index-background': tones.background,
+    '--index-ink': readableInk(tones.background ?? '#f7f0e3', tones.ink ?? '#213336'),
+  } as CSSProperties : undefined
   const defaultMode=config?.mode || (siteAppearance.mode==='depth'?'spreads':siteAppearance.mode==='list'?'list':'covers')
   const mode = ['covers','list','spreads'].includes(params.get('view') ?? '') ? params.get('view')! : defaultMode
   const sort = params.get('sort') === 'name' ? 'name' : 'updated'
@@ -715,8 +729,8 @@ export function GrowthPage() {
   const current = filtered.slice((page - 1) * childPageSize, page * childPageSize)
   const first = children[0]
   return (
-    <ArchiveScene className="growing-index" sceneKey={mode + '-' + current.map(child => child.id).join('/')}>
-      <div className="growing-portal" data-memory-opening style={config?.ambient?{backgroundColor:config.ambient}:undefined}>
+    <ArchiveScene className="growing-index" sceneKey={mode + '-' + current.map(child => child.id).join('/')} style={style}>
+      <div className="growing-portal" data-memory-opening>
         <Air photo={first ? portraitFor(first, photosForChild(first.id)) : undefined}/>
         <div className="archive-frame"><h1>{config?.title || '成长小册'}</h1><a className="growing-portal-link" href="#growth-index">选择孩子的手记 <ArrowDown aria-hidden="true" size={15}/></a></div>
       </div>

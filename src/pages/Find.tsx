@@ -1,6 +1,7 @@
 import {PagePrints} from '../components/PagePresentation'
-import {pageSettings} from '../data'
-import { useDeferredValue, useMemo, type FormEvent } from 'react'
+import {pageSettings, siteAppearance} from '../data'
+import { useDeferredValue, useMemo, type CSSProperties, type FormEvent } from 'react'
+import { pageColors, readableInk, type PageSettings } from '../../supabase/functions/_shared/presentation'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowUpRight, ChevronLeft, ChevronRight, Search, X } from 'lucide-react'
 import { albums, archiveAlbumPath, archiveChildPath, children, getAlbum, getChild, getPhoto, photographerName, photos, photosForAlbum, publicArchiveEndpoint, publicPhotoPath, type Photo } from '../data'
@@ -13,6 +14,16 @@ const limit = 12
 const publicationDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' })
 const byPublication = (a: { publishedAt?: string }, b: { publishedAt?: string }) => Date.parse(b.publishedAt ?? '') - Date.parse(a.publishedAt ?? '')
 const timestampLabel = (value: string) => publicationDate.format(new Date(value))
+
+function lookupStyle(config?: PageSettings) {
+  const { background, ink } = pageColors(config, siteAppearance)
+  if (!background && !ink) return
+  return {
+    '--lookup-background': background,
+    '--lookup-ink': readableInk(background ?? '#1a211d', ink ?? '#f4efe4'),
+    '--lookup-color-scheme': background && readableInk(background, '#ffffff') !== '#ffffff' ? 'light' : 'dark',
+  } as CSSProperties
+}
 
 function Highlight({ text, tokens }: { text: string; tokens: string[] }) {
   if (!tokens.length) return text
@@ -107,7 +118,8 @@ export function SearchPage() {
     setParams(next, { replace: true, preventScrollReset: true })
   }
   function submit(event: FormEvent<HTMLFormElement>) { event.preventDefault() }
-  return <section className="lookup-room"><div className="page-wrap lookup-inner">
+  const style = lookupStyle()
+  return <section className="lookup-room" data-custom-palette={!!style || undefined} style={style}><div className="page-wrap lookup-inner">
     <header><h1>搜索</h1><p>按作品、活动、拍摄日期或已公开的昵称查找。</p></header>
     <form className="find-form" role="search" onSubmit={submit}>
       <div className="find-field"><Search size={21} aria-hidden="true"/><input type="search" aria-label="搜索关键词" placeholder="例如：纸船、2025-06、小满" maxLength={100} value={query} onChange={event => update('q', event.target.value)}/>
@@ -125,9 +137,10 @@ export function UpdatesPage() {
   const recentPhotos = useMemo(() => photos.filter(photo => photo.publishedAt && Number.isFinite(Date.parse(photo.publishedAt))).sort(byPublication), [photos])
   const recentAlbums = useMemo(() => albums.filter(album => album.publishedAt && Number.isFinite(Date.parse(album.publishedAt))).sort(byPublication), [albums])
   const config=pageSettings.updates
+  const style = lookupStyle(config)
   const albumPage = page('albums', recentAlbums.length)
   const photoPage = page('photos', recentPhotos.length)
-  return <section className="lookup-room" style={config?.ambient?{background:config.ambient}:undefined}><div className="page-wrap lookup-inner">
+  return <section className="lookup-room" data-custom-palette={!!style || undefined} style={style}><div className="page-wrap lookup-inner">
     <header><h1>{config?.title || '最近更新'}</h1><p>{config?.intro || '按发布时间排列。补传的照片仍收录在原拍摄日。'}{!publicArchiveEndpoint && '此处为虚构的发布记录。'}</p></header><PagePrints page="updates"/>
     <div className="updates-layout">
       <section className="find-group" aria-labelledby="updates-albums"><header><h2 id="updates-albums">新发布的相册</h2><Link to="/albums?view=calendar">查看日历 <ArrowUpRight size={15}/></Link></header>
@@ -152,9 +165,10 @@ export function PublicPhotoPage() {
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const photo = getPhoto(params.get('id') ?? '')
+  const style = lookupStyle()
   // Standalone links disclose only records returned by the current public catalog.
-  if (!photo) return <section className="lookup-room"><div className="page-wrap lookup-inner"><h1>这张照片不可访问</h1><p className="find-message"><Link to="/search">返回公开档案搜索</Link></p></div></section>
-  return <section className="lookup-room"><div className="page-wrap lookup-inner"><h1>{photo.title}</h1>
+  if (!photo) return <section className="lookup-room" data-custom-palette={!!style || undefined} style={style}><div className="page-wrap lookup-inner"><h1>这张照片不可访问</h1><p className="find-message"><Link to="/search">返回公开档案搜索</Link></p></div></section>
+  return <section className="lookup-room" data-custom-palette={!!style || undefined} style={style}><div className="page-wrap lookup-inner"><h1>{photo.title}</h1>
     <Link to={archiveAlbumPath(photo.albumId)}>打开拍摄日相册 <ArrowUpRight size={16}/></Link>
     <PhotoViewer photos={[photo]} initialId={photo.id} onClose={() => {
       if (history.state?.idx > 0) navigate(-1)

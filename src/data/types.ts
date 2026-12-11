@@ -87,6 +87,7 @@ export interface ArchiveData {
   presentationVersion?: number
   siteAppearance?: import('../../supabase/functions/_shared/presentation.ts').SiteAppearance
   pageSettings?: import('../../supabase/functions/_shared/presentation.ts').PageSettingsMap
+  homeStyle?: import('./chapters.ts').HomeStyleConfig
   chapters?: HomeChapter[]
   homePhotos?: HomePhoto[]
   futurePhotoId?: string

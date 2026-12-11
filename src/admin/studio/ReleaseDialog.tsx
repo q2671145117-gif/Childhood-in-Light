@@ -15,12 +15,14 @@ import {
   releasePhotos,
   type ChapterWrite,
   type Choice,
+  type HomeStyleWrite,
   type ReleasePhoto,
   type ReleasePlan,
 } from './release'
 
 type Props = {
   chapters: ChapterWrite[]
+  style?: HomeStyleWrite
   working: CmsItem[]
   archive: ArchiveData
   live: ArchiveData | null
@@ -33,6 +35,7 @@ type Props = {
 
 export default function ReleaseDialog({
   chapters,
+  style,
   working,
   archive,
   live,
@@ -54,7 +57,7 @@ export default function ReleaseDialog({
     const load = async () => {
       try {
         const response = await client
-          .rpc('cms_plan_home_release', { p_items: chapters })
+          .rpc('cms_plan_home_release', { p_items: style ? [...chapters, style] : chapters })
           .abortSignal(abort.signal)
         if (response.error) throw response.error
         const value = response.data as ReleasePlan
@@ -67,7 +70,7 @@ export default function ReleaseDialog({
     }
     void load()
     return () => abort.abort()
-  }, [chapters])
+  }, [chapters, style])
   const photos = useMemo(
     () => new Map(working.filter((row) => row.kind === 'photo').map((row) => [row.id, row])),
     [working],
@@ -190,6 +193,11 @@ export default function ReleaseDialog({
         <section aria-labelledby="home-release-chapters">
           <h3 id="home-release-chapters">本次发布</h3>
           <ul className="studio-release-chapters">
+            {style && (
+              <li>
+                首页全局样式 <small>六个章节统一更新</small>
+              </li>
+            )}
             {changeList.map(({ id, message }) => (
               <li key={id}>
                 {chapterNames[id]}

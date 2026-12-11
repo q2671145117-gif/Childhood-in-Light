@@ -91,7 +91,8 @@ export function createAtmosphereRenderer(host: HTMLElement, onContextLoss: () =>
       const radius = response.baseBlobRadius + depth * response.depthToRadiusAmount
       uniforms.uBlobRadius.value = radius
       uniforms.uBlobRadiusSecondary.value = radius * response.secondaryBlobRadiusRatio
-      uniforms.uBlobStrength.value = response.baseBlobStrength + velocity * response.velocityToStrengthAmount
+      const intensity = MathUtils.lerp(from.intensity ?? 1, to.intensity ?? 1, blend)
+      uniforms.uBlobStrength.value = (response.baseBlobStrength + velocity * response.velocityToStrengthAmount) * intensity
       uniforms.uTime.value = time
       uniforms.uVelocityIntensity.value = velocity
       applyMood(from, to, blend)

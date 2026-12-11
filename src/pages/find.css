@@ -37,6 +37,14 @@
 .update-albums {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(14px,3vw,30px)}
 .update-albums a {display:block;padding:16px 0}
 .update-albums h3 {display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:12px;font-size:clamp(16px,2.2vw,20px);line-height:1.4}
+.lookup-room[data-custom-palette] {background:var(--lookup-background,#1a211d);color:var(--lookup-ink)}
+.lookup-room[data-custom-palette] :is(.lookup-inner > header p,.find-message,.find-field > svg,.find-result > svg,
+  .update-albums h3 svg,.find-dates label,.find-message a,.lookup-inner > a,.find-summary,.find-group > header :is(a,span),.find-meta,.find-pages) {color:var(--lookup-ink)}
+.lookup-room[data-custom-palette] :is(.find-field,.find-dates input) {
+  color:var(--lookup-ink);background:var(--lookup-background,#1a211d);color-scheme:var(--lookup-color-scheme);
+}
+.lookup-room[data-custom-palette] .find-field input::placeholder {color:inherit;opacity:.8}
+.lookup-room[data-custom-palette] :is(.find-result:hover,.update-albums a:hover) {background:color-mix(in srgb,currentColor 6%,transparent)}
 @media(max-width:940px) {
   .find-results {grid-template-columns:repeat(2,minmax(0,1fr))}
 }

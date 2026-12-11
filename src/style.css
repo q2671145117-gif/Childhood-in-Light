@@ -134,7 +134,23 @@ h1,h2,h3,p,figure {margin:0}
 .curated-prints span{font-size:14px}
 .archive-frame>.page-introduction{margin:12px 0;max-width:48em}
 @media(max-width:940px){.masthead .custom-nav>:not(.masthead-search):not(.directory-toggle){display:none}.masthead .custom-nav .masthead-search span{display:none}.masthead .custom-nav{flex-wrap:nowrap}}
-:root:is([data-config-bg],[data-config-ink]) .site-footer,:root:is([data-config-bg],[data-config-ink]) .home-main+.site-footer{background:var(--paper)}
-:root[data-config-ink] .site-footer,:root[data-config-ink] .site-footer :is(span,button){color:var(--ink)}
-:root[data-config-bg] .memory-page:not(.memory-index):not(.growing-journal),:root[data-config-bg] .exhibit-young{--mem-light:var(--paper);--room:var(--paper)}
-:root[data-config-ink] .memory-page:not(.memory-index):not(.growing-journal),:root[data-config-ink] .exhibit-young{--mem-ink:var(--ink);--text:var(--ink)}
+:root[data-config-nav] .masthead {color:var(--nav-ink);isolation:isolate}
+:root[data-config-nav] .masthead::before {
+  content:"";position:absolute;inset:-5px -10px;z-index:-1;border-radius:5px;background:var(--nav-paper);
+  pointer-events:none;
+}
+:root[data-config-nav] .masthead :is(.brand,.directory-toggle,.quick-navigation,.masthead-tools) {
+  background:transparent;color:var(--nav-ink);text-shadow:none;
+}
+:root[data-config-nav] .masthead :is(.quick-navigation,.masthead-tools) [aria-current] {color:inherit}
+:root[data-config-nav] :is(.site-directory,.quick-room-links) {background:var(--nav-paper);color:var(--nav-ink)}
+:root[data-config-nav] :is(#main-nav a,.directory-tools a,.directory-print figcaption) {color:inherit}
+:root[data-config-nav] #main-nav a {border-color:color-mix(in srgb,currentColor 28%,transparent)}
+:root[data-config-footer] .site-footer {background:var(--footer-paper);color:var(--footer-ink)}
+:root[data-config-footer] .site-footer :is(span,button) {color:inherit}
+:root[data-centered-footer] .site-footer {justify-content:center;flex-wrap:wrap;text-align:center}
+:root[data-centered-footer] .site-footer>span {max-inline-size:42ch}
+:root[data-config-bg] .memory-page:not(.memory-index):not(.growing-journal) {--mem-light:var(--paper)}
+:root[data-config-ink] .memory-page:not(.memory-index):not(.growing-journal) {
+  --mem-ink:var(--ink);--mem-soft:var(--ink);--mem-line:color-mix(in srgb,var(--ink) 26%,transparent);
+}

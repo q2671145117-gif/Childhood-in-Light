@@ -1,6 +1,6 @@
 import * as catalog from '../data/index.ts'
 import { mockArchive } from '../data/mock.ts'
-import type { ChapterId, HomeChapter } from '../data/chapters.ts'
+import type { ChapterEnvironment, ChapterId, HomeChapter, HomeStyleConfig, Mood } from '../data/chapters.ts'
 import { archiveAlbumPath, archiveChildPath, type createArchive, type Photo } from '../data/index.ts'
 
 const light = (background: string, blob1: string, blob2: string) => ({ background, blob1, blob2 })
@@ -16,6 +16,29 @@ export const chapterMoods = {
   memories: archiveMoods.album,
   'growth-moments': archiveMoods.growth,
   future: light('#395365','#adbdcb','#9b87a2'),
+}
+
+export const defaultHomeEnvironment = {
+  warmth: 0, brightness: 1, grain: .065 / .18, blur: 0, intensity: 1,
+}
+
+function visualStyle(defaultMood: Mood, chapter: HomeChapter | undefined, id: ChapterId, siteBackground: string | undefined, style: HomeStyleConfig | undefined) {
+  const setting = style?.overrides?.[id]
+  const local = setting ? (setting.useOwnStyle ? setting : undefined) : chapter?.useOwnStyle ? chapter : undefined
+  const mood = { ...defaultMood, ...(siteBackground && {background:siteBackground}), ...style?.mood, ...local?.mood }
+  const environment = { ...style?.environment, ...local?.environment }
+  const authoredStyle = Boolean(siteBackground || style?.mood || local?.mood || Object.keys(environment).length)
+  return { mood, environment, authoredStyle }
+}
+
+export function blendHomeEnvironment(from: ChapterEnvironment, to: ChapterEnvironment, blend: number, closingGlow: number) {
+  const mix = (start: number, end: number) => start + (end - start) * blend
+  const numeric = (key:'brightness'|'grain'|'blur'|'intensity') =>
+    mix(from[key] ?? defaultHomeEnvironment[key], to[key] ?? defaultHomeEnvironment[key])
+  return {
+    warmth: mix(from.warmth ?? closingGlow,to.warmth ?? closingGlow),
+    brightness:numeric('brightness'),grain:numeric('grain'),blur:numeric('blur'),intensity:numeric('intensity'),
+  }
 }
 
 export interface Beat {
@@ -35,6 +58,8 @@ export interface Beat {
   href: string
   action: string
   mood: ReturnType<typeof light>
+  environment?: ChapterEnvironment
+  authoredStyle?: boolean
   print: readonly [number, number]
   echoAt: readonly [number, number]
   composition: 'left' | 'right' | 'low' | 'sky'
@@ -81,11 +106,12 @@ export function buildJourney(source?: ReturnType<typeof createArchive>): readonl
     const config = archive.chapters.find(chapter => chapter.id === beat.id)
     const page = beat.id === 'future' ? archive.pageSettings?.future : undefined
     const photo = (id?:string) => id ? archive.getHomePhoto(id) : undefined
-    return {...beat, config, image:photo(config?.imageId ?? page?.coverId) ?? beat.image,
+    return {...beat, ...visualStyle(beat.mood,config,beat.id,archive.siteAppearance.background,archive.homeStyle),
+      config, image:photo(config?.imageId ?? page?.coverId) ?? beat.image,
       echo:photo(config?.echoId ?? page?.featuredIds?.[0]) ?? beat.echo, foreground:photo(config?.foregroundId) ?? beat.foreground,
       background:photo(config?.backgroundId), title:config?.title ?? page?.title ?? beat.title, line:config?.line ?? page?.intro ?? beat.line,
       caption:config?.caption, echoCaption:config?.echoCaption, foregroundCaption:config?.foregroundCaption,
-      mood:config?.mood ?? (page?.ambient ? {...beat.mood,background:page.ambient} : beat.mood), href:config?.href ?? beat.href,
+      href:config?.href ?? beat.href,
       action:config?.action ?? beat.action, customAction:Boolean(config?.href || config?.action)}
   })
 }

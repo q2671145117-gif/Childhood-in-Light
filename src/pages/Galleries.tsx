@@ -1,4 +1,5 @@
 import { PagePrints } from '../components/PagePresentation'
+import { pageColors, readableInk } from '../../supabase/functions/_shared/presentation'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, Focus, Layers3, LayoutGrid, List, Maximize2, SlidersHorizontal, X } from 'lucide-react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
@@ -309,7 +310,12 @@ function Exhibition({ young = false }: { young?: boolean }) {
     index.current?.focus({ preventScroll: true })
   }, [page])
 
-  const field = useMemo(()=>({...galleryOptics.roomColors[kind],...(config?.ambient && {background:config.ambient})}),[kind,config?.ambient])
+  const tones = pageColors(config, siteAppearance)
+  const field = useMemo(() => ({ ...galleryOptics.roomColors[kind],
+    ...(tones.background && { background: tones.background }),
+  }), [kind, tones.background])
+  const configured = !!(tones.background || tones.ink)
+  const ink = readableInk(tones.background ?? (young ? '#eee9d5' : '#192d2b'), tones.ink ?? (young ? '#1b3830' : '#f9f1d7'))
   const hanging = current.map(photo => photo.id).join('/')
   const moods = useMemo(() => hanging.split('/').slice(0, 12).map(id => {
     const colors = galleryOptics.galleryColors[id]
@@ -345,8 +351,10 @@ function Exhibition({ young = false }: { young?: boolean }) {
     if (young) photography.to('.exhibit-lens-carriage', { xPercent: compact ? 7 : 18, yPercent: 14, scale: .82 }, .06)
     if (soft) photography.to(soft, { opacity: .61 }, .13)
   }, [cover?.id, young, economy])
-  return <article ref={room} className={`exhibit ${young ? 'exhibit-young' : 'exhibit-teacher'}`} data-mode={layout} style={{
-    ...(config?.ambient && {'--room':config.ambient}),
+  return <article ref={room} className={`exhibit ${young ? 'exhibit-young' : 'exhibit-teacher'}`} data-mode={layout} data-custom-palette={configured || undefined} style={{
+    ...(tones.background && { '--room': tones.background }),
+    ...(configured && { '--text': ink, '--caption': ink, '--signal': ink, '--trim': 'color-mix(in srgb, currentColor 32%, transparent)' }),
+    ...(tones.background && { '--exhibit-color-scheme': readableInk(tones.background, '#ffffff') === '#ffffff' ? 'dark' : 'light' }),
     '--exhibit-light': ambient ? `url("${ambient}")` : 'none',
   } as CSSProperties}>
     {depth && !economy && <Atmosphere mood={field} moods={moods} progress={footsteps} className="exhibit-atmosphere"/>}

@@ -861,3 +861,31 @@
 .studio-release-chapters small {
   color: #526259;
 }
+
+.studio-viewbar button[aria-pressed='true'] {
+  color: #234837;
+  background: #e5efe5;
+  border-color: #adc2b0;
+}
+.studio-home-style .studio-inspector-head button {
+  align-self: center;
+  padding-inline: 6px;
+  font-size: 12px;
+}
+.studio-style-sync,
+.studio-style-chapter {
+  display: grid;
+  gap: 9px;
+  border-top: 1px solid var(--studio-line);
+  padding-top: 11px;
+}
+.studio-style-chapter h4,
+.studio-style-sync p,
+.studio-home-style > p {
+  margin: 0;
+}
+.studio-style-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

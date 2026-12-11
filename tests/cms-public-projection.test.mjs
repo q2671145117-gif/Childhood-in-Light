@@ -19,6 +19,33 @@ const photo = row('photo', 'p', { takenAt: day, albumId: day, width: 480, height
   src: 'https://example.invalid/private-url', variantWidths: {thumb: 300, medium: 480, display: 480} }, {media_key: key})
 const album = row('album', day, { date: day, coverId: 'private-id', notes: 'private-notes' })
 
+test('首页样式仅从已发布设置导出，过滤未知章节与任意样式', () => {
+  const settings = row('settings', 'home-style', {
+    mood: { background: '#182A30', blob1: 'url(private-image)', private: '#212121' },
+    environment: { intensity: 5, brightness: .7, grain: -1, private: .5 },
+    overrides: {
+      opening: { useOwnStyle: true, mood: { blob2: '#baaa86' }, title: 'private-title' },
+      memories: { useOwnStyle: false, environment: { intensity: .4 } },
+      future: { useOwnStyle: 'true', mood: { background: '#123456' } },
+      'private-chapter': { useOwnStyle: true, mood: { background: '#fefefe' } },
+    },
+  })
+  const publicStyle = {
+    mood: { background: '#182a30' },
+    environment: { intensity: 1.5, brightness: .7, grain: 0 },
+    overrides: {
+      opening: { useOwnStyle: true, mood: { blob2: '#baaa86' } },
+      memories: { useOwnStyle: false, environment: { intensity: .4 } },
+    },
+  }
+  const catalog = projectCatalog([settings], base, later)
+  assert.deepEqual(catalog.homeStyle, publicStyle)
+  assert.deepEqual(publicArchive(catalog, later).homeStyle, publicStyle)
+  assert.doesNotMatch(JSON.stringify(catalog), /private-/)
+  assert.equal(projectCatalog([{ ...settings, data: { ...settings.data, visibility: 'private' } }], base, later).homeStyle, undefined)
+  assert.equal(projectCatalog([{ ...settings, published_at: '2099-01-01' }], base, later).homeStyle, undefined)
+})
+
 test('公开快照只序列化授权关联、显式公开的成长手记及有效媒体', () => {
   const child = row('child','c',{searchable: true, name: '示例', coverId: 'p', entries: [
     {date:day,text:'公开手记',visibility:'public'}, {date:day,text:'private-note',visibility:'private'},

@@ -1,10 +1,12 @@
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { ArrowDown, ArrowUpRight, ChevronLeft, ChevronRight, ChevronUp, Expand } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { albums, children, chapters, homePhotos, siteAppearance, pageSettings, photographerName, photos, type Photo } from '../data'
+import { readableInk } from '../../supabase/functions/_shared/presentation'
+import { albums, children, chapters, homePhotos, homeStyle, siteAppearance, pageSettings, photographerName, photos, type Photo } from '../data'
 import { Atmosphere } from '../components/Atmosphere'
 import { openPhotoViewer, PhotoViewer, useRestorePhotoViewer } from '../components/PhotoGallery'
-import { buildJourney, type Beat } from '../motion/journey'
+import { blendHomeEnvironment, buildJourney, defaultHomeEnvironment, type Beat } from '../motion/journey'
+import { moodBlend } from '../motion/atmosphere/mood'
 import type { CurationDevice, LayerKey } from '../data/chapters'
 import { layerStyle, textProps, useCurationDevice, imageCaption } from '../motion/curationPresentation'
 import { lensProfiles, optics, smooth } from '../motion/spatialField'
@@ -28,17 +30,49 @@ function AtmospherePhoto({ photo, className }: { photo: Photo; className: string
   return photo.focusSrc && <img className={className} src={photo.focusSrc} alt="" aria-hidden="true" width={photo.width} height={photo.height}/>
 }
 
-function environmentStyle(step:Beat,device:CurationDevice):CSSProperties {
-  const env = step.config?.environment
+function backgroundLayerStyle(step:Beat,device:CurationDevice):CSSProperties {
   const layer = layerStyle(step.config,'background',device)
   return {
-    '--curation-warmth':env?.warmth, '--curation-grain':env?.grain === undefined ? undefined : env.grain * .18,
-    '--curation-brightness':env?.brightness, '--curation-air-blur':env?.blur === undefined ? undefined : env.blur * 10 + 'px',
     '--backdrop-visibility':step.background ? undefined : layer.hidden ? 0 : layer.opacity,
     '--backdrop-filter':!step.background && layer.blur ? `blur(${layer.blur*10}px)` : undefined,
     '--backdrop-transform':!step.background && Object.keys(layer).length
       ? `translate(${layer.x ?? 0}vw,${layer.y ?? 0}vh) rotate(${layer.rotation ?? 0}deg) scale(${(layer.scale ?? 1)*(layer.zoom ?? 1)*(1+.2*(layer.depth ?? 0))})` : undefined,
     '--backdrop-origin':!step.background && (layer.focusX !== undefined || layer.focusY !== undefined) ? `${layer.focusX ?? 50}% ${layer.focusY ?? 50}%` : undefined,
+  } as CSSProperties
+}
+
+function composeAirStyle(steps:readonly Beat[], position:number) {
+  const {index,next,blend} = moodBlend(position,steps.length)
+  const openingGlow = 1-smooth(0,.86,position*(steps.length-1))
+  return blendHomeEnvironment(steps[index].environment ?? {},steps[next].environment ?? {},blend,openingGlow)
+}
+
+function applyAirStyle(scope:HTMLElement, steps:readonly Beat[], position:number) {
+  const environment = composeAirStyle(steps,position)
+  const properties = {
+    '--curation-warmth':environment.warmth.toFixed(3),
+    '--curation-grain':(environment.grain*.18).toFixed(4),
+    '--curation-brightness':environment.brightness.toFixed(3),
+    '--curation-air-blur':(environment.blur*10).toFixed(2)+'px',
+    '--curation-intensity':environment.intensity.toFixed(3),
+  }
+  for (const [key,value] of Object.entries(properties)) {
+    if (scope.style.getPropertyValue(key) !== value) scope.style.setProperty(key,value)
+  }
+}
+
+function staticAirStyle(step: Beat, isOpening: boolean): CSSProperties {
+  const environment = { ...defaultHomeEnvironment, warmth: isOpening ? 1 : 0, ...step.environment }
+  const defaultInk = '#fff7e9'
+  const ink = readableInk(step.mood.background, siteAppearance.ink ?? defaultInk)
+  return {
+    '--stop-color': step.mood.background, '--stop-light': step.mood.blob1, '--stop-cool': step.mood.blob2,
+    '--stop-ink': step.authoredStyle && ink !== defaultInk ? ink : undefined,
+    '--curation-warmth': environment.warmth,
+    '--curation-grain': environment.grain * .18,
+    '--curation-brightness': environment.brightness,
+    '--curation-air-blur': environment.blur * 10 + 'px',
+    '--curation-intensity': environment.intensity,
   } as CSSProperties
 }
 
@@ -109,7 +143,7 @@ export function HomePage() {
     if (previous.current?.signature === signature) return previous.current.beats
     previous.current = {signature,beats:value}
     return value
-  }, [photos, homePhotos, albums, children, chapters, pageSettings])
+  }, [photos, homePhotos, albums, children, chapters, pageSettings, homeStyle, siteAppearance.background])
   if (!beats.length) return <section className="page-wrap missing"><h1>童年有光</h1><p>影展作品将陆续开放。</p><Link to="/updates">查看最近更新</Link></section>
   return <HomeJourney beats={beats}/>
 }
@@ -126,8 +160,14 @@ function HomeJourney({ beats }: { beats: readonly Beat[] }) {
       })
     })).values()], [beats,device])
   // Pose/typography edits must not restart the shared GPU atmosphere.
-  const palette = beats.map(({mood}) => [mood.background,mood.blob1,mood.blob2].join(',')).join('|')
-  const moods = useMemo(() => beats.map(beat => beat.mood), [palette])
+  const palette = beats.map(({mood,environment}) => [mood.background,mood.blob1,mood.blob2,environment?.intensity].join(',')).join('|')
+  const moods = useMemo(() => beats.map(beat => ({...beat.mood,intensity:beat.environment?.intensity})), [palette])
+  // The motion effects reuse their current camera on style-only edits.
+  const poseKey = JSON.stringify(beats, (key,value) =>
+    ['mood','environment','authoredStyle','useOwnStyle'].includes(key) ? undefined : value)
+  const cameraBeats = useMemo(() => beats, [poseKey])
+  const currentLooks = useRef(beats)
+  currentLooks.current = beats
   const first = beats[0]
   const separateForeground = first.foreground && (first.foreground.id !== beats[1].image.id || first.foregroundCaption || first.config?.layers?.foreground || beats[1].config?.layers?.main) ? first.foreground : undefined
   const journey = useRef<HTMLElement>(null)
@@ -143,6 +183,9 @@ function HomeJourney({ beats }: { beats: readonly Beat[] }) {
   })
   useCinematicOpening(journey)
   const beat = beats[active]
+  useLayoutEffect(() => {
+    if (journey.current) applyAirStyle(journey.current,beats,progress.current)
+  }, [beats])
   // Constrain manual offsets against the actual line breaks, safe header and chapter navigation.
   useLayoutEffect(() => {
     const block = heading.current
@@ -201,6 +244,7 @@ function HomeJourney({ beats }: { beats: readonly Beat[] }) {
       const opening = 1 - smooth(0, .86, time)
       air?.style.setProperty('--opening-light', opening.toFixed(3))
       progress.current = time / (beats.length - 1)
+      applyAirStyle(scope,currentLooks.current,progress.current)
       scope.dataset.camera = time.toFixed(2)
       const next = Math.min(beats.length - 1, Math.max(0, Math.floor(time + .44)))
       if (next !== activeBeat) {
@@ -369,9 +413,10 @@ function HomeJourney({ beats }: { beats: readonly Beat[] }) {
         soft?.style.removeProperty('opacity')
       }
     }
-  }, [beats,device,motion])
+  }, [cameraBeats,device,motion])
 
-  return <section className="depth-journey" ref={journey} aria-label="童年记忆空间" data-active-beat={beat.id} data-composition={beat.composition} style={environmentStyle(beat,device)}>
+  return <section className="depth-journey" ref={journey} aria-label="童年记忆空间" data-active-beat={beat.id} data-composition={beat.composition}
+    style={{...backgroundLayerStyle(beat,device),'--home-base':first.authoredStyle ? first.mood.background : undefined} as CSSProperties}>
     <h1 className="sr-only">童年有光</h1>
     <div className="depth-stage">
       <div className="depth-air-entrance" data-curation-chapter={beat.id} data-curation-layer="background"><Atmosphere mood={moods[0]} moods={moods} progress={progress} className="journey-atmosphere"/>
@@ -432,7 +477,8 @@ function HomeJourney({ beats }: { beats: readonly Beat[] }) {
     </div>
     <div className="depth-path">
       {beats.map((step, index) => <section className="depth-stop" key={step.id} id={step.id} tabIndex={-1}
-        aria-label={step.label} style={{ ...environmentStyle(step,device), '--stop-color': step.mood.background, '--stop-light': step.mood.blob1 } as CSSProperties}>
+        aria-label={step.label} data-authored-style={step.authoredStyle || undefined}
+        style={staticAirStyle(step,index === 0)}>
         <article>
           <header><p {...textProps(step.config,step.id,'subtitle',device)}>{step.config?.subtitle ?? (index === 0 ? '摄影与成长' : step.label)}</p><h2 {...textProps(step.config,step.id,'title',device)}>{step.title}</h2></header>
           <figure hidden={layerStyle(step.config,'main',device).hidden || layerStyle(step.config,'main',device).opacity === 0} style={staticFraming(step,device)} data-curation-chapter={step.id} data-curation-layer="main"><button type="button" aria-label={'放大查看《' + step.image.title + '》'}

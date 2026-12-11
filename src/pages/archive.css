@@ -276,6 +276,23 @@
   background:#fff2;color:inherit;font:inherit;
 }
 .memory-index .archive-selects select,.archive-find-day input {background:#17282c;color:#f7f4eb;color-scheme:dark}
+.memory-index[data-custom-palette],.growing-index[data-custom-palette] {
+  background:var(--index-background, var(--mem-light));color:var(--index-ink,var(--mem-ink));
+  --mem-soft:var(--index-ink);--mem-line:color-mix(in srgb,var(--index-ink) 30%,transparent);
+  --calendar-accent:var(--index-ink);
+}
+.memory-index[data-custom-palette] {--mem-light:#17282c}
+.memory-index[data-custom-palette] .memory-projector {background:var(--index-background,#172c32)}
+.memory-index[data-custom-palette] .memory-projector::before {
+  background:linear-gradient(0deg,var(--index-background,#17282c),transparent 50%),
+    linear-gradient(90deg,var(--index-background,#172c32),transparent 77%);
+}
+.memory-index[data-custom-palette] :is(.archive-selects select,.archive-find-day input) {
+  background:var(--index-background,#17282c);color:inherit;color-scheme:var(--index-color-scheme,dark);
+}
+.memory-index[data-custom-palette] .memory-projector-footer>a {color:inherit}
+.growing-index[data-custom-palette] {--mem-light:#f7f0e3}
+.growing-index[data-custom-palette] .growing-portal::before {background:linear-gradient(0deg,var(--index-background,#f8efdb),transparent)}
 .archive-selects select:disabled {opacity:.55}
 .archive-modes {gap:0 clamp(6px,1vw,14px)}
 .archive-modes button,.archive-clear,.archive-inline {

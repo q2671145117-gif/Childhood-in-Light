@@ -195,6 +195,28 @@
 .site-properties h3 {
   font-size: 14px;
 }
+.site-properties .site-visual-heading {
+  margin-top: 0;
+}
+.site-properties .site-scope-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+}
+.site-scope-link {
+  color: #29504c;
+  width: fit-content;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.site-scope-note {
+  font-size: 12px;
+  color: #536059;
+}
 .site-properties summary {
   cursor: pointer;
   font-weight: 600;
@@ -207,8 +229,7 @@
   padding-top: 12px;
   margin-top: 13px;
 }
-.site-asset > div,
-.site-color {
+.site-asset > div {
   display: flex;
   align-items: center;
   flex-wrap: wrap;

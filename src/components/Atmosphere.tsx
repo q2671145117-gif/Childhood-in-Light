@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties } from 'react'
 import { atmosphereResponse as response, moodBlend, type AtmosphereMood } from '../motion/atmosphere/mood'
 import type { createAtmosphereRenderer } from '../motion/atmosphere/renderer'
 import './atmosphere.css'
@@ -18,6 +18,7 @@ function atmosphereStyle(mood: AtmosphereMood): CSSProperties {
     '--air-base': mood.background,
     '--air-warm': mood.blob1,
     '--air-cool': mood.blob2,
+    '--air-strength':mood.intensity === undefined ? undefined : Math.min(100,mood.intensity*77)+'%',
   } as CSSProperties
 }
 
@@ -25,12 +26,16 @@ export function Atmosphere({ mood, moods, progress, className = '' }: Atmosphere
   const root = useRef<HTMLDivElement>(null)
   const gpu = useRef<HTMLDivElement>(null)
   const colors = useMemo(() => moods?.length ? moods : [mood], [mood, moods])
+  const palette = useRef(colors)
+  palette.current = colors
+  const refresh = useRef<() => void>(undefined)
+  useLayoutEffect(() => refresh.current?.(), [colors])
 
   useEffect(() => {
     const element = root.current
     const host = gpu.current
     if (!element || !host) return
-    const surfaces = Array.from(element.querySelectorAll<HTMLElement>('[data-air-palette]'))
+    let surfaces = Array.from(element.querySelectorAll<HTMLElement>('[data-air-palette]'))
     const nativeMotion = window.matchMedia('(prefers-reduced-motion: reduce), (update: slow), print')
     const desktop = window.matchMedia('(min-width: 850px) and (pointer: fine)')
     const device = navigator as Navigator & {
@@ -69,7 +74,7 @@ export function Atmosphere({ mood, moods, progress, className = '' }: Atmosphere
     }
 
     function currentMood() {
-      return moodBlend(progress?.current ?? 0, colors.length)
+      return moodBlend(progress?.current ?? 0, palette.current.length)
     }
 
     function releaseRenderer() {
@@ -116,7 +121,7 @@ export function Atmosphere({ mood, moods, progress, className = '' }: Atmosphere
         // The upstream fades out the velocity lift at the center of a mood dissolve.
         const center = Math.min(1, Math.max(0, (Math.abs(blend - 0.5) * 2 - 0.35) / 0.65))
         const stability = center * center * (3 - 2 * center)
-        graphics.render(timestamp, colors[index], colors[next], blend, depth, Math.min(1, Math.abs(velocity) / response.velocityMax) * stability)
+        graphics.render(timestamp, palette.current[index], palette.current[next], blend, depth, Math.min(1, Math.abs(velocity) / response.velocityMax) * stability)
       }
       if (advancing) {
         // Sustained slow compositing on an active scroll gets one resolution reduction.
@@ -160,7 +165,7 @@ export function Atmosphere({ mood, moods, progress, className = '' }: Atmosphere
           return
         }
         const { index, next, blend, depth } = currentMood()
-        graphics.render(performance.now(), colors[index], colors[next], blend, depth, 0)
+        graphics.render(performance.now(), palette.current[index], palette.current[next], blend, depth, 0)
         setMode('webgl')
         schedule()
       }).catch(() => {
@@ -226,9 +231,20 @@ export function Atmosphere({ mood, moods, progress, className = '' }: Atmosphere
     device.connection?.addEventListener('change', syncMode)
     document.addEventListener('visibilitychange', visibilityChanged)
     window.addEventListener('scroll', schedule, { passive: true })
+    refresh.current = () => {
+      surfaces = Array.from(element.querySelectorAll<HTMLElement>('[data-air-palette]'))
+      lastPaint = [-1,-1,-1]
+      const {index,next,blend,depth} = currentMood()
+      showFallback(index,next,blend)
+      if (graphics) {
+        graphics.render(performance.now(),palette.current[index],palette.current[next],blend,depth,
+          Math.min(1,Math.abs(velocity)/response.velocityMax))
+      }
+    }
     syncMode()
 
     return () => {
+      refresh.current = undefined
       epoch += 1
       stopIdle()
       window.cancelAnimationFrame(frame)
@@ -244,7 +260,7 @@ export function Atmosphere({ mood, moods, progress, className = '' }: Atmosphere
       showFallback(0, 0, 0)
       setMode('css')
     }
-  }, [colors, progress])
+  }, [progress])
 
   return <div className={`depth-atmosphere ${className}`} ref={root} aria-hidden="true" data-atmosphere="css">
     <div className="depth-atmosphere-palettes">

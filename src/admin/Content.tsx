@@ -29,6 +29,12 @@ const actionLabels = {
   restore: '恢复为草稿',
 }
 type Action = keyof typeof actionLabels
+function isHomeRecord(row: CmsItem) {
+  return row.kind === 'chapter' || (row.kind === 'settings' && row.id === 'home-style')
+}
+function homeRecordRoute(row: CmsItem) {
+  return row.kind === 'chapter' ? 'home?chapter=' + row.id : 'home?style=global'
+}
 function matchesSection(row: CmsItem, section: string) {
   if (row.kind === 'settings' && ['upload', 'upload-presets', 'storage-budget'].includes(row.id))
     return false
@@ -404,8 +410,8 @@ export default function Content({
     }
   }, [requested])
   const chosen = rows.filter((row) => selected.has(keyOf(row)))
-  const chaptersToReview = chosen.filter((row) => row.kind === 'chapter')
-  const otherSelected = chosen.filter((row) => row.kind !== 'chapter')
+  const chaptersToReview = chosen.filter(isHomeRecord)
+  const otherSelected = chosen.filter((row) => !isHomeRecord(row))
   const singlePhoto = photoSection && chosen.length === 1 ? chosen[0] : null
   const hasSinglePhoto = !!singlePhoto
   useEffect(() => {
@@ -499,7 +505,7 @@ export default function Content({
     onDone()
   }
   function edit(row: CmsItem) {
-    if (row.kind === 'chapter') location.hash = 'home?chapter=' + row.id
+    if (isHomeRecord(row)) location.hash = homeRecordRoute(row)
     else if (row.kind === 'settings') location.hash = row.id.startsWith('page-') ? 'pages' : 'settings'
     else if (photoSection && row.kind === 'photo') {
       pick(row, {})
@@ -771,7 +777,7 @@ export default function Content({
                         if (canLeavePhoto()) {
                           location.hash =
                             chaptersToReview.length === 1
-                              ? 'home?chapter=' + chaptersToReview[0].id
+                              ? homeRecordRoute(chaptersToReview[0])
                               : 'home'
                         }
                       }}

@@ -2,6 +2,7 @@ export interface AtmosphereMood {
   background: string
   blob1: string
   blob2: string
+  intensity?: number
 }
 
 export const atmosphereResponse = {

@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildJourney } from '../src/motion/journey.ts'
+import { blendHomeEnvironment, buildJourney } from '../src/motion/journey.ts'
 import { createArchive } from '../src/data/index.ts'
 import { mockArchive } from '../src/data/mock.ts'
 import { publicChapters } from '../src/data/chapters.ts'
+import { moodBlend } from '../src/motion/atmosphere/mood.ts'
 
 const live = (i) => ({
   ...mockArchive.photos[i % mockArchive.photos.length],
@@ -84,4 +85,57 @@ test('桌面和手机策展参数分开校验，丢弃非公开资产与任意�
     title: { desktop: { size: 1.45, hidden: false, font: 'serif' } },
   })
   assert.deepEqual(chapter.environment, { brightness: 0.85, grain: 0 })
+})
+
+test('首页全局配色和环境应用六章，只有明确启用的章节可覆盖单项', () => {
+  const mood = { background: '#202f34', blob1: '#836654', blob2: '#556583' }
+  const environment = { warmth: .2, intensity: .75, brightness: .85, blur: .4, grain: .6 }
+  const chapters = [
+    { id: 'opening', mood: { background: '#303030' }, environment: { intensity: 1.4 } },
+    { id: 'future', useOwnStyle: true, mood: { blob1: '#7e6f97' }, title: '未来的云' },
+  ]
+  const siteAppearance = { background: '#151818' }
+  const homeStyle = { mood, environment }
+  const journey = buildJourney(createArchive({ ...empty, chapters, siteAppearance, homeStyle }))
+  assert.deepEqual(journey.map(beat => beat.mood.background), Array(6).fill(mood.background))
+  assert.deepEqual(journey.map(beat => beat.environment), Array(6).fill(environment))
+  assert.equal(journey[5].mood.blob1, '#7e6f97')
+  assert.equal(journey[0].mood.blob1, mood.blob1)
+
+  const restored = buildJourney(createArchive({ ...empty, chapters, siteAppearance, homeStyle: {
+    mood, environment, overrides: {
+      perspectives: { useOwnStyle: true, mood: { blob2: '#968673' }, environment: { brightness: .9 } },
+      future: { useOwnStyle: false, mood: { blob1: '#7e6f97' } },
+    },
+  } }))
+  assert.equal(restored[1].mood.blob2, '#968673')
+  assert.equal(restored[1].environment.brightness, .9)
+  assert.equal(restored[1].environment.grain, environment.grain)
+  assert.equal(restored[5].mood.blob1, mood.blob1)
+  for (const [i, beat] of restored.entries()) {
+    assert.equal(beat.title, journey[i].title)
+    assert.deepEqual(beat.image, journey[i].image)
+    assert.deepEqual(beat.print, journey[i].print)
+  }
+  const inherited = buildJourney(createArchive({ ...empty, siteAppearance, homeStyle: { mood: { blob1: mood.blob1 } } }))
+  assert.ok(inherited.every(beat => beat.mood.background === siteAppearance.background && beat.mood.blob1 === mood.blob1))
+})
+
+test('环境光沿镜头进度平滑插值，往返采用同一位置的样式', () => {
+  const initial = { intensity: .4, blur: .2, grain: .3, brightness: .8, warmth: .3 }
+  const own = { intensity: 1.2, blur: .6, grain: .7, brightness: 1.2, warmth: .7 }
+  const styles = [initial, own, initial]
+  const at = progress => {
+    const {index, next, blend} = moodBlend(progress, styles.length)
+    return blendHomeEnvironment(styles[index], styles[next], blend, 0)
+  }
+  assert.deepEqual(at(0), initial)
+  assert.deepEqual(at(.5), own)
+  assert.deepEqual(at(1), initial)
+  assert.deepEqual(at(.25), at(.75))
+  assert.equal(at(.25).blur, .4)
+  for (const key of Object.keys(own)) {
+    assert.ok(Math.abs(at(.5001)[key] - own[key]) < .001)
+    assert.ok(Math.abs(at(.4999)[key] - own[key]) < .001)
+  }
 })

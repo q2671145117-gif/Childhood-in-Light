@@ -16,6 +16,7 @@ export const itemTypes: Record<string, string> = {
 }
 
 export function labelOf(item: CmsItem) {
+  if (item.kind === 'settings' && item.id === 'home-style') return '首页全局样式'
   return String(
     item.data.title ||
       item.data.name ||

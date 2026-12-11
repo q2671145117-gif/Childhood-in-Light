@@ -1,4 +1,10 @@
-import { chapterHref, chapterNames, type ChapterId, type HomeChapter } from '../../data/chapters.ts'
+import {
+  chapterHref,
+  chapterNames,
+  type ChapterId,
+  type HomeChapter,
+  type HomeStyleConfig,
+} from '../../data/chapters.ts'
 import type { Album, ArchiveData, Child, Photo } from '../../data/types.ts'
 
 export type ChapterWrite = {
@@ -7,6 +13,13 @@ export type ChapterWrite = {
   data: Omit<HomeChapter, 'id'> & { visibility: 'public' }
   expected_updated_at: string | null
 }
+export type HomeStyleWrite = {
+  kind: 'settings'
+  id: 'home-style'
+  data: HomeStyleConfig & { visibility: 'public' }
+  expected_updated_at: string | null
+}
+export type StudioWrite = ChapterWrite | HomeStyleWrite
 export type Scope = 'home' | 'catalog'
 export type Choice = Scope | 'reuse'
 export type PhotoPlan = {

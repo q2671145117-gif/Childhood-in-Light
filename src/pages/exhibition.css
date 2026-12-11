@@ -91,6 +91,7 @@
   border-radius:3px; background:transparent; color:var(--text); font-size:16px; color-scheme:dark;
 }
 .exhibit-young :is(.exhibit-search,.exhibit-range) input {color-scheme:light}
+.exhibit[data-custom-palette] :is(.exhibit-search,.exhibit-range) input {color-scheme:var(--exhibit-color-scheme,normal)}
 .exhibit-search input::placeholder {color:var(--caption);font-size:14px}
 .exhibit-search button,.exhibit-filter-footer button {min-width:44px;font-size:14px;}
 .exhibit-search button:hover,.exhibit-filter-footer button:hover {text-decoration:underline;text-underline-offset:.2em}

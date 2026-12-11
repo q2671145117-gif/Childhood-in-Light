@@ -9,7 +9,7 @@ import { AlbumsPage, AlbumPage, GrowthPage, ChildPage } from './pages/Archives'
 import { getPhoto, homeExhibits, publicArchiveEndpoint, pageSettings, siteAppearance } from './data'
 import { PublicPhotoPage, SearchPage, UpdatesPage } from './pages/Find'
 
-import { fullNavigation, navNames, type NavKey } from '../supabase/functions/_shared/presentation'
+import { fullNavigation, navNames, pageColors, readableInk, type NavKey } from '../supabase/functions/_shared/presentation'
 const baseNavigation = [
   { url: '/', name: '首页', photo: 'pinwheel' },
   { url: '/teacher', name: '周老师的镜头', photo: 'window' },
@@ -164,9 +164,15 @@ function SiteHeader() {
   }, [])
   const sectionPath = pathname.replace(/\/$/, '')
   const params = new URLSearchParams(search)
-  const dark = !sectionPath || sectionPath === '/teacher' || (sectionPath === '/albums' && !params.has('date')) ||
+  const defaultDark = !sectionPath || sectionPath === '/teacher' || (sectionPath === '/albums' && !params.has('date')) ||
     sectionPath.startsWith('/growth/') || (sectionPath === '/growth' && params.has('child')) ||
     ['/search', '/updates', '/photo'].includes(sectionPath)
+  const page = sectionPath === '/teacher' ? 'teacher' : sectionPath === '/young-photographers' ? 'young'
+    : sectionPath === '/albums' && !params.has('date') ? 'albums' : sectionPath === '/growth' && !params.has('child') ? 'growth'
+    : sectionPath === '/updates' ? 'updates' : undefined
+  const background = page ? pageColors(pageSettings[page], siteAppearance).background
+    : ['/search', '/photo'].includes(sectionPath) ? siteAppearance.background : undefined
+  const dark = background ? readableInk(background, '#fffaf0') === '#fffaf0' : defaultDark
   return <><header className="masthead" data-dark={dark} data-travelling={scrolled}>
     <Brand/>
     {siteAppearance.nav?.length ? <nav className="quick-navigation custom-nav" aria-label="常用导航">{fullNavigation(siteAppearance.nav).filter(item=>!item.hidden).map(({key,label})=>{
@@ -212,8 +218,21 @@ export default function App() {
     const appearance=siteAppearance
     root.toggleAttribute('data-config-bg',!!appearance.background)
     root.toggleAttribute('data-config-ink',!!appearance.ink)
+    const styledNav = appearance.navStyle === 'solid'
+    const styledFooter = !!(appearance.footerBackground || appearance.footerInk || appearance.background || appearance.ink)
+    root.toggleAttribute('data-config-nav', styledNav)
+    root.toggleAttribute('data-config-footer', styledFooter)
+    root.toggleAttribute('data-centered-footer', appearance.footerStyle === 'centered')
+    const navPaper = appearance.navBackground ?? appearance.background ?? '#20241f'
+    const footerPaper = appearance.footerBackground ?? appearance.background ?? '#161d1b'
     const fonts={system:'system-ui, sans-serif',serif:'"Songti SC","Noto Serif CJK SC",serif',round:'"Hiragino Maru Gothic ProN","Microsoft YaHei",sans-serif'}
-    const css=[['--paper',appearance.background],['--ink',appearance.ink],['--sans',appearance.font && fonts[appearance.font]]]
+    const css=[
+      ['--paper',appearance.background], ['--ink',appearance.ink], ['--sans',appearance.font && fonts[appearance.font]],
+      ['--nav-paper',styledNav ? navPaper : undefined],
+      ['--nav-ink',styledNav ? readableInk(navPaper, appearance.navInk ?? appearance.ink ?? '#fff8e9') : undefined],
+      ['--footer-paper',styledFooter ? footerPaper : undefined],
+      ['--footer-ink',styledFooter ? readableInk(footerPaper, appearance.footerInk ?? appearance.ink ?? '#f4efe6') : undefined],
+    ]
     for(const [key,value] of css)if(key && value)root.style.setProperty(key,value)
     const meta=document.querySelector<HTMLMetaElement>('meta[name="description"]')
     const description=meta?.content
@@ -223,7 +242,13 @@ export default function App() {
     const oldType=icon?.type ?? ''
     const photo=appearance.iconId && getPhoto(appearance.iconId)
     if(icon && photo){icon.type='image/webp';icon.href=photo.thumbSrc || photo.src}
-    return ()=>{root.removeAttribute('data-config-bg');root.removeAttribute('data-config-ink');for(const [key,value] of css)if(key && value)root.style.removeProperty(key);if(meta && description!==undefined)meta.content=description;if(icon && previous){icon.href=previous;icon.type=oldType}}
+    return ()=>{
+      for (const attribute of ['data-config-bg','data-config-ink','data-config-nav','data-config-footer','data-centered-footer'])
+        root.removeAttribute(attribute)
+      for(const [key,value] of css)if(key && value)root.style.removeProperty(key)
+      if(meta && description!==undefined)meta.content=description
+      if(icon && previous){icon.href=previous;icon.type=oldType}
+    }
   },[siteAppearance])
   return <>
     <a className="skip-link" href="#main-content">跳到主要内容</a><div id="top-edge" aria-hidden="true"/>

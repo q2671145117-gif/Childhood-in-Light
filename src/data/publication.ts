@@ -1,6 +1,6 @@
 import { photoTitle } from '../../supabase/functions/_shared/photoTitle.ts'
 import { projectPresentation } from '../../supabase/functions/_shared/presentation.ts'
-import { chapterPhotoIds, publicChapters } from './chapters.ts'
+import { chapterPhotoIds, homeStyle, publicChapters } from './chapters.ts'
 import { localDevelopmentUrl } from './localUrls.ts'
 import type { Album, ArchiveData, Child, HomePhoto, Photo, Publication } from './types.ts'
 
@@ -117,6 +117,7 @@ export function publicArchive(input: unknown, now = Date.now()): ArchiveData {
   const homeIds = chapterPhotoIds(chapters)
   return {
     ...projectPresentation(feed.pageSettings,feed.siteAppearance,byId),
+    homeStyle: homeStyle(feed.homeStyle),
     photos, homePhotos: homePhotos.filter(photo => homeIds.has(photo.id)),
     albums: albums.map(row => ({ ...row, coverId: byId.get(row.coverId)?.albumId === row.id ? row.coverId : firstByAlbum.get(row.id) ?? '' })),
     children: children.map(row => {

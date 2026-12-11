@@ -14,6 +14,7 @@ import {
   Minimize2,
   PanelLeft,
   PanelRight,
+  Palette,
   Monitor,
   Pause,
   Play,
@@ -28,19 +29,16 @@ import {
 } from 'lucide-react'
 import { publicArchiveEndpoint, type ArchiveData } from '../data'
 import { publicArchive } from '../data/publication'
-import {
-  chapterNames,
-  publicChapters,
-  type ChapterId,
-  type HomeChapter,
-} from '../data/chapters'
+import { chapterNames, publicChapters, type ChapterId, type HomeChapter } from '../data/chapters'
 import { projectUrl, type CmsItem } from './client'
+import { errorText } from './contentActions'
 import { previewMedia } from './previewArchive'
 import StudioCanvas from './StudioCanvas'
-import { useStudioDrafts } from './studio/useStudioDrafts'
+import { studioIds, useStudioDrafts } from './studio/useStudioDrafts'
 import {
   chapterIds,
   checkCuration,
+  equal,
   isSlot,
   photoFields,
   slotName,
@@ -54,9 +52,11 @@ import {
 } from './studio/model'
 import Inspector from './studio/Inspector'
 import ReleaseDialog from './studio/ReleaseDialog'
-import type { ChapterWrite } from './studio/release'
+import type { ChapterWrite, HomeStyleWrite } from './studio/release'
 import PhotoLibrary from './studio/PhotoLibrary'
 import { StudioResize, useStudioLayout, type StudioPanel } from './studio/useStudioLayout'
+import HomeStyleControls from './studio/HomeStyleControls'
+import { applyGlobalStyle, chapterStyle, setChapterStyle } from './studio/homeStyleModel'
 import './content.css'
 import './home-editor.css'
 
@@ -71,18 +71,26 @@ const clamp = (n: number) => Math.round(Math.min(30, Math.max(-30, n)) * 10) / 1
 function chapterFromHash() {
   const [route, query] = location.hash.slice(1).split('?')
   const requested = new URLSearchParams(query).get('chapter')
-  return route === 'home' && requested && Object.hasOwn(chapterNames, requested) ? (requested as ChapterId) : undefined
+  return route === 'home' && requested && Object.hasOwn(chapterNames, requested)
+    ? (requested as ChapterId)
+    : undefined
+}
+function styleFromHash() {
+  const [route, query] = location.hash.slice(1).split('?')
+  return route === 'home' && new URLSearchParams(query).get('style') === 'global'
 }
 export default function HomeEditor({ section, items, onDone }: Props) {
   const [liveEpoch, increment] = useState(0)
+  const [mediaEpoch, refreshMedia] = useState(0)
   const callback = useRef(onDone)
   callback.current = onDone
   const [afterPublish] = useState(() => () => {
     increment((n) => n + 1)
     callback.current()
   })
-  const [review, setReview] = useState<ChapterWrite[] | null>(null)
+  const [review, setReview] = useState<{ chapters: ChapterWrite[]; style?: HomeStyleWrite } | null>(null)
   const draft = useStudioDrafts(afterPublish, !!review)
+  const [styleError, setStyleError] = useState('')
   const [leaving, requestLeave] = useState(false)
   useEffect(() => {
     if (!leaving || draft.busy) return
@@ -90,10 +98,12 @@ export default function HomeEditor({ section, items, onDone }: Props) {
       requestLeave(false)
       return
     }
-    if (draft.dirty.length) void draft.commit(chapterIds)
+    if (draft.dirty.length) void draft.commit(studioIds)
     else if (['#home', '#future'].includes(location.hash.split('?')[0])) location.hash = 'dashboard'
   }, [leaving, draft.busy, draft.blocked, draft.dirty.length, draft.commit])
-  const [chapter, setChapter] = useState<ChapterId>(() => section === 'future' ? 'future' : chapterFromHash() ?? 'opening')
+  const [chapter, setChapter] = useState<ChapterId>(() =>
+    section === 'future' ? 'future' : (chapterFromHash() ?? 'opening'),
+  )
   const [selected, select] = useState<ElementKey | undefined>(),
     [device, setDevice] = useState<Device>(() =>
       matchMedia('(max-width: 760px)').matches ? 'mobile' : 'desktop',
@@ -115,6 +125,7 @@ export default function HomeEditor({ section, items, onDone }: Props) {
   const [focused, setFocused] = useState(false)
   const [locks, setLocks] = useState<Partial<Record<ChapterId, ElementKey[]>>>({})
   const { panels, openPanel, resize } = useStudioLayout()
+  const [showStyle, setShowStyle] = useState(styleFromHash)
   const [writing, setWriting] = useState(0)
   const [picking, setPicking] = useState(0)
   const inspector = useRef<HTMLDivElement>(null)
@@ -124,6 +135,16 @@ export default function HomeEditor({ section, items, onDone }: Props) {
   const currentFocus = useRef(focused)
   const [filmOpened, setFilmOpened] = useState(false)
   const locked = locks[chapter] ?? []
+  useEffect(() => {
+    function directStyle() {
+      if (!styleFromHash()) return
+      setShowStyle(true)
+      openPanel('right', true)
+    }
+    directStyle()
+    window.addEventListener('hashchange', directStyle)
+    return () => window.removeEventListener('hashchange', directStyle)
+  }, [])
   useEffect(() => {
     if (panels.film.open) setFilmOpened(true)
   }, [panels.film.open])
@@ -238,7 +259,7 @@ export default function HomeEditor({ section, items, onDone }: Props) {
       abort.abort()
       created.forEach(URL.revokeObjectURL)
     }
-  }, [mediaSignature, liveEpoch])
+  }, [mediaSignature, mediaEpoch])
   const sceneAssets = useMemo(() => {
     const scenePhotos = new Map(media.photos.map((p) => [p.id, p]))
     const needed = new Set([
@@ -270,6 +291,7 @@ export default function HomeEditor({ section, items, onDone }: Props) {
   const archive = useMemo(
     () => ({
       ...sceneAssets,
+      homeStyle: draft.homeStyle,
       chapters: publicChapters(
         Object.values(draft.book),
         safeLinks.photos,
@@ -277,11 +299,10 @@ export default function HomeEditor({ section, items, onDone }: Props) {
         safeLinks.children,
       ),
     }),
-    [draft.book, sceneAssets, safeLinks],
+    [draft.book, draft.homeStyle, sceneAssets, safeLinks],
   )
   useEffect(() => {
     const abort = new AbortController()
-    setLive(null)
     setLiveError('')
     void fetch(publicArchiveEndpoint || projectUrl + '/functions/v1/archive', {
       cache: 'no-store',
@@ -372,6 +393,7 @@ export default function HomeEditor({ section, items, onDone }: Props) {
   }
   function activate(key: ElementKey) {
     select(key)
+    setShowStyle(false)
     if (isSlot(key)) openLibrary()
     else {
       setFocused(false)
@@ -382,9 +404,30 @@ export default function HomeEditor({ section, items, onDone }: Props) {
   function choose(id: string) {
     patch({ [photoFields[slot]]: id })
   }
+  const styleChanged = live
+    ? !equal(draft.homeStyle, live.homeStyle ?? {})
+    : draft.hasStyleDraft
   function openReview(ids: ChapterId[]) {
     if (more.current) more.current.open = false
-    setReview(draft.releaseItems(ids))
+    const items = draft.releaseItems(styleChanged ? [...ids, 'home-style'] : ids)
+    setReview({
+      chapters: items.filter((item): item is ChapterWrite => item.kind === 'chapter'),
+      style: items.find((item): item is HomeStyleWrite => item.kind === 'settings'),
+    })
+  }
+  function openStyle() {
+    setShowStyle(true)
+    setMode('draft')
+    openPanel('right', true)
+  }
+  async function publishStyle() {
+    setStyleError('')
+    try {
+      const targets = ['home-style'] as const
+      await draft.commit([...targets], { items: draft.releaseItems([...targets]), photos: [] })
+    } catch (issue) {
+      setStyleError(errorText(issue))
+    }
   }
   const source = (kind: 'draft' | 'live') => {
     const isDraft = kind === 'draft',
@@ -407,7 +450,10 @@ export default function HomeEditor({ section, items, onDone }: Props) {
           readOnly={!isDraft || !paused}
           selected={selected}
           title={isDraft ? '首页草稿真实画布' : '正式首页对照画布'}
-          onSelect={select}
+          onSelect={(key) => {
+            select(key)
+            setShowStyle(false)
+          }}
           onClearSelection={() => select(undefined)}
           onDrag={move}
           onResize={resizePhoto}
@@ -467,6 +513,7 @@ export default function HomeEditor({ section, items, onDone }: Props) {
   }
   function pickLayer(key: ElementKey) {
     select(key)
+    setShowStyle(false)
     pause(true)
     if (mode === 'live') setMode('draft')
   }
@@ -620,10 +667,10 @@ export default function HomeEditor({ section, items, onDone }: Props) {
               </button>
               <button
                 className="studio-publish"
-                disabled={draft.busy}
-                onClick={() => openReview([chapter])}
+                disabled={draft.busy || (showStyle && !styleChanged)}
+                onClick={() => (showStyle ? void publishStyle() : openReview([chapter]))}
               >
-                发布
+                {showStyle ? '发布首页样式' : '发布'}
               </button>
               <button
                 ref={focusTrigger}
@@ -642,14 +689,15 @@ export default function HomeEditor({ section, items, onDone }: Props) {
                     disabled={draft.busy || !draft.dirty.length || draft.blocked}
                     onClick={() => {
                       if (more.current) more.current.open = false
-                      void draft.commit(chapterIds)
+                      void draft.commit(studioIds)
                     }}
                   >
                     <Save size={15} />
                     保存草稿
                   </button>
                   <button disabled={draft.busy} onClick={() => openReview(chapterIds)}>
-                    <FilePenLine size={15} />统一发布六章
+                    <FilePenLine size={15} />
+                    统一发布六章
                   </button>
                   <button aria-pressed={mode === 'draft'} onClick={() => switchVersion('draft')}>
                     <FilePenLine size={15} />
@@ -671,7 +719,7 @@ export default function HomeEditor({ section, items, onDone }: Props) {
                     }}
                   >
                     <RotateCcw size={15} />
-                    恢复本章默认设置
+                    恢复本章默认素材与构图
                   </button>
                 </div>
               </details>
@@ -695,6 +743,16 @@ export default function HomeEditor({ section, items, onDone }: Props) {
             >
               <Film size={16} />
               <span>摄影作品</span>
+            </button>
+            <button
+              type="button"
+              aria-controls="studio-right"
+              aria-pressed={showStyle && right}
+              title="首页全局样式"
+              onClick={openStyle}
+            >
+              <Palette size={16} />
+              <span>首页全局样式</span>
             </button>
             <span className="studio-stage-mode">
               {mode === 'compare'
@@ -730,7 +788,12 @@ export default function HomeEditor({ section, items, onDone }: Props) {
       )}
       {mediaError && !focused && (
         <div className="studio-error" role="alert">
-          {mediaError} <button onClick={() => increment((n) => n + 1)}>重新读取</button>
+          {mediaError} <button onClick={() => refreshMedia((n) => n + 1)}>重新读取</button>
+        </div>
+      )}
+      {styleError && !focused && (
+        <div className="studio-error" role="alert">
+          {styleError}
         </div>
       )}
       <div className="studio-layout">
@@ -774,7 +837,30 @@ export default function HomeEditor({ section, items, onDone }: Props) {
             resize={(size) => resize('right', size)}
           />
           <div ref={inspector} className="studio-panel-content">
-            {!paused || mode === 'live' ? (
+            {showStyle && mode !== 'live' ? (
+              <HomeStyleControls
+                config={draft.homeStyle}
+                chapter={doc}
+                override={chapterStyle(draft.homeStyle, doc)}
+                inheritedBackground={live?.siteAppearance?.background}
+                update={(value) => {
+                  setStyleError('')
+                  draft.updateStyle((config) => ({
+                    ...config,
+                    mood: value.mood,
+                    environment: value.environment,
+                  }))
+                }}
+                updateOverride={(value) => {
+                  setStyleError('')
+                  draft.updateStyle((config) => setChapterStyle(config, chapter, value))
+                }}
+                applyToAll={(field) =>
+                  draft.updateStyle((config) => applyGlobalStyle(config, draft.book, field))
+                }
+                close={() => setShowStyle(false)}
+              />
+            ) : !paused || mode === 'live' ? (
               <section className="studio-inspector">
                 <h3>画布预览</h3>
                 <button
@@ -793,6 +879,7 @@ export default function HomeEditor({ section, items, onDone }: Props) {
                 device={device}
                 patch={patch}
                 choose={openLibrary}
+                showStyle={openStyle}
                 selectedName={
                   activePhoto &&
                   (activePhoto.data.title || activePhoto.data.activity || activePhoto.data.takenAt)
@@ -834,6 +921,7 @@ export default function HomeEditor({ section, items, onDone }: Props) {
                 pause(true)
                 setMode('draft')
                 select(slot)
+                setShowStyle(false)
                 choose(id)
               }}
             />
@@ -842,18 +930,27 @@ export default function HomeEditor({ section, items, onDone }: Props) {
       </section>
       {review && (
         <ReleaseDialog
-          chapters={review}
+          chapters={review.chapters}
+          style={review.style}
           working={items}
           archive={archive}
           live={live}
           layoutReady={mediaReady}
-          layoutHints={checkCuration(draft.book, items, review.map(({ id }) => id))
+          layoutHints={checkCuration(
+            draft.book,
+            items,
+            review.chapters.map(({ id }) => id),
+          )
             .filter((issue) => !issue.blocking)
             .map((issue) => issue.text)}
           busy={draft.busy}
           close={() => setReview(null)}
           publish={async (photos) => {
-            const result = await draft.commit(review.map(({ id }) => id), { items: review, photos })
+            const release = review.style ? [...review.chapters, review.style] : review.chapters
+            const result = await draft.commit(
+              release.map(({ id }) => id),
+              { items: release, photos },
+            )
             if (result) setReview(null)
             return result
           }}

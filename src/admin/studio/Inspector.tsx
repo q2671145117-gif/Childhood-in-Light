@@ -1,6 +1,6 @@
 import { useId } from 'react'
-import type { HomeChapter, LayerStyle, TextStyle, ChapterEnvironment } from '../../data/chapters'
-import { chapterMoods } from '../../motion/journey'
+import type { HomeChapter, LayerStyle, TextStyle } from '../../data/chapters'
+import ColorField from '../ColorField'
 import { type ElementKey, type Device, isSlot, slotName, textNames, photoFields } from './model'
 
 type NumericKey<T> = { [K in keyof T]-?: NonNullable<T[K]> extends number ? K : never }[keyof T]
@@ -25,12 +25,6 @@ const typeAxes: Axis<TextStyle>[] = [
   ['weight', '字重', 300, 700, 50, 400],
   ['tracking', '字间距', -0.05, 0.25, 0.01, 0],
   ['leading', '行高', 0.95, 2, 0.05, 1.3],
-]
-const envAxes: Axis<ChapterEnvironment>[] = [
-  ['warmth', '暖金光晕', 0, 1, 0.01, 0],
-  ['brightness', '背景亮度', 0.5, 1.45, 0.01, 1],
-  ['grain', '胶片颗粒', 0, 1, 0.01, 0],
-  ['blur', '背景虚化', 0, 1, 0.01, 0],
 ]
 function Sliders<T extends object>({
   axes,
@@ -71,11 +65,19 @@ type Props = {
   device: Device
   patch: (value: Partial<HomeChapter>) => void
   choose: () => void
+  showStyle: () => void
   selectedName?: string
 }
-export default function Inspector({ chapter: c, selected, device, patch, choose, selectedName }: Props) {
+export default function Inspector({
+  chapter: c,
+  selected,
+  device,
+  patch,
+  choose,
+  showStyle,
+  selectedName,
+}: Props) {
   const profile = device === 'mobile' ? 'mobile' : 'desktop'
-  const mood = c.mood ?? chapterMoods[c.id]
   const slot = selected && isSlot(selected) ? selected : undefined,
     text = selected && !isSlot(selected) ? selected : undefined
   const layers = c.layers ?? {},
@@ -213,14 +215,12 @@ export default function Inspector({ chapter: c, selected, device, patch, choose,
                 <option value="right">右对齐</option>
               </select>
             </label>
-            <label className="studio-color">
-              文字颜色
-              <input
-                type="color"
-                value={type.color ?? '#fcfcfa'}
-                onChange={(e) => setType({ color: e.target.value })}
-              />
-            </label>
+            <ColorField
+              label="文字颜色"
+              value={type.color}
+              fallback="#fcfcfa"
+              onChange={(color) => setType({ color })}
+            />
             <Sliders axes={typeAxes} value={type} change={(k, v) => setType({ [k]: v })} />
           </details>
           <button
@@ -235,28 +235,11 @@ export default function Inspector({ chapter: c, selected, device, patch, choose,
           </button>
         </>
       )}
-      <details open={slot === 'background' || undefined}>
-        <summary>背景与环境光</summary>
-        {(['background', 'blob1', 'blob2'] as const).map((k, i) => (
-          <label className="studio-color" key={k}>
-            {['主背景色', '环境色一', '环境色二'][i]}
-            <input
-              type="color"
-              value={mood[k]}
-              onChange={(e) => patch({ mood: { ...mood, [k]: e.target.value } })}
-            />
-          </label>
-        ))}
-        <details>
-          <summary>高级光线与虚化</summary>
-          <Sliders
-            axes={envAxes}
-            value={c.environment ?? {}}
-            change={(k, v) => patch({ environment: { ...c.environment, [k]: v } })}
-          />
-        </details>
-        <button onClick={() => patch({ environment: undefined, mood: undefined })}>恢复默认环境</button>
-      </details>
+      {(!selected || slot === 'background') && (
+        <button type="button" onClick={showStyle}>
+          背景与环境光
+        </button>
+      )}
     </aside>
   )
 }

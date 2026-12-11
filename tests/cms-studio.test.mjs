@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { bookFrom, checkCuration, equal, uses } from '../src/admin/studio/model.ts'
 import { createArchive } from '../src/data/index.ts'
 import { photosForRelease, releasePhotos } from '../src/admin/studio/release.ts'
+import { applyGlobalStyle, chapterStyle, setChapterStyle } from '../src/admin/studio/homeStyleModel.ts'
+import { homeStyle } from '../src/data/chapters.ts'
 
 test('策展草稿与普通发布照片分离，重复使用只计明确选择的图位', () => {
   const photo = {
@@ -94,4 +96,38 @@ test('草稿版本核对忽略对象键序和未设置项，保留设备构图�
     equal({ layers: { main: { desktop: { x: 1 } } } }, { layers: { main: { mobile: { x: 1 } } } }),
     false,
   )
+})
+
+test('同步指定首页样式时清除同名覆盖并保留其他样式和章节草稿', () => {
+  const book = bookFrom([
+    {
+      kind: 'chapter', id: 'opening',
+      data: { title: '未发布文案', imageId: 'draft-photo', layers: { main: { desktop: { x: 9 } } }, mood: { background: '#213c40' } },
+    },
+    {
+      kind: 'chapter', id: 'future',
+      data: { useOwnStyle: true, mood: { background: '#514946', blob1: '#aa794c' }, environment: { grain: 0.1 } },
+    },
+  ])
+  const before = structuredClone(book)
+  const draft = setChapterStyle(
+    { mood: { background: '#506477' }, environment: { intensity: 0.5 } },
+    'little-view',
+    { useOwnStyle: true, mood: { background: '#447ab4' }, environment: { blur: 0.8 } },
+  )
+
+  assert.equal(chapterStyle(draft, book.opening).useOwnStyle, false)
+  const selective = homeStyle(applyGlobalStyle(draft, book, 'background'))
+  assert.deepEqual(selective, {
+    mood: draft.mood,
+    environment: draft.environment,
+    overrides: {
+      opening: { useOwnStyle: false },
+      'little-view': { useOwnStyle: true, environment: { blur: 0.8 } },
+      future: { useOwnStyle: true, mood: { blob1: '#aa794c' }, environment: { grain: 0.1 } },
+    },
+  })
+  const all = homeStyle(applyGlobalStyle(selective, book, 'all'))
+  assert.ok(Object.values(all.overrides).every((override) => equal(override, { useOwnStyle: false })))
+  assert.deepEqual(book, before)
 })
