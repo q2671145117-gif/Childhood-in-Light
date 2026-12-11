@@ -3,7 +3,15 @@ import { CheckCheck, LayoutGrid, List, Plus, Search, SlidersHorizontal } from 'l
 import type { CmsItem } from './client'
 import { privateStorage } from './privateStorage'
 import { ContentDialog } from './ContentDialog'
-import { errorText, itemTypes, labelOf, photoGroups, runContentAction } from './contentActions'
+import {
+  canUseArchivePhoto,
+  errorText,
+  hasArchivePublication,
+  itemTypes,
+  labelOf,
+  photoGroups,
+  runContentAction,
+} from './contentActions'
 import { BulkEditor } from './BulkEditor'
 import ItemEditor from './ItemEditor'
 import ChildImport from './ChildImport'
@@ -47,11 +55,13 @@ function matchesSection(row: CmsItem, section: string) {
 function ReleaseDialog({
   action,
   rows,
+  items,
   close,
   saved,
 }: {
   action: Action
   rows: CmsItem[]
+  items: CmsItem[]
   close: () => void
   saved: (message: string) => void
 }) {
@@ -59,14 +69,35 @@ function ReleaseDialog({
   const [consent, setConsent] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [covers] = useState(() => {
+    const pending = new Map<string, CmsItem>()
+    const unavailable: CmsItem[] = []
+    if (action === 'publish') {
+      const photos = new Map(items.filter((row) => row.kind === 'photo').map((row) => [row.id, row]))
+      const included = new Set(rows.filter((row) => row.kind === 'photo').map((row) => row.id))
+      for (const row of rows) {
+        if ((row.kind !== 'album' && row.kind !== 'child') || !row.data.coverId) continue
+        const cover = photos.get(row.data.coverId)
+        if (!cover || !canUseArchivePhoto(cover)) unavailable.push(row)
+        else if (!hasArchivePublication(cover) && !included.has(cover.id)) pending.set(cover.id, cover)
+      }
+    }
+    return { pending: [...pending.values()], unavailable }
+  })
+  const targets = [...rows, ...covers.pending]
+  // Every covering photo and the archive that refers to it must be committed together.
+  const atomicCovers =
+    action === 'publish' &&
+    rows.some((row) => (row.kind === 'album' || row.kind === 'child') && row.data.coverId)
+  const oversized = atomicCovers && targets.length > 1000
   async function submit() {
-    if (busy || (action === 'publish' && !consent)) return
+    if (busy || oversized || covers.unavailable.length || (action === 'publish' && !consent)) return
     setBusy(true)
     setError('')
     try {
       let lastRelease
-      for (let start = completed; start < rows.length; start += 1000) {
-        const batch = rows.slice(start, start + 1000)
+      for (let start = completed; start < targets.length; start += 1000) {
+        const batch = targets.slice(start, start + 1000)
         const report = await runContentAction('cms_change', {
           p_action: action,
           p_targets: batch.map(({ kind, id, updated_at }) => ({
@@ -84,7 +115,7 @@ function ReleaseDialog({
         '已完成“' +
           actionLabels[action] +
           '”，共 ' +
-          rows.length +
+          targets.length +
           ' 项。' +
           (lastRelease ? '发布记录编号 ' + lastRelease + '。' : ''),
       )
@@ -104,6 +135,16 @@ function ReleaseDialog({
         {action === 'publish' && (
           <>
             <p>发布后，任何人都可以在公开网站查看获准的影像、图注和档案文字。</p>
+            {covers.pending.length > 0 && (
+              <div>
+                <strong>随相册或成长册公开的封面</strong>
+                <ul>
+                  {covers.pending.map((photo) => (
+                    <li key={photo.id}>{labelOf(photo)}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <label className="cms-check">
               <input
                 type="checkbox"
@@ -130,6 +171,17 @@ function ReleaseDialog({
             所选成长册中有未授权公开昵称的档案。请先在编辑页核对并勾选“发布后允许通过昵称检索本册”，或取消选择该档案。
           </p>
         )}
+        {covers.unavailable.length > 0 && (
+          <p role="alert">
+            这些档案的封面不适用于摄影档案，请修改封面后再发布。
+            {covers.unavailable.map(labelOf).join('、')}
+          </p>
+        )}
+        {oversized && (
+          <p role="alert">
+            相册和封面必须一起发布。本次含封面共 {targets.length} 项，请分批选择，每批最多 1000 项。
+          </p>
+        )}
         {action === 'restore' && <p>恢复后可在原栏目继续编辑，再次公开需要重新确认授权。</p>}
         <details>
           <summary>核对所选项目（{rows.length}）</summary>
@@ -143,7 +195,7 @@ function ReleaseDialog({
         </details>
         {completed > 0 && (
           <p role="status">
-            已处理 {completed} / {rows.length} 项。
+            已处理 {completed} / {targets.length} 项。
           </p>
         )}
         {error && (
@@ -158,7 +210,14 @@ function ReleaseDialog({
         </button>
         <button
           className="cms-primary"
-          disabled={busy || privateItems || privateProfiles || (action === 'publish' && !consent)}
+          disabled={
+            busy ||
+            privateItems ||
+            privateProfiles ||
+            oversized ||
+            !!covers.unavailable.length ||
+            (action === 'publish' && !consent)
+          }
           onClick={() => void submit()}
         >
           {busy ? '正在处理…' : '确认' + actionLabels[action]}
@@ -345,6 +404,8 @@ export default function Content({
     }
   }, [requested])
   const chosen = rows.filter((row) => selected.has(keyOf(row)))
+  const chaptersToReview = chosen.filter((row) => row.kind === 'chapter')
+  const otherSelected = chosen.filter((row) => row.kind !== 'chapter')
   const singlePhoto = photoSection && chosen.length === 1 ? chosen[0] : null
   const hasSinglePhoto = !!singlePhoto
   useEffect(() => {
@@ -438,7 +499,7 @@ export default function Content({
     onDone()
   }
   function edit(row: CmsItem) {
-    if (row.kind === 'chapter') location.hash = 'home'
+    if (row.kind === 'chapter') location.hash = 'home?chapter=' + row.id
     else if (row.kind === 'settings') location.hash = row.id.startsWith('page-') ? 'pages' : 'settings'
     else if (photoSection && row.kind === 'photo') {
       pick(row, {})
@@ -692,31 +753,48 @@ export default function Content({
                     chosen.every((row) => row.kind === 'photo') && (
                       <button onClick={() => setBulk(chosen)}>批量修改</button>
                     )}
-                  {chosen.length === 1 &&
-                    chosen[0].kind === 'photo' &&
-                    chosen[0].status === 'published' &&
-                    chosen[0].consented && (
-                      <button
-                        onClick={() => {
-                          if (canLeavePhoto()) {
-                            setInspectorClosed(true)
-                            setAssigning(chosen[0])
-                          }
-                        }}
-                      >
-                        设置展示位置
-                      </button>
-                    )}
-                  <button
-                    onClick={() => {
-                      if (canLeavePhoto()) {
-                        setInspectorClosed(true)
-                        setRelease({ action: 'publish', rows: chosen })
-                      }
-                    }}
-                  >
-                    {singlePhoto ? '发布照片' : '发布所选'}
-                  </button>
+                  {chosen.length === 1 && chosen[0].kind === 'photo' && (
+                    <button
+                      onClick={() => {
+                        if (canLeavePhoto()) {
+                          setInspectorClosed(true)
+                          setAssigning(chosen[0])
+                        }
+                      }}
+                    >
+                      设置展示位置
+                    </button>
+                  )}
+                  {chaptersToReview.length > 0 && (
+                    <button
+                      onClick={() => {
+                        if (canLeavePhoto()) {
+                          location.hash =
+                            chaptersToReview.length === 1
+                              ? 'home?chapter=' + chaptersToReview[0].id
+                              : 'home'
+                        }
+                      }}
+                    >
+                      在首页编辑器发布
+                    </button>
+                  )}
+                  {otherSelected.length > 0 && (
+                    <button
+                      onClick={() => {
+                        if (canLeavePhoto()) {
+                          setInspectorClosed(true)
+                          setRelease({ action: 'publish', rows: otherSelected })
+                        }
+                      }}
+                    >
+                      {chaptersToReview.length > 0
+                        ? '发布其他所选档案'
+                        : singlePhoto
+                          ? '发布照片'
+                          : '发布所选'}
+                    </button>
+                  )}
                   {chosen.some((row) => !!row.published_at || row.status === 'published') && (
                     <button
                       onClick={() => {
@@ -831,6 +909,7 @@ export default function Content({
       {release && (
         <ReleaseDialog
           rows={release.rows}
+          items={items}
           action={release.action}
           close={() => setRelease(null)}
           saved={saved}

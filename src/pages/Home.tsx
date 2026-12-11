@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { ArrowDown, ArrowUpRight, ChevronLeft, ChevronRight, ChevronUp, Expand } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { albums, children, chapters, siteAppearance, pageSettings, photographerName, photos, type Photo } from '../data'
+import { albums, children, chapters, homePhotos, siteAppearance, pageSettings, photographerName, photos, type Photo } from '../data'
 import { Atmosphere } from '../components/Atmosphere'
 import { openPhotoViewer, PhotoViewer, useRestorePhotoViewer } from '../components/PhotoGallery'
 import { buildJourney, type Beat } from '../motion/journey'
@@ -14,6 +14,15 @@ import './home.css'
 
 const coverSize = '(max-width: 850px) 94vw, 52vw'
 const streamScale = .685
+
+function photoCredit(photo: Photo) {
+  if (photo.homeOnly) return '首页展览素材'
+  return photo.exhibitionAsset ? '合成展览素材' : photographerName(photo) + ' 摄'
+}
+
+function exhibitCaption(photo: Photo, caption?: string) {
+  return imageCaption(caption, photo.homeOnly ? '' : photo.title)
+}
 
 function AtmospherePhoto({ photo, className }: { photo: Photo; className: string }) {
   return photo.focusSrc && <img className={className} src={photo.focusSrc} alt="" aria-hidden="true" width={photo.width} height={photo.height}/>
@@ -100,7 +109,7 @@ export function HomePage() {
     if (previous.current?.signature === signature) return previous.current.beats
     previous.current = {signature,beats:value}
     return value
-  }, [photos, albums, children, chapters, pageSettings])
+  }, [photos, homePhotos, albums, children, chapters, pageSettings])
   if (!beats.length) return <section className="page-wrap missing"><h1>童年有光</h1><p>影展作品将陆续开放。</p><Link to="/updates">查看最近更新</Link></section>
   return <HomeJourney beats={beats}/>
 }
@@ -405,8 +414,8 @@ function HomeJourney({ beats }: { beats: readonly Beat[] }) {
                 </span>
                 </span></span><span className="depth-open" aria-hidden="true"><Expand size={17}/></span>
               </button>
-              <figcaption {...textProps(owner.config,owner.id,'caption',device)}><span>{imageCaption(slot === 0 ? step.caption : slot === 1 ? step.echoCaption : step.foregroundCaption,photo.title)}</span>
-                <span>{photo.exhibitionAsset ? '合成展览素材' : photographerName(photo) + ' 摄'}</span></figcaption>
+              <figcaption {...textProps(owner.config,owner.id,'caption',device)}><span>{exhibitCaption(photo,slot === 0 ? step.caption : slot === 1 ? step.echoCaption : step.foregroundCaption)}</span>
+                <span>{photoCredit(photo)}</span></figcaption>
             </figure>
           </div>
         }))}
@@ -430,7 +439,7 @@ function HomeJourney({ beats }: { beats: readonly Beat[] }) {
             onClick={event => openPhotoViewer(event.currentTarget, () => setViewing(step.image.id))}>
             <img src={step.image.src} srcSet={step.image.srcSet} sizes={coverSize} width={step.image.width}
               height={step.image.height} alt={step.image.alt} loading={index ? 'lazy' : 'eager'} data-photo-transition={step.image.id}/>
-          </button><figcaption {...textProps(step.config,step.id,'caption',device)}>{imageCaption(step.caption,step.image.title)} · {step.image.exhibitionAsset ? '合成展览素材' : photographerName(step.image) + ' 摄'}</figcaption></figure>
+          </button><figcaption {...textProps(step.config,step.id,'caption',device)}>{[exhibitCaption(step.image,step.caption),photoCredit(step.image)].filter(Boolean).join(' · ')}</figcaption></figure>
           <p {...textProps(step.config,step.id,'line',device)}>{step.line}</p>
           <DepthActions step={step} device={device}/>
           {index === 0 && <nav className="depth-static-chapters" aria-label="记忆空间章节">

@@ -247,7 +247,7 @@ async function storeInspected(file: Blob, orientation: number, identity: Identit
     ...row?.data, takenAt, ...dimensions,
   }
   const result = await client.rpc('cms_save_items', { p_items: [{ kind: 'photo', id: identity.id, data,
-    media_key: identity.mediaKey, checksum, consented: false, ...(row && { expected_updated_at: row.updated_at }) }] })
+    media_key: identity.mediaKey, checksum, ...(row && { expected_updated_at: row.updated_at }) }] })
   if (result.error) {
     // A saved row may outlive a lost response; another tab may also win the unique checksum race.
     const check = await client.from('cms_items').select('id,media_key').eq('kind', 'photo').eq('checksum', checksum).maybeSingle()

@@ -35,7 +35,7 @@ import {
 import { publicArchiveEndpoint, type ArchiveData } from '../data'
 import { publicArchive } from '../data/publication'
 import { projectUrl, type CmsItem } from './client'
-import { labelOf, runContentAction, errorText } from './contentActions'
+import { labelOf, runContentAction, errorText, hasArchivePublication } from './contentActions'
 import StudioCanvas from './StudioCanvas'
 import { ContentDialog } from './ContentDialog'
 import type { Device } from './studio/model'
@@ -912,10 +912,22 @@ export default function SiteEditor({ section, items, onDone }: Props) {
   const target = section === 'settings' ? 'site' : page
   const key = target === 'site' ? 'site-appearance' : 'page-' + target
   const record = items.find((r) => r.kind === 'settings' && r.id === key)
-  const rows = useMemo(
-    () => items.filter((r) => r.kind === 'photo' && !r.deleted_at && !!r.published_at),
-    [items],
-  )
+  const [archive, setArchive] = useState<ArchiveData | null>(null)
+  const rows = useMemo(() => {
+    if (!archive) return items.filter(hasArchivePublication)
+    const published = new Map(archive.photos.map((photo) => [photo.id, photo]))
+    return items.flatMap((row) => {
+      const photo = row.kind === 'photo' && !row.deleted_at ? published.get(row.id) : undefined
+      return photo
+        ? [
+            {
+              ...row,
+              data: { ...row.data, title: photo.title, photographerType: photo.photographerType },
+            },
+          ]
+        : []
+    })
+  }, [archive, items])
   const assets = useMemo(
     () =>
       new Map(
@@ -923,7 +935,6 @@ export default function SiteEditor({ section, items, onDone }: Props) {
       ),
     [rows],
   )
-  const [archive, setArchive] = useState<ArchiveData | null>(null)
   const [status, setStatus] = useState('正在载入实际页面…')
   const [revision, setRevision] = useState(0)
   useEffect(() => {

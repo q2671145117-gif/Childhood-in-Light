@@ -4,7 +4,9 @@ import type { CmsItem } from './client'
 import { privateStorage } from './privateStorage'
 import { ContentDialog } from './ContentDialog'
 import {
+  canUseArchivePhoto,
   errorText,
+  hasArchivePublication,
   itemTypes,
   labelOf,
   photoGroups,
@@ -89,7 +91,7 @@ export default function ItemEditor({
   const covers = useMemo(
     () =>
       (kind === 'album' ? albumShots : records.filter((row) => relatesTo(row, childId))).filter(
-        (row) => row.consented && row.status === 'published',
+        canUseArchivePhoto,
       ),
     [records, kind, albumShots, childId],
   )
@@ -395,9 +397,7 @@ export default function ItemEditor({
               ) : (
                 <small>上传这个日期的照片后，会自动归入本相册。</small>
               )}
-              {activities.length > 0 && (
-                <small>修改组名会同时更新组内照片的活动名称。请将更改后的照片一起发布。</small>
-              )}
+              {activities.length > 0 && <small>活动组名称会一并保存到组内照片的草稿。</small>}
             </fieldset>
           </>
         )}
@@ -479,13 +479,15 @@ export default function ItemEditor({
               {covers.map((row) => (
                 <option key={row.id} value={row.id}>
                   {labelOf(row)} · {row.data.takenAt}
+                  {hasArchivePublication(row)
+                    ? row.status === 'draft' && ' · 使用当前公开版本'
+                    : ' · 待授权发布'}
                 </option>
               ))}
             </select>
             <small>
-              {kind === 'child'
-                ? '可从已公开且由孩子拍摄、出镜或参与作品创作的照片中选择。'
-                : '可选择当天拍摄的照片。'}
+              {kind === 'child' ? '可选孩子拍摄、出镜或参与作品创作的照片。' : '可选择当天拍摄的照片。'}
+              未公开的封面可在发布时统一确认授权。
             </small>
           </label>
         )}

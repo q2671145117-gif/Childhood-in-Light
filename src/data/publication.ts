@@ -1,8 +1,8 @@
 import { photoTitle } from '../../supabase/functions/_shared/photoTitle.ts'
 import { projectPresentation } from '../../supabase/functions/_shared/presentation.ts'
-import { publicChapters } from './chapters.ts'
+import { chapterPhotoIds, publicChapters } from './chapters.ts'
 import { localDevelopmentUrl } from './localUrls.ts'
-import type { Album, ArchiveData, Child, Photo, Publication } from './types.ts'
+import type { Album, ArchiveData, Child, HomePhoto, Photo, Publication } from './types.ts'
 
 export function isDate(value: unknown): value is string {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
@@ -41,6 +41,12 @@ function unique<T extends { id: string }>(items: T[]) {
   return [...new Map(items.map(item => [item.id, item])).values()]
 }
 
+function cropPosition(crop: Photo['openingCrop']) {
+  if (!crop || !Number.isFinite(crop.x) || !Number.isFinite(crop.y)) return undefined
+  const clamp = (n: number) => Math.max(0, Math.min(n, 100))
+  return { x: clamp(crop.x), y: clamp(crop.y) }
+}
+
 /** Public projection used by publishing software and defensively by the browser. */
 export function publicArchive(input: unknown, now = Date.now()): ArchiveData {
   const feed = input as ArchiveData | null
@@ -63,7 +69,8 @@ export function publicArchive(input: unknown, now = Date.now()): ArchiveData {
   const childIds = new Set(children.map(row => row.id))
   const firstByAlbum = new Map<string, string>()
   const photos = unique(feed.photos.flatMap<Photo>(row => {
-    if (!published(row, now) || !id(row.id) || !dates.has(row.albumId) || dates.get(row.albumId) !== row.takenAt ||
+    if (!published(row, now) || row.homeOnly === true || !id(row.id) ||
+        !dates.has(row.albumId) || dates.get(row.albumId) !== row.takenAt ||
         (row.photographerType !== 'teacher' && row.photographerType !== 'child') ||
         !Number.isFinite(row.width) || !Number.isFinite(row.height) || row.width < 1 || row.height < 1) return []
     const src = asset(row.src)
@@ -79,9 +86,7 @@ export function publicArchive(input: unknown, now = Date.now()): ArchiveData {
       downloadSrc: row.downloadAllowed === true ? asset(row.downloadSrc) : undefined,
       video: video ? { src: video, poster: asset(row.video?.poster), label: string(row.video?.label),
         captions: captions ? { src: captions, srcLang: string(row.video?.captions?.srcLang), label: string(row.video?.captions?.label) } : undefined } : undefined,
-      openingCrop: row.openingCrop && Number.isFinite(row.openingCrop.x) && Number.isFinite(row.openingCrop.y) ? {
-        x: Math.max(0, Math.min(row.openingCrop.x, 100)), y: Math.max(0, Math.min(row.openingCrop.y, 100)),
-      } : undefined,
+      openingCrop: cropPosition(row.openingCrop),
       title: photoTitle(row.title, row.activity, row.takenAt), story: string(row.story), alt: string(row.alt) || string(row.title),
       photographerType: row.photographerType, photographerId: author ? string(row.photographerId) : '',
       photographerLabel: row.photographerType === 'teacher' ? string(row.photographerLabel) : undefined,
@@ -95,16 +100,31 @@ export function publicArchive(input: unknown, now = Date.now()): ArchiveData {
     }]
   }))
   const byId = new Map(photos.map(row => [row.id, row]))
+  const homePhotos = unique((Array.isArray(feed.homePhotos) ? feed.homePhotos : []).flatMap<HomePhoto>(row => {
+    if (!published(row, now) || !id(row.id) || byId.has(row.id) || !Number.isFinite(row.width) ||
+        !Number.isFinite(row.height) || row.width < 1 || row.height < 1) return []
+    const src = asset(row.src)
+    if (!src) return []
+    return [{
+      id: row.id, width: row.width, height: row.height, src, originalSrc: asset(row.originalSrc),
+      thumbSrc: asset(row.thumbSrc), srcSet: sourceSet(row.srcSet), ambientSrc: asset(row.ambientSrc),
+      focusSrc: asset(row.focusSrc), openingCrop: cropPosition(row.openingCrop), visibility: 'public',
+      publishedAt: row.publishedAt,
+    }]
+  }))
+  const chapters = publicChapters(feed.chapters, new Set(byId.keys()), new Set(dates.keys()), childIds,
+    new Set(homePhotos.map(photo => photo.id)))
+  const homeIds = chapterPhotoIds(chapters)
   return {
     ...projectPresentation(feed.pageSettings,feed.siteAppearance,byId),
-    photos,
+    photos, homePhotos: homePhotos.filter(photo => homeIds.has(photo.id)),
     albums: albums.map(row => ({ ...row, coverId: byId.get(row.coverId)?.albumId === row.id ? row.coverId : firstByAlbum.get(row.id) ?? '' })),
     children: children.map(row => {
       const cover=byId.get(row.coverId)
       const related=cover && (cover.subjectIds.includes(row.id) || cover.creatorId===row.id || (cover.photographerType==='child' && cover.photographerId===row.id))
       return {...row,coverId:related ? row.coverId : ''}
     }),
-    chapters: publicChapters(feed.chapters, new Set(byId.keys()), new Set(dates.keys()), childIds),
+    chapters,
     futurePhotoId: feed.futurePhotoId && byId.has(feed.futurePhotoId) ? feed.futurePhotoId : undefined,
   }
 }

@@ -3,6 +3,7 @@ import { client, type CmsItem } from '../client'
 import { runContentAction, errorText } from '../contentActions'
 import type { HomeChapter, ChapterId } from '../../data/chapters'
 import { bookFrom, chapterIds, equal, type Book } from './model'
+import type { ChapterWrite, ReleasePhoto } from './release'
 
 const stampsOf = (rows: CmsItem[]) =>
   Object.fromEntries(rows.map((i) => [i.id, i.updated_at])) as Partial<Record<ChapterId, string>>
@@ -15,7 +16,7 @@ const rowsFor = async () => {
   if (error) throw error
   return data as CmsItem[]
 }
-export function useStudioDrafts(onPublish: () => void) {
+export function useStudioDrafts(onPublish: () => void, reviewing: boolean) {
   const [book, setBook] = useState<Book>(() => bookFrom([])),
     current = useRef(book),
     saved = useRef(book)
@@ -79,11 +80,22 @@ export function useStudioDrafts(onPublish: () => void) {
       set(next)
     }
   }
+  function releaseItems(targets: ChapterId[]): ChapterWrite[] {
+    return targets.map((id) => {
+      const { id: _, ...data } = current.current[id]
+      return {
+        kind: 'chapter',
+        id,
+        expected_updated_at: stamps.current[id] ?? null,
+        data: { ...data, visibility: 'public' },
+      }
+    })
+  }
   const commit = useCallback(
-    async (targets: ChapterId[], publish = false) => {
+    async (targets: ChapterId[], release?: { items: ChapterWrite[]; photos: ReleasePhoto[] }) => {
       if (pending.current) return false
       const snapshot = current.current
-      const selected = targets.filter((id) => publish || !equal(snapshot[id], saved.current[id]))
+      const selected = targets.filter((id) => release || !equal(snapshot[id], saved.current[id]))
       if (!selected.length) {
         setMessage('草稿已同步')
         return true
@@ -91,41 +103,42 @@ export function useStudioDrafts(onPublish: () => void) {
       pending.current = true
       setBusy(true)
       setError('')
+      let published = false
       try {
-        const items = selected.map((id) => {
-          const { id: _, ...data } = snapshot[id]
-          return {
-            kind: 'chapter',
-            id,
-            expected_updated_at: stamps.current[id] ?? null,
-            data: { ...data, visibility: 'public' },
-          }
-        })
-        const receipt = await runContentAction(
-          publish ? 'cms_publish_reviewed' : 'cms_save_items',
-          publish ? { p_items: items, p_consent: true } : { p_items: items },
-        )
-        if (publish && receipt?.ok !== true) throw new Error('服务器未确认发布，请检查发布记录。')
+        if (release) {
+          const receipt = await runContentAction('cms_publish_home', {
+            p_items: release.items,
+            p_photos: release.photos,
+            p_consent: true,
+          })
+          if (receipt?.ok !== true) throw new Error('服务器未确认发布，请检查发布记录。')
+          published = true
+          setMessage('已发布 · 记录 ' + receipt.release_id)
+          onPublish()
+        } else {
+          await runContentAction('cms_save_items', { p_items: releaseItems(selected) })
+        }
         const rows = await rowsFor()
-        const fresh = bookFrom(rows),
-          dbStamps = stampsOf(rows)
         if (!mounted.current) return true
+        const fresh = bookFrom(rows)
+        const dbStamps = stampsOf(rows)
         if (selected.some((id) => !equal(fresh[id], snapshot[id])))
           throw new Error('在核对期间另一位编辑修改了草稿，请重新载入服务器版本。')
         for (const id of selected) {
           stamps.current[id] = dbStamps[id]
           saved.current = { ...saved.current, [id]: snapshot[id] }
         }
-        setMessage(publish ? '已发布 · 记录 ' + receipt.release_id : '草稿已保存')
-        if (publish) onPublish()
+        setBlocked(false)
+        if (!release) setMessage('草稿已保存')
         bump((v) => v + 1)
         return true
       } catch (e) {
+        if (release && !published) throw e
         if (mounted.current) {
-          setError(errorText(e))
+          setError(published ? '首页已发布。编辑记录刷新失败，请重新载入。' : errorText(e))
           setBlocked(true)
         }
-        return false
+        return published
       } finally {
         pending.current = false
         if (mounted.current) setBusy(false)
@@ -136,10 +149,10 @@ export function useStudioDrafts(onPublish: () => void) {
   const dirty = chapterIds.filter((id) => !equal(book[id], saved.current[id]))
   const dirtyIds = dirty.join(',')
   useEffect(() => {
-    if (!ready || !dirtyIds || busy || blocked) return
+    if (!ready || !dirtyIds || busy || blocked || reviewing) return
     const timer = setTimeout(() => void commit(chapterIds), 1200)
     return () => clearTimeout(timer)
-  }, [book, dirtyIds, ready, busy, blocked, commit, revision])
+  }, [book, dirtyIds, ready, busy, blocked, commit, revision, reviewing])
   useEffect(() => {
     if (!dirtyIds && !busy) return
     const warn = (e: BeforeUnloadEvent) => {
@@ -173,6 +186,7 @@ export function useStudioDrafts(onPublish: () => void) {
     blocked,
     dirty,
     commit,
+    releaseItems,
     reload,
     error,
     message,

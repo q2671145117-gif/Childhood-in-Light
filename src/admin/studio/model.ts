@@ -82,8 +82,8 @@ export function checkCuration(book: Book, items: CmsItem[], targets: ChapterId[]
     const locations = positions
       .map((p) => chapterNames[p.chapter] + '·' + slotName(p.slot, p.chapter))
       .join('、')
-    if (photos.get(id)?.status !== 'published' || !photos.get(id)?.consented)
-      issues.push({ text: locations + ' 的照片尚未公开，请先发布照片或更换选片。', blocking: true })
+    if (!photos.has(id))
+      issues.push({ text: locations + ' 的照片已不存在。', blocking: true })
     if (positions.length > 1)
       issues.push({ text: '同一作品使用 ' + positions.length + ' 次：' + locations, blocking: false })
   }

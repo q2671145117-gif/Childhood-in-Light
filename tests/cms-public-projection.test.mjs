@@ -3,6 +3,9 @@ import assert from 'node:assert/strict'
 import { projectCatalog } from '../supabase/functions/archive/catalog.ts'
 import { createArchiveHandler } from '../supabase/functions/archive/handler.ts'
 import { publicArchive } from '../src/data/publication.ts'
+import { createArchive } from '../src/data/index.ts'
+import { searchDocuments } from '../src/data/find.ts'
+import { buildJourney } from '../src/motion/journey.ts'
 
 const day = '2020-01-01'
 const published = '2025-05-07T00:00:00Z'
@@ -47,6 +50,64 @@ test('撤下相册或照片后相关图片和未来章节引用不会留在目�
   }
   const catalog = projectCatalog([album,{...photo,data:{...photo.data,downloadAllowed:false}}],base,later)
   assert.equal(catalog.photos[0].downloadSrc,undefined)
+})
+
+test('首页专用素材脱离相册，只保留引用图位与安全图源，不进入归档或详情', () => {
+  const homeOnly = { ...photo, data: {
+    ...photo.data, homeOnly: true, title: 'private-title', alt: 'private-description', story: 'private-story',
+    activity: 'private-activity', openingCrop: { x: 120, y: 35 },
+  } }
+  const chapter = row('chapter', 'opening', { imageId: 'p', foregroundId: 'p', href: '/photo/?id=p',
+    caption: '已审核章节图注' })
+  const settings = row('settings', 'page-young', { coverId: 'p', featuredIds: ['p'] })
+  const catalog = projectCatalog([homeOnly, chapter, settings], base, later)
+  assert.deepEqual(catalog.photos, [])
+  assert.deepEqual(catalog.albums, [])
+  assert.equal(catalog.homePhotos[0].id, 'p')
+  assert.equal(catalog.homePhotos[0].src, base + '/media/' + key + '/display.webp')
+  assert.deepEqual(catalog.homePhotos[0].openingCrop, { x: 100, y: 35 })
+  assert.deepEqual(Object.keys(catalog.homePhotos[0]).sort(), [
+    'ambientSrc', 'focusSrc', 'height', 'id', 'openingCrop', 'originalSrc', 'publishedAt', 'src', 'srcSet',
+    'thumbSrc', 'visibility', 'width',
+  ])
+  assert.doesNotMatch(JSON.stringify(catalog), /private-|download|2020-01-01/)
+  assert.equal(catalog.chapters[0].foregroundId, 'p')
+  assert.equal(catalog.chapters[0].href, undefined)
+  assert.equal(catalog.pageSettings.young.coverId, undefined)
+  assert.equal(catalog.pageSettings.young.featuredIds, undefined)
+
+  const projected = publicArchive(catalog, later)
+  const archive = createArchive(projected)
+  assert.equal(archive.getPhoto('p'), undefined)
+  assert.deepEqual(archive.photosForAlbum(day), [])
+  assert.deepEqual(archive.teacherPhotos(), [])
+  assert.deepEqual(archive.photosForChild('c'), [])
+  assert.deepEqual(searchDocuments({ ...archive, authorName: archive.photographerName }).photos, [])
+  const [opening] = buildJourney(archive)
+  assert.equal(opening.image.id, 'p')
+  assert.equal(opening.image.homeOnly, true)
+  assert.equal(opening.image.title, '首页展览影像')
+  assert.equal(opening.caption, '已审核章节图注')
+})
+
+test('撤下最后一个有效章节引用后，首页专用素材不会留在目录或被直接搜索', () => {
+  const homeOnly = { ...photo, data: { ...photo.data, homeOnly: true } }
+  const invalidReference = row('chapter', 'future', { foregroundId: 'p' })
+  assert.deepEqual(projectCatalog([homeOnly, invalidReference], base, later).homePhotos, [])
+  assert.deepEqual(projectCatalog([homeOnly], base, later).homePhotos, [])
+
+  const projected = projectCatalog([homeOnly, row('chapter', 'future', { backgroundId: 'p' })], base, later)
+  const { homePhotos } = projected
+  assert.equal(homePhotos.length, 1)
+  assert.deepEqual(publicArchive({ ...projected, chapters: [] }, later).homePhotos, [])
+  assert.deepEqual(publicArchive({ ...projected, homePhotos: [{ ...homePhotos[0], src: 'javascript:alert(1)' }] }, later).homePhotos, [])
+
+  const leaked = { ...homeOnly.data, ...homePhotos[0] }
+  const browser = publicArchive({ ...projected, photos: [leaked], albums: [{
+    id: day, date: day, visibility: 'public', publishedAt: published,
+  }] }, later)
+  assert.deepEqual(browser.photos, [])
+  assert.equal(browser.homePhotos.length, 1)
 })
 
 test('公开函数只开放读取目录与固定派生图，拒绝其他路径和写操作', async () => {

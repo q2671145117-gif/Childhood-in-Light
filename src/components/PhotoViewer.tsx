@@ -115,6 +115,7 @@ function Viewer({ photos, initialId, onClose, historyScope }: PhotoViewerProps) 
   const [showShare, setShowShare] = useState(false)
   const index = Math.max(0, photos.findIndex(photo => photo.id === activeId))
   const photo = photos[index]
+  const archived = !photo.exhibitionAsset && !photo.homeOnly
   const creator = photo.creatorId ? getChild(photo.creatorId) : undefined
   const subjects = photo.subjectIds.map(getChild).filter(child => child !== undefined)
   const multiple = photos.length > 1
@@ -442,20 +443,21 @@ function Viewer({ photos, initialId, onClose, historyScope }: PhotoViewerProps) 
         </div>
       </div>
       {info && <aside className="photo-viewer-details" id="photo-viewer-info" aria-label="照片信息" aria-live="polite">
-        {photo.exhibitionAsset ? <div className="photo-viewer-meta">展览素材 · 合成影像</div> : <div className="photo-viewer-meta"><Link to={archiveAlbumPath(photo.albumId)} replace={ownsCurrentEntry} onClick={closeForLink} aria-label={'查看 ' + photo.takenAt + ' 当天相册'}><time dateTime={photo.takenAt}>{photo.takenAt.replaceAll('-', '.')}</time><ArrowUpRight size={12} aria-hidden="true"/></Link><span>{photo.theme}</span></div>}
+        {archived ? <div className="photo-viewer-meta"><Link to={archiveAlbumPath(photo.albumId)} replace={ownsCurrentEntry} onClick={closeForLink} aria-label={'查看 ' + photo.takenAt + ' 当天相册'}><time dateTime={photo.takenAt}>{photo.takenAt.replaceAll('-', '.')}</time><ArrowUpRight size={12} aria-hidden="true"/></Link><span>{photo.theme}</span></div> :
+          <div className="photo-viewer-meta">{photo.homeOnly ? '首页展览素材' : '展览素材 · 合成影像'}</div>}
         <h3>{photo.title}</h3>
         {photo.story && <p>{photo.story}</p>}
-        {!photo.exhibitionAsset && <dl className="photo-byline">
+        {archived && <dl className="photo-byline">
           <div><dt>{photo.photographerType === 'child' ? '小摄影师' : '摄影者'}</dt><dd><Link to={photo.photographerType === 'child' ? '/young-photographers?photographer=' + encodeURIComponent(photo.photographerId) : '/teacher'} replace={ownsCurrentEntry} onClick={closeForLink}>{photographerName(photo)}</Link></dd></div>
           {photo.activity && <div><dt>拍摄活动</dt><dd>{photo.activity}</dd></div>}
           {creator && <div><dt>作品创作者</dt><dd>{creator.name}</dd></div>}
           {subjects.length > 0 && <div><dt>镜头里</dt><dd>{subjects.map((child, position) => <span key={child.id}>{position > 0 && '、'}<Link to={archiveChildPath(child.id)} replace={ownsCurrentEntry} onClick={closeForLink}>{child.name}</Link></span>)}</dd></div>}
         </dl>}
-        <div className="photo-info-actions">
-          {!photo.exhibitionAsset && <button type="button" onClick={copyShare}><Link2 size={15} aria-hidden="true"/>复制作品链接</button>}
+        {archived && <div className="photo-info-actions">
+          <button type="button" onClick={copyShare}><Link2 size={15} aria-hidden="true"/>复制作品链接</button>
           {photo.downloadAllowed === true && <a href={photo.downloadSrc || photo.originalSrc || photo.src} download><Download size={15} aria-hidden="true"/>下载照片</a>}
-        </div>
-        {!photo.exhibitionAsset && showShare && <label className="photo-share-field">作品链接<input ref={shareField} type="url" readOnly value={shareUrl.href}/></label>}
+        </div>}
+        {archived && showShare && <label className="photo-share-field">作品链接<input ref={shareField} type="url" readOnly value={shareUrl.href}/></label>}
       </aside>}
     </div>
   </dialog>

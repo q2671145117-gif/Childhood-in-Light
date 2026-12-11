@@ -19,6 +19,8 @@ export interface DocumentaryVideo {
 export interface Photo extends Publication {
   /** Built-in exhibition illustration, distinct from a catalog record. */
   exhibitionAsset?: true
+  /** A public image displayed by a home chapter without a public archive record. */
+  homeOnly?: true
   id: string
   src: string
   originalSrc?: string
@@ -57,6 +59,10 @@ export interface Photo extends Publication {
   alt: string
 }
 
+export type HomePhoto = Publication & Pick<Photo,
+  'id' | 'width' | 'height' | 'src' | 'originalSrc' | 'thumbSrc' | 'srcSet' | 'ambientSrc' | 'focusSrc' | 'openingCrop'
+>
+
 export interface Album extends Publication {
   id: string
   date: string
@@ -82,6 +88,7 @@ export interface ArchiveData {
   siteAppearance?: import('../../supabase/functions/_shared/presentation.ts').SiteAppearance
   pageSettings?: import('../../supabase/functions/_shared/presentation.ts').PageSettingsMap
   chapters?: HomeChapter[]
+  homePhotos?: HomePhoto[]
   futurePhotoId?: string
   photos: Photo[]
   albums: Album[]

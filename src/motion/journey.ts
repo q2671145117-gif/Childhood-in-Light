@@ -80,7 +80,7 @@ export function buildJourney(source?: ReturnType<typeof createArchive>): readonl
   return defaults.map(beat => {
     const config = archive.chapters.find(chapter => chapter.id === beat.id)
     const page = beat.id === 'future' ? archive.pageSettings?.future : undefined
-    const photo = (id?:string) => id ? archive.getPhoto(id) : undefined
+    const photo = (id?:string) => id ? archive.getHomePhoto(id) : undefined
     return {...beat, config, image:photo(config?.imageId ?? page?.coverId) ?? beat.image,
       echo:photo(config?.echoId ?? page?.featuredIds?.[0]) ?? beat.echo, foreground:photo(config?.foregroundId) ?? beat.foreground,
       background:photo(config?.backgroundId), title:config?.title ?? page?.title ?? beat.title, line:config?.line ?? page?.intro ?? beat.line,

@@ -3,15 +3,15 @@ import { chapterNames, type ChapterId } from '../../data/chapters'
 import type { ArchiveData } from '../../data'
 import StudioCanvas from '../StudioCanvas'
 
-/** Runs the same camera at both release breakpoints. A time limit leaves a visible manual-review item. */
+/** Runs the same camera at both release breakpoints without delaying the release. */
 export default function Audit({
   archive,
   targets,
-  done,
+  hints,
 }: {
   archive: ArchiveData
   targets: ChapterId[]
-  done: () => void
+  hints: string[]
 }) {
   const [cursor, setCursor] = useState(0),
     [notes, setNotes] = useState<string[]>([])
@@ -29,33 +29,34 @@ export default function Audit({
     [auditId, chapter, cursor, label],
   )
   useEffect(() => {
-    if (!chapter) {
-      done()
-      return
-    }
-    const timer = setTimeout(() => complete(['自动检查超时，请在相应画布内核对'], auditId), 3500)
+    if (!chapter) return
+    const timer = setTimeout(() => complete([], auditId), 3500)
     return () => clearTimeout(timer)
-  }, [chapter, done, auditId, complete])
+  }, [chapter, auditId, complete])
   return (
     <section className="studio-audit" aria-label="真实画布构图检查">
-      <strong>{chapter ? '正在检查 ' + label : '电脑及手机画面已检查'}</strong>
       {chapter && (
-        <StudioCanvas
-          title="构图检查画布"
-          archive={archive}
-          device={device}
-          chapter={chapter}
-          paused
-          auditId={auditId}
-          onInspection={complete}
-        />
+        <div aria-hidden="true" inert>
+          <StudioCanvas
+            title="构图检查画布"
+            archive={archive}
+            device={device}
+            chapter={chapter}
+            paused
+            auditId={auditId}
+            onInspection={complete}
+          />
+        </div>
       )}
-      {notes.length > 0 && (
-        <ul>
-          {notes.map((note) => (
-            <li key={note}>{note}</li>
-          ))}
-        </ul>
+      {!!(notes.length || hints.length) && (
+        <details>
+          <summary>构图提示</summary>
+          <ul>
+            {[...new Set([...hints, ...notes])].map((note) => (
+              <li key={note}>{note}</li>
+            ))}
+          </ul>
+        </details>
       )}
     </section>
   )

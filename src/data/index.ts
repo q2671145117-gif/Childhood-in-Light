@@ -1,5 +1,5 @@
 import { mockArchive } from './mock.ts'
-import type { Album, ArchiveData, ArchiveRepository, Child, Photo, PhotographerType, TeacherGroup } from './types.ts'
+import type { Album, ArchiveData, ArchiveRepository, Child, HomePhoto, Photo, PhotographerType, TeacherGroup } from './types.ts'
 
 export type { Album, ArchiveData, ArchiveRepository, Child, DocumentaryVideo, Photo, PhotographerType, PhotoStorage, TeacherGroup } from './types.ts'
 export { themes } from './mock.ts'
@@ -16,14 +16,23 @@ export const mockRepository: ArchiveRepository = {
   async load() { return mockArchive },
 }
 
+function homeDisplayPhoto(photo: HomePhoto): Photo {
+  return {
+    ...photo, homeOnly: true, albumId: '', takenAt: '', photographerType: 'teacher', photographerId: '',
+    subjectIds: [], theme: '', featured: false, home: true, title: '首页展览影像', story: '', alt: '首页展览影像',
+  }
+}
+
 /** 页面共享这些查询，替换数据源后仍按拍摄日期及人物角色关联。 */
 export function createArchive(data: ArchiveData) {
   const photos = [...data.photos].sort((a, b) => b.takenAt.localeCompare(a.takenAt))
+  const homePhotos = data.homePhotos ?? []
   const albums = [...data.albums].sort((a, b) => b.date.localeCompare(a.date))
   const children = data.children
   const byAlbum = new Map(albums.map(album => [album.id, album]))
   const byChild = new Map(children.map(child => [child.id, child]))
   const byPhoto = new Map(photos.map(photo => [photo.id, photo]))
+  const byHomePhoto = new Map(homePhotos.map(photo => [photo.id, homeDisplayPhoto(photo)]))
   const byDate = new Map<string, Photo[]>()
   const bySubject = new Map<string, Photo[]>()
   const byAuthor = new Map<string, Photo[]>()
@@ -70,8 +79,9 @@ export function createArchive(data: ArchiveData) {
   }
 
   return {
-    siteAppearance: data.siteAppearance ?? {}, pageSettings: data.pageSettings ?? {}, photos, albums, children, chapters: data.chapters ?? [], getChild,
+    siteAppearance: data.siteAppearance ?? {}, pageSettings: data.pageSettings ?? {}, photos, homePhotos, albums, children, chapters: data.chapters ?? [], getChild,
     getPhoto: (id: string) => byPhoto.get(id),
+    getHomePhoto: (id: string) => byPhoto.get(id) ?? byHomePhoto.get(id),
     getAlbum: (id: string) => byAlbum.get(id),
     photosForAlbum,
     teacherPhotos: (group?: TeacherGroup) => photos.filter(photo => photo.photographerType === 'teacher' && (!group || photo.teacherGroup === group)),
@@ -89,7 +99,7 @@ const configuredEndpoint = import.meta.env?.VITE_PUBLIC_ARCHIVE_URL?.trim()
 export const publicArchiveEndpoint: string | undefined = configuredEndpoint || undefined
 export let usingSampleContent = !publicArchiveEndpoint
 let activeArchive = createArchive(publicArchiveEndpoint ? { photos: [], albums: [], children: [] } : mockArchive)
-export let { photos, albums, children, chapters, pageSettings, siteAppearance } = activeArchive
+export let { photos, homePhotos, albums, children, chapters, pageSettings, siteAppearance } = activeArchive
 
 export function setPublicArchive(data: ArchiveData) {
   usingSampleContent = false
@@ -98,11 +108,13 @@ export function setPublicArchive(data: ArchiveData) {
   siteAppearance = activeArchive.siteAppearance
   chapters = activeArchive.chapters
   photos = activeArchive.photos
+  homePhotos = activeArchive.homePhotos
   albums = activeArchive.albums
   children = activeArchive.children
 }
 
 export const getPhoto = (id: string) => activeArchive.getPhoto(id)
+export const getHomePhoto = (id: string) => activeArchive.getHomePhoto(id)
 export const getAlbum = (id: string) => activeArchive.getAlbum(id)
 export const getChild = (id: string): Child | undefined => activeArchive.getChild(id)
 export const photosForAlbum = (id: string, type?: PhotographerType) => activeArchive.photosForAlbum(id, type)

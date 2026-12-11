@@ -5,11 +5,13 @@ export function ContentDialog({
   close,
   children,
   busy = false,
+  closeButton = true,
 }: {
   title: string
   close: () => void
   children: ReactNode
   busy?: boolean
+  closeButton?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
@@ -29,9 +31,11 @@ export function ContentDialog({
     >
       <header>
         <h2>{title}</h2>
-        <button type="button" disabled={busy} onClick={close} aria-label="关闭窗口">
-          关闭
-        </button>
+        {closeButton && (
+          <button type="button" disabled={busy} onClick={close} aria-label="关闭窗口">
+            关闭
+          </button>
+        )}
       </header>
       {children}
     </dialog>

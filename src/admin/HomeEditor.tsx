@@ -5,7 +5,6 @@ import {
   EyeOff,
   FilePenLine,
   Film,
-  Check,
   Columns2,
   Eye,
   Image as Picture,
@@ -30,14 +29,12 @@ import {
 import { publicArchiveEndpoint, type ArchiveData } from '../data'
 import { publicArchive } from '../data/publication'
 import {
-  chapterHref,
   chapterNames,
   publicChapters,
   type ChapterId,
   type HomeChapter,
 } from '../data/chapters'
 import { projectUrl, type CmsItem } from './client'
-import { ContentDialog } from './ContentDialog'
 import { previewMedia } from './previewArchive'
 import StudioCanvas from './StudioCanvas'
 import { useStudioDrafts } from './studio/useStudioDrafts'
@@ -56,7 +53,8 @@ import {
   type TextPart,
 } from './studio/model'
 import Inspector from './studio/Inspector'
-import Audit from './studio/Audit'
+import ReleaseDialog from './studio/ReleaseDialog'
+import type { ChapterWrite } from './studio/release'
 import PhotoLibrary from './studio/PhotoLibrary'
 import { StudioResize, useStudioLayout, type StudioPanel } from './studio/useStudioLayout'
 import './content.css'
@@ -70,6 +68,11 @@ const devices = {
   mobile: ['手机', Smartphone],
 } as const
 const clamp = (n: number) => Math.round(Math.min(30, Math.max(-30, n)) * 10) / 10
+function chapterFromHash() {
+  const [route, query] = location.hash.slice(1).split('?')
+  const requested = new URLSearchParams(query).get('chapter')
+  return route === 'home' && requested && Object.hasOwn(chapterNames, requested) ? (requested as ChapterId) : undefined
+}
 export default function HomeEditor({ section, items, onDone }: Props) {
   const [liveEpoch, increment] = useState(0)
   const callback = useRef(onDone)
@@ -78,7 +81,8 @@ export default function HomeEditor({ section, items, onDone }: Props) {
     increment((n) => n + 1)
     callback.current()
   })
-  const draft = useStudioDrafts(afterPublish)
+  const [review, setReview] = useState<ChapterWrite[] | null>(null)
+  const draft = useStudioDrafts(afterPublish, !!review)
   const [leaving, requestLeave] = useState(false)
   useEffect(() => {
     if (!leaving || draft.busy) return
@@ -89,13 +93,25 @@ export default function HomeEditor({ section, items, onDone }: Props) {
     if (draft.dirty.length) void draft.commit(chapterIds)
     else if (['#home', '#future'].includes(location.hash.split('?')[0])) location.hash = 'dashboard'
   }, [leaving, draft.busy, draft.blocked, draft.dirty.length, draft.commit])
-  const [chapter, setChapter] = useState<ChapterId>(section === 'future' ? 'future' : 'opening')
+  const [chapter, setChapter] = useState<ChapterId>(() => section === 'future' ? 'future' : chapterFromHash() ?? 'opening')
   const [selected, select] = useState<ElementKey | undefined>(),
     [device, setDevice] = useState<Device>(() =>
       matchMedia('(max-width: 760px)').matches ? 'mobile' : 'desktop',
     ),
     [paused, pause] = useState(true)
   const [mode, setMode] = useState<'draft' | 'live' | 'compare'>('draft')
+  useEffect(() => {
+    if (section !== 'home') return
+    function directChapter() {
+      const next = chapterFromHash()
+      if (!next) return
+      setChapter(next)
+      select(undefined)
+      pause(true)
+    }
+    window.addEventListener('hashchange', directChapter)
+    return () => window.removeEventListener('hashchange', directChapter)
+  }, [section])
   const [focused, setFocused] = useState(false)
   const [locks, setLocks] = useState<Partial<Record<ChapterId, ElementKey[]>>>({})
   const { panels, openPanel, resize } = useStudioLayout()
@@ -111,10 +127,6 @@ export default function HomeEditor({ section, items, onDone }: Props) {
   useEffect(() => {
     if (panels.film.open) setFilmOpened(true)
   }, [panels.film.open])
-  const [inspected, markInspected] = useState(false)
-  const [auditComplete] = useState(() => () => markInspected(true))
-  const [review, setReview] = useState<ChapterId[] | null>(null),
-    [consent, authorize] = useState(false)
   const [live, setLive] = useState<ArchiveData | null>(null),
     [liveError, setLiveError] = useState(''),
     [mediaError, setMediaError] = useState('')
@@ -367,29 +379,12 @@ export default function HomeEditor({ section, items, onDone }: Props) {
       setWriting((n) => n + 1)
     }
   }
-  const choose = (id: string) => {
-    const other = usage.get(id)?.some((p) => p.chapter === chapter && p.slot !== slot)
-    if (other && !window.confirm('本章另一个图位已使用这张照片。确认有意重复使用？')) return
+  function choose(id: string) {
     patch({ [photoFields[slot]]: id })
   }
   function openReview(ids: ChapterId[]) {
-    markInspected(false)
-    setReview(ids)
-    authorize(false)
-  }
-  const checks = review ? checkCuration(draft.book, items, review) : []
-  if (review) {
-    const available = (kind: CmsItem['kind']) =>
-      new Set(
-        items
-          .filter((i) => i.kind === kind && i.published_at && !i.deleted_at && i.consented)
-          .map((i) => i.id),
-      )
-    const set = [available('photo'), available('album'), available('child')] as const
-    for (const id of review)
-      if (draft.book[id].href?.trim() && !chapterHref(draft.book[id].href?.trim(), ...set)) {
-        checks.push({ text: chapterNames[id] + ' 的按钮链接不是公开的站内目标。', blocking: true })
-      }
+    if (more.current) more.current.open = false
+    setReview(draft.releaseItems(ids))
   }
   const source = (kind: 'draft' | 'live') => {
     const isDraft = kind === 'draft',
@@ -625,7 +620,7 @@ export default function HomeEditor({ section, items, onDone }: Props) {
               </button>
               <button
                 className="studio-publish"
-                disabled={draft.busy || draft.blocked}
+                disabled={draft.busy}
                 onClick={() => openReview([chapter])}
               >
                 发布
@@ -652,6 +647,9 @@ export default function HomeEditor({ section, items, onDone }: Props) {
                   >
                     <Save size={15} />
                     保存草稿
+                  </button>
+                  <button disabled={draft.busy} onClick={() => openReview(chapterIds)}>
+                    <FilePenLine size={15} />统一发布六章
                   </button>
                   <button aria-pressed={mode === 'draft'} onClick={() => switchVersion('draft')}>
                     <FilePenLine size={15} />
@@ -843,77 +841,23 @@ export default function HomeEditor({ section, items, onDone }: Props) {
         </div>
       </section>
       {review && (
-        <ContentDialog
-          title="策展发布检查"
-          close={() => {
-            if (!draft.busy) setReview(null)
+        <ReleaseDialog
+          chapters={review}
+          working={items}
+          archive={archive}
+          live={live}
+          layoutReady={mediaReady}
+          layoutHints={checkCuration(draft.book, items, review.map(({ id }) => id))
+            .filter((issue) => !issue.blocking)
+            .map((issue) => issue.text)}
+          busy={draft.busy}
+          close={() => setReview(null)}
+          publish={async (photos) => {
+            const result = await draft.commit(review.map(({ id }) => id), { items: review, photos })
+            if (result) setReview(null)
+            return result
           }}
-        >
-          <p>选择此次发布范围。统一发布会在同一个数据库事务内更新六章。</p>
-          <div className="studio-segment">
-            <button
-              aria-pressed={review.length === 1}
-              onClick={() => {
-                openReview([chapter])
-              }}
-            >
-              仅发布本章
-            </button>
-            <button
-              aria-pressed={review.length === 6}
-              onClick={() => {
-                openReview(chapterIds)
-              }}
-            >
-              统一发布六章
-            </button>
-          </div>
-          <p>{review.map((id) => chapterNames[id]).join('、')}</p>
-          <Audit key={review.join(',')} archive={archive} targets={review} done={auditComplete} />
-          <ul className="studio-checks">
-            {checks.length ? (
-              checks.map((issue, i) => (
-                <li key={i} data-block={issue.blocking}>
-                  {issue.text}
-                </li>
-              ))
-            ) : (
-              <li>
-                <Check size={15} /> 未发现自选照片或构图异常
-              </li>
-            )}
-          </ul>
-          <p>
-            <small>
-              未指定图源的图位使用独立默认展览素材。需回退已发布版本时，可到「发布记录」操作。
-            </small>
-          </p>
-          <label className="studio-check">
-            <input type="checkbox" checked={consent} onChange={(e) => authorize(e.target.checked)} />
-            已核实公开授权，并检查图位、文字与构图
-          </label>
-          {draft.error && (
-            <p className="cms-error" role="alert">
-              {draft.error}
-            </p>
-          )}
-          <footer>
-            <button disabled={draft.busy} onClick={() => setReview(null)}>
-              取消
-            </button>
-            <button
-              className="primary"
-              disabled={
-                !consent || draft.busy || checks.some((i) => i.blocking) || !mediaReady || !inspected
-              }
-              onClick={async () => {
-                if (await draft.commit(review, true)) setReview(null)
-              }}
-            >
-              确认发布
-            </button>
-          </footer>
-        </ContentDialog>
+        />
       )}
     </div>
   )

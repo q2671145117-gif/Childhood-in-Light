@@ -618,20 +618,19 @@
   color: #8c3528;
 }
 .studio-audit {
-  padding: 9px 12px;
-  border: 1px solid #d8dfd5;
-  border-radius: 5px;
+  position: relative;
   font-size: 13px;
 }
-.studio-audit .studio-canvas {
+.studio-audit .studio-canvas[data-device] {
+  position: absolute;
   width: 96px;
   height: 64px;
   min-height: 64px;
-  float: right;
-  margin: -5px 0 3px 9px;
+  opacity: 0;
+  pointer-events: none;
 }
-.studio-audit:has(.studio-canvas) {
-  min-height: 72px;
+.studio-audit details {
+  margin-block: 8px;
 }
 .studio-audit ul {
   padding-left: 15px;
@@ -770,4 +769,95 @@
   .studio .studio-history button {
     padding-inline: 5px;
   }
+}
+
+.studio-release-photos {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.studio-release-body {
+  display: grid;
+  gap: 16px;
+  padding: 16px clamp(14px, 4vw, 22px);
+}
+.studio-release-body h3 {
+  margin: 0 0 7px;
+  font-size: 0.95rem;
+}
+.studio-release-body p,
+.studio-release-body .studio-checks {
+  margin-block: 4px;
+}
+.studio-release-body .studio-audit:not(:has(details)) {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+.studio-release-photo {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--rec-border, #d8e0d9);
+  border-radius: 6px;
+  background: #f7f9f6;
+}
+.studio-release-photo > div:first-child,
+.studio-release-photo > label {
+  display: grid;
+  gap: 4px;
+}
+.studio-release-photo small {
+  color: #526259;
+}
+.studio-release-previews {
+  display: flex;
+  gap: 8px;
+}
+.studio-release-previews figure {
+  width: min(105px, 43%);
+  margin: 0;
+  padding: 4px;
+  border: 1px solid transparent;
+}
+.studio-release-previews figure[data-use='true'] {
+  border-color: #587764;
+  border-radius: 4px;
+}
+.studio-release-previews img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  object-fit: contain;
+  background: #e5ebe6;
+}
+.studio-release-previews figcaption {
+  margin-top: 3px;
+  font-size: 11px;
+}
+.studio-release-consent {
+  align-items: flex-start;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 5px;
+  background: #f1f5ee;
+}
+
+.studio-release-chapters {
+  display: grid;
+  gap: 4px;
+  padding: 0;
+  margin: 0 0 14px;
+  list-style: none;
+}
+.studio-release-chapters li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.studio-release-chapters small {
+  color: #526259;
 }

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { relatesTo } from './libraryModel'
 import { chapterNames } from '../data/chapters'
 import { ContentDialog } from './ContentDialog'
-import { errorText, labelOf, runContentAction } from './contentActions'
+import { errorText, hasArchivePublication, labelOf, runContentAction } from './contentActions'
 import type { CmsItem, ItemKind } from './client'
 
 export default function PhotoUse({
@@ -21,6 +21,8 @@ export default function PhotoUse({
     [person, setPerson] = useState('')
   const [busy, setBusy] = useState(false),
     [error, setError] = useState('')
+  const home = usage === 'hero' || usage === 'echo'
+  const archivePhoto = hasArchivePublication(photo)
   const sourcePage = photo.data.photographerType === 'child' ? 'young' : 'teacher'
   const albumId = String(photo.data.takenAt)
   const album = items.find((i) => i.kind === 'album' && i.id === albumId && !i.deleted_at)
@@ -50,8 +52,8 @@ export default function PhotoUse({
     setBusy(true)
     setError('')
     try {
-      if (photo.status !== 'published' || !photo.consented || photo.deleted_at)
-        throw Error('请先取得授权并发布照片。')
+      if (photo.deleted_at) throw Error('此照片已归入回收站。')
+      if (!home && !archivePhoto) throw Error('此用途需要已向摄影档案公开的照片。')
       let kind: ItemKind = 'chapter',
         id = chapter,
         field = usage === 'hero' ? 'imageId' : 'echoId',
@@ -91,9 +93,8 @@ export default function PhotoUse({
           },
         ],
       })
-      saved(
-        '已保存' + (usage === 'featured' ? '精选作品标记' : '展示位置') + '草稿，请在对应栏目审核发布。',
-      )
+      saved(home ? '已保存首页图位草稿。' : '已保存展示位置草稿。')
+      if (home) location.hash = 'home?chapter=' + chapter
     } catch (e) {
       setError(errorText(e))
     } finally {
@@ -109,15 +110,19 @@ export default function PhotoUse({
           <select value={usage} onChange={(e) => setUsage(e.target.value)}>
             <option value="hero">首页章节主图</option>
             <option value="echo">首页章节副图</option>
-            <option value="gallery">
-              {sourcePage === 'young' ? '小小摄影师' : '周老师的镜头'} · 展厅封面
-            </option>
-            {album && <option value="album">{albumId} · 相册封面</option>}
-            {people.length > 0 && <option value="child">已授权成长册封面</option>}
-            <option value="featured">精选作品</option>
+            {archivePhoto && (
+              <>
+                <option value="gallery">
+                  {sourcePage === 'young' ? '小小摄影师' : '周老师的镜头'} · 展厅封面
+                </option>
+                {album && <option value="album">{albumId} · 相册封面</option>}
+                {people.length > 0 && <option value="child">已授权成长册封面</option>}
+                <option value="featured">精选作品</option>
+              </>
+            )}
           </select>
         </label>
-        {(usage === 'hero' || usage === 'echo') && (
+        {home && (
           <>
             <label>
               选择章节
@@ -130,6 +135,7 @@ export default function PhotoUse({
               </select>
             </label>
             {duplicates.length > 0 && <p>已用于 {duplicates.join('、')}。</p>}
+            <p>图位会先保存在首页草稿中。可在首页编辑器内确认公开授权并一起发布。</p>
           </>
         )}
         {usage === 'child' && (
@@ -156,7 +162,7 @@ export default function PhotoUse({
           disabled={busy || (usage === 'child' && !person)}
           onClick={() => void submit()}
         >
-          保存展示草稿
+          {home ? '保存并打开首页编辑器' : '保存展示草稿'}
         </button>
       </footer>
     </ContentDialog>

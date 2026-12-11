@@ -28,13 +28,31 @@ export function labelOf(item: CmsItem) {
 
 export function statusOf(item: CmsItem) {
   if (item.deleted_at) return '已移入回收站'
+  if (item.kind === 'photo' && item.data.homeOnly === true && item.published_at && item.consented) {
+    return item.status === 'draft' ? '有新草稿 · 旧版仅首页' : '仅首页'
+  }
   if (item.status === 'published') return '已发布'
   return item.published_at ? '有新草稿 · 旧版已发布' : '私密草稿'
 }
 
+export function canUseArchivePhoto(row: CmsItem) {
+  return (
+    row.kind === 'photo' &&
+    !row.deleted_at &&
+    row.data.homeOnly !== true &&
+    row.data.visibility !== 'private'
+  )
+}
+
+export function hasArchivePublication(row: CmsItem) {
+  return canUseArchivePhoto(row) && !!row.published_at && row.consented
+}
+
 export function errorText(error: unknown) {
   const msg =
-    error && typeof error === 'object' && 'message' in error ? String(error.message) : String(error ?? '')
+    error && typeof error === 'object' && 'message' in error
+      ? String(error.message)
+      : String(error ?? '')
   if (/duplicate|unique|23505/i.test(msg)) return '已有相同的记录或文件，请重新选择。'
   if (/conflict|stale|40001/i.test(msg)) return '记录已在另一处更新，请关闭编辑器并刷新后重试。'
   return chineseError({ message: msg }, '操作未能完成。请刷新核对记录或查看发布记录后重试。')

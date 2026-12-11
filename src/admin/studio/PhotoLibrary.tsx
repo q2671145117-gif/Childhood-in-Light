@@ -160,7 +160,7 @@ export default function PhotoLibrary({ items, book, chapter, slot, choose }: Pro
               <span className="studio-thumb">{link && <img alt="" src={link} />}</span>
               <strong>{row.data.title || row.data.activity || row.data.takenAt || '摄影作品'}</strong>
               <small>
-                {row.data.takenAt} · {row.published_at ? '已公开' : '草稿'}
+                {row.data.takenAt} · {row.data.homeOnly === true ? '首页专用' : row.published_at ? '已公开' : '草稿'}
               </small>
               {places.length > 0 && (
                 <small>
