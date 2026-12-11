@@ -1,6 +1,6 @@
 import { photoTitle } from '../_shared/photoTitle.ts'
 import {projectPresentation} from '../_shared/presentation.ts'
-import { chapterPhotoIds, publicChapters } from '../_shared/chapters.ts'
+import { chapterPhotoIds, homeStyle, publicChapters } from '../_shared/chapters.ts'
 
 type Fields = Record<string, unknown>
 type LiveRow = { kind: string; id: string; data: Fields; published_at: string; media_key?: string | null }
@@ -108,6 +108,7 @@ export function projectCatalog(input: unknown, base: string, now = Date.now()) {
   const future = rows.find(r => r.kind === 'settings' && r.id === 'site')?.data.futurePhotoId
   return {
     ...projectPresentation(Object.fromEntries(rows.filter(r=>r.kind==='settings' && r.id.startsWith('page-')).map(r=>[r.id.slice(5),r.data])),rows.find(r=>r.kind==='settings' && r.id==='site-appearance')?.data,byPhoto),
+    homeStyle: homeStyle(rows.find(row => row.kind === 'settings' && row.id === 'home-style')?.data),
     photos, homePhotos: homePhotos.filter(photo => homeIds.has(photo.id)), chapters,
     futurePhotoId: photoIds.has(text(future)) ? text(future) : undefined,
     albums: albums.map(r => {

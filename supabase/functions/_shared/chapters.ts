@@ -17,21 +17,25 @@ const layerRanges = {
   depth:[-0.4,0.4], blur:[0,1], focusX:[0,100], focusY:[0,100], zoom:[1,2], z:[-5,5],
 } as const
 const textRanges = {x:[-30,30], y:[-30,30], size:[0.65,1.45], weight:[300,700], tracking:[-0.05,0.25], leading:[0.95,2]} as const
-const environmentRanges = {warmth:[0,1], brightness:[0.5,1.45], grain:[0,1], blur:[0,1]} as const
+const environmentRanges = {warmth:[0,1], brightness:[0.5,1.45], grain:[0,1], blur:[0,1], intensity:[0,1.5]} as const
 export type LayerStyle = Partial<Record<keyof typeof layerRanges, number>> & {hidden?: boolean}
 export type TextStyle = Partial<Record<keyof typeof textRanges, number>> & {
   hidden?:boolean; font?:'sans'|'serif'|'system'; align?:'left'|'center'|'right'; color?:string
 }
 export type ChapterEnvironment = Partial<Record<keyof typeof environmentRanges, number>>
+export type HomeStyle = { mood?: Partial<Mood>; environment?: ChapterEnvironment }
+export type HomeStyleConfig = HomeStyle & {
+  overrides?: Partial<Record<ChapterId, HomeStyle & {useOwnStyle:boolean}>>
+}
 type Responsive<T> = Partial<Record<CurationDevice, T>>
 
-export type HomeChapter = {
+export type HomeChapter = HomeStyle & {
   version?: 2
   subtitle?: string
   backgroundId?: string
   layers?: Partial<Record<LayerKey, Responsive<LayerStyle>>>
   typography?: Partial<Record<TextKey, Responsive<TextStyle>>>
-  environment?: ChapterEnvironment
+  useOwnStyle?: boolean
   id: ChapterId
   title?: string
   line?: string
@@ -43,7 +47,6 @@ export type HomeChapter = {
   foregroundId?: string
   action?: string
   href?: string
-  mood?: Mood
 }
 
 const shortText = (value: unknown, max: number) =>
@@ -59,6 +62,34 @@ function numbers<K extends string>(input: unknown, ranges: Record<K,readonly [nu
     if (typeof n === 'number' && Number.isFinite(n)) result[key] = Math.min(ranges[key][1],Math.max(ranges[key][0],n))
   }
   return result
+}
+
+function normalizedStyle(input: Record<string,unknown>): HomeStyle {
+  const mood: Partial<Mood> = {}
+  const source = input.mood
+  if (object(source)) for (const key of ['background','blob1','blob2'] as const) {
+    const color = source[key]
+    if (validColor(color)) mood[key] = color.toLowerCase()
+  }
+  const environment = numbers(input.environment,environmentRanges)
+  return {
+    ...(Object.keys(mood).length > 0 && {mood}),
+    ...(Object.keys(environment).length > 0 && {environment}),
+  }
+}
+
+/** Preserve style values separately from whether a chapter is permitted to use them. */
+export function homeStyle(input: unknown): HomeStyleConfig | undefined {
+  if (!object(input)) return
+  const style: HomeStyleConfig = normalizedStyle(input)
+  const overrides: NonNullable<HomeStyleConfig['overrides']> = {}
+  if (object(input.overrides)) for (const id of Object.keys(chapterNames) as ChapterId[]) {
+    const entry = input.overrides[id]
+    if (!object(entry) || typeof entry.useOwnStyle !== 'boolean') continue
+    overrides[id] = {...normalizedStyle(entry),useOwnStyle:entry.useOwnStyle}
+  }
+  if (Object.keys(overrides).length) style.overrides = overrides
+  return Object.keys(style).length ? style : undefined
 }
 
 function layerStyle(input: Record<string,unknown>): LayerStyle {
@@ -123,21 +154,18 @@ export function publicChapters(
   if (!Array.isArray(input)) return []
   for (const row of input) {
     if (!row || typeof row.id !== 'string' || !Object.hasOwn(chapterNames, row.id) || (row.visibility && row.visibility !== 'public')) continue
-    const mood = row.mood
     const opening = row.id === 'opening'
     const layers = responsiveStyles(row.layers, opening ? ['main','echo','foreground','background'] as const : ['main','echo','background'] as const, layerStyle)
     const typography = responsiveStyles(row.typography,['title','subtitle','line','caption','action'] as const,textStyle)
-    const environment = numbers(row.environment,environmentRanges)
     chapters.set(row.id, {
       ...(row.version === 2 && {version:2 as const}), subtitle:shortText(row.subtitle,80),
-      ...(layers && {layers}), ...(typography && {typography}), ...(Object.keys(environment).length && {environment}),
+      ...(layers && {layers}), ...(typography && {typography}), ...normalizedStyle(row),
+      ...(typeof row.useOwnStyle === 'boolean' && {useOwnStyle:row.useOwnStyle}),
       backgroundId:photoId(row.backgroundId),
       id: row.id, title: shortText(row.title, 80), line: shortText(row.line, 360), action: shortText(row.action, 40),
       href: chapterHref(row.href, photos, albums, children), imageId: photoId(row.imageId), echoId: photoId(row.echoId),
       foregroundId: opening ? photoId(row.foregroundId) : undefined, caption: shortText(row.caption, 120),
       echoCaption: shortText(row.echoCaption, 120), foregroundCaption: opening ? shortText(row.foregroundCaption,120) : undefined,
-      mood: mood && [mood.background,mood.blob1,mood.blob2].every(validColor)
-        ? { background: mood.background, blob1: mood.blob1, blob2: mood.blob2 } : undefined,
     })
   }
   return [...chapters.values()]

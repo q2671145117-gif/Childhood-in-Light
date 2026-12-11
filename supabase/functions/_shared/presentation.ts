@@ -51,6 +51,7 @@ export type PageSettings = {
   title?: string
   intro?: string
   ambient?: string
+  useOwnAmbient?: boolean
   coverId?: string
   featuredIds?: string[]
   mode?: ViewType
@@ -66,6 +67,12 @@ export type SiteAppearance = {
   background?: string
   ink?: string
   font?: keyof typeof fontNames
+  navStyle?: 'solid'
+  navBackground?: string
+  navInk?: string
+  footerStyle?: 'centered'
+  footerBackground?: string
+  footerInk?: string
   mode?: 'depth' | 'grid' | 'list'
   nav?: NavItem[]
   motion?: { speed?: number; follow?: number; blur?: number; distance?: number }
@@ -102,6 +109,15 @@ export function readableInk(background = '#f4f0e7', ink = '#191c19') {
   if ((Math.max(bg, fg) + 0.05) / (Math.min(bg, fg) + 0.05) >= 4.5) return ink
   return (bg + 0.05) / 0.05 >= 1.05 / (bg + 0.05) ? '#000000' : '#ffffff'
 }
+
+/** An authored site color takes precedence over legacy page colors. */
+export function pageColors(page: PageSettings | undefined, site: SiteAppearance) {
+  const background =
+    page?.useOwnAmbient === true
+      ? page.ambient ?? site.background
+      : site.background ?? (page?.useOwnAmbient !== false ? page?.ambient : undefined)
+  return { background, ink: background ? readableInk(background, site.ink) : site.ink }
+}
 function match<T extends string>(v: unknown, allowed: readonly T[]) {
   return typeof v === 'string' && allowed.includes(v as T) ? (v as T) : undefined
 }
@@ -136,6 +152,7 @@ export function pagePresentation(
     title: text(v.title, 80),
     intro: text(v.intro, 420),
     ambient: hex(v.ambient),
+    useOwnAmbient: typeof v.useOwnAmbient === 'boolean' ? v.useOwnAmbient : undefined,
     coverId: id(v.coverId),
     featuredIds: featured.length ? featured : undefined,
     mode: match(v.mode, pageViews[key]),
@@ -186,6 +203,12 @@ export function sitePresentation(
     font: match(v.font, Object.keys(fontNames) as (keyof typeof fontNames)[]),
     background: hex(v.background),
     ink: hex(v.background) || hex(v.ink) ? readableInk(hex(v.background), hex(v.ink)) : undefined,
+    navStyle: match(v.navStyle, ['solid']),
+    navBackground: hex(v.navBackground),
+    navInk: hex(v.navInk),
+    footerStyle: match(v.footerStyle, ['centered']),
+    footerBackground: hex(v.footerBackground),
+    footerInk: hex(v.footerInk),
     mode: match(v.mode, galleryViews),
     nav: nav.length ? nav : undefined,
     motion: Object.keys(motion).length ? motion : undefined,
