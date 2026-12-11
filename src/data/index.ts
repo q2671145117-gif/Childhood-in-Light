@@ -45,7 +45,7 @@ export function createArchive(data: ArchiveData) {
   for (const photo of photos) {
     group(byDate, photo.albumId, photo)
     for (const id of photo.subjectIds) group(bySubject, id, photo)
-    if (photo.photographerType === 'child') group(byAuthor, photo.photographerId, photo)
+    if (photo.photographerType === 'child' && photo.photographerId) group(byAuthor, photo.photographerId, photo)
   }
   const photosForAlbum = (id: string, type?: PhotographerType) => {
     const collection = byDate.get(id) ?? []

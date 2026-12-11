@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
 
 export function ContentDialog({
   title,
@@ -14,10 +14,15 @@ export function ContentDialog({
   closeButton?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = ref.current
+    const opener = document.activeElement
     dialog?.showModal()
-    return () => dialog?.close()
+    return () => {
+      dialog?.close()
+      if (document.activeElement === document.body && opener instanceof HTMLElement && opener.isConnected)
+        opener.focus({ preventScroll: true })
+    }
   }, [])
   return (
     <dialog
@@ -26,7 +31,10 @@ export function ContentDialog({
       aria-label={title}
       onCancel={(event) => {
         event.preventDefault()
-        if (!busy) close()
+        if (!busy) {
+          event.currentTarget.close()
+          close()
+        }
       }}
     >
       <header>

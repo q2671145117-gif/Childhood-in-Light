@@ -1,12 +1,20 @@
 import { useState } from 'react'
 import { type CmsItem } from './client'
 import { errorText, labelOf, photoGroups, runContentAction } from './contentActions'
-import { readPresets, suggestedPresets, type UploadMetadata } from './uploadMetadata'
+import {
+  readPresets,
+  suggestedPresets,
+  templateFields,
+  uploadDestinations,
+  type UploadMetadata,
+} from './uploadMetadata'
 
 type Props = {
   items: CmsItem[]
   values: UploadMetadata
   update: (values: Partial<UploadMetadata>) => void
+  chooseSource: (source: UploadMetadata['photographerType']) => void
+  explicitSource?: UploadMetadata['photographerType']
   running: boolean
   onDone: () => void
   date: string
@@ -18,6 +26,8 @@ export default function UploadBatchFields({
   items,
   values,
   update,
+  chooseSource,
+  explicitSource,
   running,
   onDone,
   date,
@@ -45,11 +55,16 @@ export default function UploadBatchFields({
     const preset = [...suggestedPresets, ...saved].find((p) => p.id === id)
     if (!preset) return
     const valid = new Set(children.map((child) => child.id))
-    const subjectIds = preset.fields.subjectIds.filter((person) => valid.has(person))
-    const author = preset.fields.photographerId
+    const fields = templateFields(id) ?? preset.fields
+    const subjectIds = fields.subjectIds?.filter((person) => valid.has(person))
+    const author = fields.photographerId
     const missing =
-      subjectIds.length !== preset.fields.subjectIds.length || (!!author && !valid.has(author))
-    update({ ...preset.fields, subjectIds, photographerId: valid.has(author) ? author : '' })
+      subjectIds?.length !== fields.subjectIds?.length || (!!author && !valid.has(author))
+    update({
+      ...fields,
+      ...(subjectIds && { subjectIds }),
+      ...(author !== undefined && { photographerId: valid.has(author) ? author : '' }),
+    })
     setNotice(missing ? '已套用预设。已归档或删除的人物关联已略过。' : '已套用预设。')
     setName(saved.some((p) => p.id === id) ? preset.name : '')
   }
@@ -85,6 +100,20 @@ export default function UploadBatchFields({
       <legend>拍摄信息</legend>
       <div className="cms-upload-fields cms-upload-basic">
         <label>
+          摄影来源
+          <select
+            aria-label="摄影来源"
+            value={explicitSource ?? ''}
+            onChange={(event) => chooseSource(event.target.value === 'child' ? 'child' : 'teacher')}
+          >
+            <option value="" disabled>
+              按预设或默认来源
+            </option>
+            <option value="teacher">{uploadDestinations.teacher}</option>
+            <option value="child">{uploadDestinations.child}</option>
+          </select>
+        </label>
+        <label>
           批量拍摄日期
           <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         </label>
@@ -98,6 +127,9 @@ export default function UploadBatchFields({
           />
         </label>
       </div>
+      <p className="cms-upload-destination" role="status">
+        本批目标展厅 <strong>{uploadDestinations[values.photographerType]}</strong>
+      </p>
       <label className="cms-upload-check">
         <input
           type="checkbox"
@@ -134,22 +166,6 @@ export default function UploadBatchFields({
           </label>
         </div>
         <div className="cms-upload-fields">
-          <label>
-            摄影来源
-            <select
-              value={values.photographerType}
-              onChange={(e) =>
-                update({
-                  photographerType: e.target.value === 'child' ? 'child' : 'teacher',
-                  photographerId: '',
-                  photographerLabel: '',
-                })
-              }
-            >
-              <option value="teacher">周老师的镜头</option>
-              <option value="child">小小摄影师</option>
-            </select>
-          </label>
           {values.photographerType === 'teacher' ? (
             <label>
               摄影者署名

@@ -27,6 +27,14 @@ const Upload = lazy(() => import('./Upload'))
 const Content = lazy(() => import('./Content'))
 const HomeEditor = lazy(() => import('./HomeEditor'))
 const Maintenance = lazy(() => import('./Maintenance'))
+
+function uploadSource(): 'teacher' | 'child' | undefined {
+  const [route, query] = location.hash.split('?')
+  if (route !== '#upload') return
+  const source = new URLSearchParams(query).get('source')
+  if (source === 'teacher' || source === 'child') return source
+}
+
 function Brand() {
   return (
     <div className="cms-brand">
@@ -93,6 +101,7 @@ function Login({
 
 function Workspace({ session }: { session: Session }) {
   const [section, setSection] = useState(currentSection)
+  const [suggestedSource, setSuggestedSource] = useState(uploadSource)
   const [narrow, setNarrow] = useState(() => window.matchMedia('(max-width: 800px)').matches)
   const [mobile, setMobile] = useState(false)
   const [sidebar, setSidebar] = useState(() => savedSidebar(session.user.id))
@@ -177,6 +186,7 @@ function Workspace({ session }: { session: Session }) {
   useEffect(() => {
     const sync = () => {
       setSection(currentSection())
+      setSuggestedSource(uploadSource())
       setMobile(false)
       window.scrollTo(0, 0)
     }
@@ -296,7 +306,7 @@ function Workspace({ session }: { session: Session }) {
               ))}
             {(visitedUpload || section === 'upload') && (
               <div hidden={section !== 'upload'}>
-                <Upload onDone={refresh} defaults={defaults} items={items} />
+                <Upload onDone={refresh} defaults={defaults} items={items} suggestedSource={suggestedSource} />
               </div>
             )}
             {initialized && (section === 'home' || section === 'future') && (

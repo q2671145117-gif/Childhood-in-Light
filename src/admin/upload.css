@@ -25,9 +25,7 @@
   background: #dfece1;
   border-color: #265a41;
 }
-.cms-upload-actions,
-.cms-upload-pages,
-.cms-queue-title {
+.cms-upload-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -84,39 +82,6 @@
   flex: 1 0 100%;
   font-size: 0.85rem;
   margin: 0;
-}
-.cms-queue-title {
-  justify-content: space-between;
-}
-.cms-upload-list {
-  padding: 0;
-  margin: 0;
-  list-style: none;
-}
-.cms-upload-list li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 4px 12px;
-  border-bottom: 1px solid #d9e0dc;
-  padding: 10px 0;
-}
-.cms-file-name {
-  overflow-wrap: anywhere;
-}
-.cms-file-state {
-  font-size: 0.85rem;
-}
-.cms-upload-list progress {
-  width: 100%;
-  accent-color: #48795c;
-}
-.cms-file-error {
-  color: #973a2a;
-  font-size: 0.9rem;
-}
-.cms-upload-pages {
-  margin-top: 14px;
 }
 @media (max-width: 560px) {
   .cms-import-options > label:not(.cms-upload-check) {
@@ -252,14 +217,41 @@
   gap: 10px;
 }
 .cms-upload-basic {
-  grid-template-columns: minmax(145px, 0.65fr) minmax(0, 1.35fr);
+  grid-template-columns: minmax(145px, 1fr) minmax(145px, 0.8fr) minmax(145px, 1fr);
+}
+
+.cms-upload-destination strong {
+  color: #244d3c;
+}
+
+.cms-upload-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+  color: #4c6356;
+}
+
+.cms-upload-queue-preview {
+  margin-top: 10px;
+  max-height: clamp(220px, 40vh, 420px);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
+}
+
+.cms-upload-queue-preview:focus-visible {
+  outline: 2px solid #476854;
+  outline-offset: 2px;
 }
 .cms-upload-extra {
   border-top: 1px solid #d8dfda;
   margin-top: 3px;
 }
-.cms-upload-extra > summary,
-.cms-upload-queue > summary {
+.cms-upload-extra > summary {
   padding-block: 9px;
   cursor: pointer;
   font-size: 0.87rem;
@@ -272,14 +264,7 @@
   margin: 8px 0 12px;
   font-size: 0.86rem;
 }
-.cms-upload-queue {
-  border-top: 1px solid #d8dfda;
-  margin-top: 10px;
-}
-.cms-upload-queue .cms-queue-title span {
-  font-size: 0.82rem;
-}
-@media (max-width: 480px) {
+@media (max-width: 540px) {
   .cms-upload-steps {
     gap: 6px 10px;
   }
@@ -292,8 +277,7 @@
   .cms-upload-basic {
     grid-template-columns: minmax(0, 1fr);
   }
-  .cms-upload-extra > summary,
-  .cms-upload-queue > summary {
+  .cms-upload-extra > summary {
     min-height: 44px;
   }
 }

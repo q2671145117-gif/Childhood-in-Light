@@ -1,4 +1,4 @@
-import { client } from './client'
+import { chineseError, client, type CmsItem } from './client'
 import { privateStorage } from './privateStorage'
 import { blankUpload, metadataForPhoto, type UploadSettings } from './uploadMetadata'
 
@@ -7,9 +7,26 @@ type Variant = keyof typeof edgeLimits
 const variants = Object.keys(edgeLimits) as Variant[]
 export const photoAccept = '.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp'
 export const supportedPhotoName = (name: string) => /\.(jpe?g|png|webp)$/i.test(name)
-export const newUploadIdentity = () => ({ id: crypto.randomUUID(), mediaKey: crypto.randomUUID() })
-type Identity = { id:string; mediaKey:string; sequence?:number }
-type Progress = (percent: number) => void
+export const newUploadIdentity = () => ({ id: crypto.randomUUID() })
+type Identity = { id: string; sequence?: number }
+export type UploadPhase = 'processing' | 'uploading' | 'saving'
+type Progress = (percent: number, phase?: UploadPhase) => void
+export type PhotoMatch = {
+  item: CmsItem
+  placement?: Partial<Record<'title' | 'takenAt' | 'photographerType' | 'teacherGroup' | 'category' | 'activity', string>>
+    & { homeOnly?: boolean }
+  state: 'draft' | 'published' | 'unpublished' | 'trash'
+  has_publication_history: boolean
+  media_ready: boolean
+  live_media_matches: boolean
+  matched_live: boolean
+}
+type ImportResult =
+  | { status: 'saved'; id: string; takenAt: string; detectedDate?: string }
+  | { status: 'duplicate'; match: PhotoMatch; detectedDate?: string }
+
+const noDate = '缺少拍摄日期。请设置批量拍摄日期，再重试。'
+const maxFileBytes = 64 * 1024 * 1024
 
 interface ExistingPhoto { id: string; data: Record<string, unknown>; updated_at: string }
 
@@ -109,8 +126,9 @@ function readHeader(bytes: Uint8Array): { date?: string; orientation: number } {
       if (size > bytes.length - at - 8) break
       if (tag === (png ? 'eXIf' : 'EXIF')) {
         const chunkEnd = at + 8 + size
+        if (png && chunkEnd + 4 > bytes.length) break
         const info = readExif(bytes.subarray(at + 8, chunkEnd))
-        if (png && info.orientation !== 1 && chunkEnd + 4 <= bytes.length) {
+        if (png && info.orientation !== 1) {
           view.setUint32(chunkEnd, crc32(bytes.subarray(at + 4, chunkEnd)))
         }
         return info
@@ -122,8 +140,10 @@ function readHeader(bytes: Uint8Array): { date?: string; orientation: number } {
 }
 
 async function inspectFile(file: File) {
-  if (file.size > 64 * 1024 * 1024) throw Error('单张图片超过 64 MB，请先缩小副本再导入。')
-  const raw = await file.arrayBuffer()
+  if (file.size > maxFileBytes) throw Error('单张图片超过 64 MB，请先缩小副本再导入。')
+  const raw = await file.arrayBuffer().catch(() => {
+    throw Error('无法读取原文件，请确认它仍在设备上或重新选择文件。')
+  })
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', raw))
   const { date, orientation } = readHeader(new Uint8Array(raw))
   const source = orientation === 1 ? file : new Blob([raw], { type: file.type })
@@ -155,7 +175,7 @@ const orientationMatrices: Record<number, (w: number, h: number) => [number, num
   8: w => [0, -1, 1, 0, 0, w],
 }
 
-async function renderPhoto(file: Blob, orientation: number, onProgress: Progress) {
+async function decodePhoto(file: Blob, orientation: number) {
   let bitmap: ImageBitmap
   try { bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' }) }
   catch { throw Error('无法解码此图片，请检查文件是否完整。') }
@@ -171,6 +191,11 @@ async function renderPhoto(file: Blob, orientation: number, onProgress: Progress
     context.drawImage(bitmap, 0, 0)
     context.restore()
   }
+  return { width, height, paint, close: () => bitmap.close() }
+}
+
+async function renderPhoto(file: Blob, orientation: number, onProgress: Progress) {
+  const { width, height, paint, close } = await decodePhoto(file, orientation)
   const blobs = {} as Record<Variant, Blob>, variantWidths = {} as Record<Variant, number>
   let ambientColor = '#fcfcfa'
   try {
@@ -195,11 +220,11 @@ async function renderPhoto(file: Blob, orientation: number, onProgress: Progress
         const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/webp', name === 'display' ? .9 : .82))
         if (!blob || blob.type !== 'image/webp') throw Error('浏览器无法生成 WebP，请更新浏览器后重试。')
         blobs[name] = blob
-        onProgress(12 + (index + 1) * 8)
+        onProgress(12 + (index + 1) * 8, 'processing')
       } finally { canvas.width = canvas.height = 0 }
     }
     return { width, height, variantWidths, ambientColor, blobs }
-  } finally { bitmap.close() }
+  } finally { close() }
 }
 
 /** Browser-only preprocessing also used by real image regression tests. Original bytes never enter the adapter. */
@@ -208,55 +233,153 @@ export async function preparePhoto(file: File) {
   return { date, checksum, ...await renderPhoto(source, orientation, () => {}) }
 }
 
-async function putDerivatives(key: string, blobs: Record<Variant, Blob>, onProgress: Progress) {
-  const existing = await privateStorage.list(key)
-  if (existing.error) throw Error('无法读取私有影像库，请检查登录状态和网络。')
-  const uploaded = new Set(existing.data.map(item => item.name))
-  for (const [index, name] of variants.entries()) {
-    if (!uploaded.has(`${name}.webp`)) {
-      const result = await privateStorage.upload(`${key}/${name}.webp`, blobs[name])
-      if (result.error) throw Error('派生图上传未完成，请检查网络后重试。')
-    }
-    onProgress(54 + (index + 1) * 8)
+async function previewSource(file: File) {
+  // Most camera metadata fits in this prefix. For large PNG/WebP chunks, seek to the next header.
+  const prefix = new Uint8Array(await file.slice(0, 128 * 1024).arrayBuffer())
+  const info = readHeader(prefix)
+  if (info.orientation !== 1) return {
+    ...info, source: new Blob([prefix, file.slice(prefix.length)], { type: file.type }),
   }
+  if (info.date || prefix.length === file.size) return { ...info, source: file }
+  const png = ascii(prefix, 1, 7) === 'PNG\r\n\x1a\n'
+  const webp = ascii(prefix, 0, 4) === 'RIFF' && ascii(prefix, 8, 4) === 'WEBP'
+  if (!png && !webp) return { ...info, source: file }
+  let offset = png ? 8 : 12
+  for (let index = 0; index < 1024 && offset + 8 <= file.size; index++) {
+    const header = offset + 8 <= prefix.length
+      ? prefix.subarray(offset, offset + 8)
+      : new Uint8Array(await file.slice(offset, offset + 8).arrayBuffer())
+    const size = new DataView(header.buffer, header.byteOffset, 8).getUint32(png ? 0 : 4, webp)
+    const end = offset + 8 + size
+    if (end > file.size) break
+    if (ascii(header, png ? 4 : 0, 4) === (png ? 'eXIf' : 'EXIF') && size <= 1024 * 1024) {
+      const part = new Uint8Array(await file.slice(offset + 8, end).arrayBuffer())
+      const tail = readExif(part)
+      if (tail.orientation === 1) return { ...tail, source: file }
+      if (png && end + 4 <= file.size) {
+        const joined = new Uint8Array(4 + part.length)
+        joined.set(header.subarray(4))
+        joined.set(part, 4)
+        const crc = new DataView(new ArrayBuffer(4))
+        crc.setUint32(0, crc32(joined))
+        return { ...tail, source: new Blob([file.slice(0, offset + 8), part, crc, file.slice(end + 4)], { type: file.type }) }
+      }
+      return { ...tail, source: new Blob([file.slice(0, offset + 8), part, file.slice(end)], { type: file.type }) }
+    }
+    offset = end + (png ? 4 : size % 2)
+  }
+  return { ...info, source: file }
+}
+
+/** Queue previews stay local and retain only a downsampled blob after the original is decoded. */
+export async function prepareUploadPreview(file: File, edge = 288) {
+  if (file.size > maxFileBytes) throw Error('单张图片超过 64 MB，请先缩小副本再导入。')
+  const { source, orientation, date } = await previewSource(file)
+  const { width, height, paint, close } = await decodePhoto(source, orientation)
+  const canvas = document.createElement('canvas')
+  try {
+    const ratio = Math.min(1, edge / Math.max(width, height))
+    canvas.width = Math.max(1, Math.round(width * ratio))
+    canvas.height = Math.max(1, Math.round(height * ratio))
+    const context = canvas.getContext('2d', { colorSpace: 'srgb' })
+    if (!context) throw Error('无法生成本地预览。')
+    context.imageSmoothingQuality = 'high'
+    paint(context)
+    const thumb = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/webp', .78))
+    if (!thumb) throw Error('无法生成本地预览。')
+    return { thumb, date, width, height }
+  } finally {
+    close()
+    canvas.width = canvas.height = 0
+  }
+}
+
+async function existingDerivatives(key: string) {
+  const existing = await privateStorage.list(key).catch(error => ({ error, data: null }))
+  if (existing.error || !existing.data) throw Error('检查私有影像文件失败。' + chineseError(existing.error, '请重新连接后重试。'))
+  return new Set(existing.data.map(item => item.name))
+}
+
+async function putDerivatives(key: string, blobs: Record<Variant, Blob>, onProgress: Progress, present?: Set<string>) {
+  let uploaded = present ?? await existingDerivatives(key)
+  const labels = { display: '高清展示图', medium: '中等尺寸图', thumb: '缩略图', focus: '景深图', ambient: '环境图' }
+  const size = variants.reduce((total, name) => total + blobs[name].size, 0)
+  let confirmed = 0
+  onProgress(54, 'uploading')
+  for (const name of variants) {
+    const filename = name + '.webp'
+    if (!uploaded.has(filename)) {
+      const result = await privateStorage.upload(key + '/' + filename, blobs[name]).catch(error => ({ error }))
+      if (result.error) {
+        // The same digest can be finishing from another browser or an upload acknowledgment can be lost.
+        try {
+          uploaded = await existingDerivatives(key)
+        } catch {
+          throw Error(labels[name] + '上传结果待核对。' + chineseError(result.error, '请连接影像库后重试。'))
+        }
+        if (!uploaded.has(filename)) throw Error(labels[name] + '上传失败。' + chineseError(result.error, '请重试此项。'))
+      }
+    }
+    confirmed += blobs[name].size
+    onProgress(54 + Math.round(40 * confirmed / size), 'uploading')
+  }
+}
+
+export async function lookupPhotoMatch(checksum: string): Promise<PhotoMatch | null> {
+  const { data, error } = await client.rpc('cms_photo_match', { p_checksum: checksum })
+  if (error) throw Error('重复记录查询失败。' + chineseError(error, '请重新连接后重试。'))
+  return (data as PhotoMatch | null) ?? null
 }
 
 async function importFile(file: File, identity: Identity, settings: UploadSettings, onProgress: Progress, row?: ExistingPhoto) {
   const { checksum, date, source, orientation } = await inspectFile(file)
-  onProgress(5)
+  onProgress(5, 'processing')
   const save = () => storeInspected(source, orientation, identity, settings, onProgress, checksum, date, row)
   // Serialize matching files across same-origin tabs without blocking different photographs.
   return navigator.locks ? navigator.locks.request(`cms-import-${checksum}`, save) : save()
 }
 
 async function storeInspected(file: Blob, orientation: number, identity: Identity, settings: UploadSettings,
-  onProgress: Progress, checksum: string, date?: string, row?: ExistingPhoto) {
-  const { data: existing, error } = await client.from('cms_items').select('id,media_key').eq('kind', 'photo').eq('checksum', checksum).maybeSingle()
-  if (error) throw Error('无法核对重复文件，请检查登录状态和网络。')
-  if (existing) {
+  onProgress: Progress, checksum: string, date?: string, row?: ExistingPhoto): Promise<ImportResult> {
+  const { data, error } = await client.rpc('cms_claim_photo_import', { p_checksum: checksum })
+  const claim = data as { match?: PhotoMatch | null; media_key?: string } | null
+  if (error || !claim) throw Error('无法核对重复文件。' + chineseError(error, '请重新连接后重试。'))
+  if (claim.match) {
     if (row) throw Error('这张照片已在影像库中，请选择其他文件。')
-    return existing.id === identity.id ? 'saved' : 'duplicate'
+    const existing = claim.match.item
+    if (existing.id === identity.id && !existing.deleted_at && claim.match.media_ready) {
+      onProgress(100, 'saving')
+      return { status: 'saved', id: existing.id, takenAt: existing.data.takenAt, detectedDate: date }
+    }
+    return { status: 'duplicate', match: claim.match, detectedDate: date }
   }
+  if (!claim.media_key) throw Error('无法为照片分配存储位置，请检查网络后重试。')
+  const mediaKey = claim.media_key
   const takenAt = (typeof row?.data.takenAt === 'string' ? row.data.takenAt : undefined) || (settings.overrideDate ? settings.date : date || settings.date)
-  if (!takenAt) throw Error('缺少拍摄日期。请设置批量拍摄日期，再重试。')
+  if (!takenAt) throw Error(noDate)
   const { blobs, ...dimensions } = await renderPhoto(file, orientation, onProgress)
-  await putDerivatives(identity.mediaKey, blobs, onProgress)
-  const data = {
+  await putDerivatives(mediaKey, blobs, onProgress)
+  const metadata = {
     story: '', alt: '', featured: false, downloadAllowed: false,
     ...metadataForPhoto(settings, takenAt, identity.sequence),
     ...row?.data, takenAt, ...dimensions,
   }
-  const result = await client.rpc('cms_save_items', { p_items: [{ kind: 'photo', id: identity.id, data,
-    media_key: identity.mediaKey, checksum, ...(row && { expected_updated_at: row.updated_at }) }] })
-  if (result.error) {
+  onProgress(97, 'saving')
+  const result = await Promise.resolve(client.rpc('cms_save_items', { p_items: [{ kind: 'photo', id: identity.id, data: metadata,
+    media_key: mediaKey, checksum, expected_updated_at: row?.updated_at ?? null }] })).catch(error => ({ error, data: null }))
+  if (result.error || result.data !== 1) {
     // A saved row may outlive a lost response; another tab may also win the unique checksum race.
-    const check = await client.from('cms_items').select('id,media_key').eq('kind', 'photo').eq('checksum', checksum).maybeSingle()
-    if (check.data?.id === identity.id && check.data.media_key === identity.mediaKey) return 'saved'
-    if (check.data && !row) return 'duplicate'
-    throw Error(row ? '替换未保存，请刷新记录确认是否已被修改。' : '草稿未保存，请检查网络与权限后重试。')
+    const check = await lookupPhotoMatch(checksum).catch(() => null)
+    if (check?.item.id === identity.id && check.item.media_key === mediaKey && !check.item.deleted_at && check.media_ready) {
+      onProgress(100, 'saving')
+      return { status: 'saved', id: identity.id, takenAt: check.item.data.takenAt, detectedDate: date }
+    }
+    if (check && !row) return { status: 'duplicate', match: check, detectedDate: date }
+    const fallback = row ? '请刷新记录后重试。' : '请检查连接后重试此项。'
+    throw Error((row ? '照片替换未确认。' : '草稿保存未确认。') + chineseError(result.error, fallback))
   }
-  onProgress(100)
-  return 'saved'
+  onProgress(100, 'saving')
+  return { status: 'saved', id: identity.id, takenAt, detectedDate: date }
 }
 
 export async function uploadPhoto(file: File, identity: Identity, settings: UploadSettings, progress: Progress) {
@@ -265,10 +388,26 @@ export async function uploadPhoto(file: File, identity: Identity, settings: Uplo
 }
 
 export async function replacePhoto(file: File, row: ExistingPhoto, progress: Progress = () => {}) {
-  try { await importFile(file, { id: row.id, mediaKey: crypto.randomUUID() }, { ...blankUpload, date: '', overrideDate: false }, progress, row) }
+  try { await importFile(file, { id: row.id }, { ...blankUpload, date: '', overrideDate: false }, progress, row) }
   catch (error) { throw localizedError(error) }
 }
 
+/** A restore writes only absent derivatives of the same original, leaving the immutable key unchanged. */
+export async function prepareRestoredPhoto(file: File, row: CmsItem, progress: Progress = () => {}) {
+  try {
+    if (!row.deleted_at || !row.media_key) throw Error('这张照片已不在回收站，请刷新后再操作。')
+    const { checksum, source, orientation } = await inspectFile(file)
+    if (checksum !== row.checksum) throw Error('所选文件与原照片不一致，无法恢复。')
+    const existing = await existingDerivatives(row.media_key)
+    if (variants.some(name => !existing.has(name + '.webp'))) {
+      const { blobs } = await renderPhoto(source, orientation, progress)
+      await putDerivatives(row.media_key, blobs, progress, existing)
+    }
+    progress(97, 'saving')
+    return { id: row.id, expected_updated_at: row.updated_at }
+  } catch (error) { throw localizedError(error) }
+}
+
 function localizedError(error: unknown) {
-  return error instanceof Error && /^[\u3400-\u9fff]/.test(error.message) ? error : Error('处理失败，请确认浏览器支持安全连接、文件可读取，随后重试。')
+  return Error(chineseError(error, '处理失败，请确认浏览器使用安全连接，重新选择可读取的图片后重试。'))
 }

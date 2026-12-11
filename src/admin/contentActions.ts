@@ -56,7 +56,7 @@ export function errorText(error: unknown) {
       : String(error ?? '')
   if (/duplicate|unique|23505/i.test(msg)) return '已有相同的记录或文件，请重新选择。'
   if (/conflict|stale|40001/i.test(msg)) return '记录已在另一处更新，请关闭编辑器并刷新后重试。'
-  return chineseError({ message: msg }, '操作未能完成。请刷新核对记录或查看发布记录后重试。')
+  return chineseError(error, '操作未能完成。请刷新核对记录或查看发布记录后重试。')
 }
 
 export async function runContentAction(name: string, params: Record<string, unknown>) {

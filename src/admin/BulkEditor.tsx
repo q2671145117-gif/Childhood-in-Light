@@ -84,7 +84,8 @@ export function BulkEditor({
     <ContentDialog title={'批量修改 ' + rows.length + ' 张照片'} close={close} busy={busy}>
       <form onSubmit={submit}>
         <fieldset disabled={busy || completed > 0} className="cms-bulk-fields">
-          <p>勾选要统一修改的字段。可选字段留空将清除原值。</p>
+          <p>勾选要统一写入草稿的字段。要同时更新已公开作品的归档，请在照片列表选择「移动到」。</p>
+          <small>可选字段留空将清除原值。</small>
           {fields.map(([key, label]) => (
             <div key={key}>
               <label className="cms-check">

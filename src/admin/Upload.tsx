@@ -1,61 +1,87 @@
 import { useEffect, useRef, useState } from 'react'
 import { Folder, ImagePlus, UploadCloud } from 'lucide-react'
-import { newUploadIdentity, photoAccept, supportedPhotoName, uploadPhoto } from './media'
+import {
+  newUploadIdentity,
+  photoAccept,
+  prepareRestoredPhoto,
+  supportedPhotoName,
+  uploadPhoto,
+} from './media'
 import { client, type CmsItem } from './client'
+import { errorText, runContentAction } from './contentActions'
 import UploadBatchFields from './UploadBatchFields'
-import UploadReview from './UploadReview'
-import { blankUpload, type UploadMetadata } from './uploadMetadata'
+import UploadQueue, { type UploadEntry } from './UploadQueue'
+import UploadReview, { loadUploadPhotos } from './UploadReview'
+import PhotoMove from './PhotoMove'
+import type { PhotoMoveResult } from './photoMoveActions'
+import {
+  batchMetadataPatch,
+  blankUpload,
+  metadataForPhoto,
+  uploadSettingsFromPhoto,
+  type UploadMetadata,
+  type UploadSettings,
+} from './uploadMetadata'
 import './upload.css'
 
-type State = 'waiting' | 'running' | 'saved' | 'published' | 'duplicate' | 'failed'
-type Entry = {
-  identity: ReturnType<typeof newUploadIdentity> & { sequence: number }
-  file: File
-  state: State
-  percent: number
-  message?: string
+type Checkpoint = {
+  settings: UploadSettings
+  revision: number
+  takenAt: string
+  restoredFields?: Record<string, unknown>
 }
-const stateText: Record<State, string> = {
-  waiting: '待导入',
-  running: '处理中',
-  saved: '已存为草稿',
-  published: '已发布',
-  duplicate: '已跳过重复照片',
-  failed: '需要重试',
-}
-const pageSize = 25
+type Outcome = 'imported' | 'reused' | 'restored' | 'moved' | 'skipped'
+type Entry = UploadEntry & { checkpoint?: Checkpoint; outcome?: Outcome; mayAuthorize?: boolean }
+type SettingsKey = keyof UploadSettings
+const distinct = <T,>(entries: T[]) => [...new Set(entries)]
 
 export default function Upload({
   onDone,
   defaults,
+  suggestedSource,
   items,
 }: {
   onDone: () => void | Promise<void>
   items: CmsItem[]
-  defaults?: { photographerLabel?: string; activity?: string }
+  suggestedSource?: UploadMetadata['photographerType']
+  defaults?: {
+    photographerLabel?: string
+    activity?: string
+    photographerType?: UploadMetadata['photographerType']
+  }
 }) {
   const [entries, setEntries] = useState<Entry[]>([])
   const [running, setRunning] = useState(false)
   const [dragging, setDragging] = useState(false)
   const [date, setDate] = useState('')
+  const [overrideDate, setOverrideDate] = useState(false)
   const [edited, setEdited] = useState<Partial<UploadMetadata>>({})
+  const [explicitSource, setExplicitSource] = useState<UploadMetadata['photographerType']>()
+  const [entrySource, setEntrySource] = useState(suggestedSource)
+  const [formGeneration, restartForm] = useState(0)
+  const [review, setReview] = useState<{ ids: string[]; mayAuthorize: Set<string> } | null>(null)
+  const [move, setMove] = useState<{ entry: UploadEntry; republish: boolean } | null>(null)
+  const [auditWarning, setAuditWarning] = useState('')
+  const [notice, setNotice] = useState('')
+  const [stale, setStale] = useState<string[]>([])
+  const sequence = useRef(0)
+  const revision = useRef(0)
+  const editedAt = useRef(new Map<SettingsKey, number>())
+  const busy = useRef(false)
+  const mounted = useRef(true)
+  const folderInput = useRef<HTMLInputElement>(null)
+  const finished = useRef(onDone)
+  finished.current = onDone
   const values: UploadMetadata = {
     ...blankUpload,
     activity: defaults?.activity ?? '',
     photographerLabel: defaults?.photographerLabel ?? '',
+    photographerType: entrySource ?? (defaults?.photographerType === 'child' ? 'child' : 'teacher'),
     ...edited,
+    ...(explicitSource && { photographerType: explicitSource }),
   }
-  const [review, setReview] = useState<string[] | null>(null)
-  const sequence = useRef(0)
-  const [auditWarning, setAuditWarning] = useState('')
-  const [overrideDate, setOverrideDate] = useState(false)
-  const [notice, setNotice] = useState('')
-  const [page, setPage] = useState(0)
-  const busy = useRef(false),
-    mounted = useRef(true),
-    folderInput = useRef<HTMLInputElement>(null)
-  const finished = useRef(onDone)
-  finished.current = onDone
+  const settings = { ...values, date, overrideDate }
+
   useEffect(() => {
     mounted.current = true
     folderInput.current?.setAttribute('webkitdirectory', '')
@@ -72,6 +98,47 @@ export default function Upload({
     }
   }, [])
 
+  function resetBatchForm() {
+    setDate('')
+    setOverrideDate(false)
+    setEdited({})
+    setExplicitSource(undefined)
+    setStale([])
+    setAuditWarning('')
+    editedAt.current.clear()
+    revision.current = 0
+    restartForm((generation) => generation + 1)
+  }
+  useEffect(() => {
+    if (entries.length || entrySource === suggestedSource) return
+    setEntrySource(suggestedSource)
+    resetBatchForm()
+  }, [entries.length, entrySource, suggestedSource])
+
+  function markEdits(keys: SettingsKey[]) {
+    const nextRevision = ++revision.current
+    for (const key of keys) editedAt.current.set(key, nextRevision)
+  }
+  function chooseSource(source: UploadMetadata['photographerType']) {
+    setExplicitSource(source)
+    if (source === 'child' && values.photographerType !== 'child') {
+      markEdits(['photographerType', 'photographerId'])
+      setEdited((previous) => ({ ...previous, photographerId: '' }))
+    } else markEdits(['photographerType'])
+  }
+  function setBatchFields(next: Partial<UploadMetadata>) {
+    const patch = { ...next }
+    const lockedSource = explicitSource ?? entrySource
+    if (lockedSource) {
+      if (patch.photographerType && patch.photographerType !== lockedSource) {
+        delete patch.photographerId
+        delete patch.photographerLabel
+      }
+      delete patch.photographerType
+    }
+    markEdits(Object.keys(patch) as SettingsKey[])
+    setEdited((previous) => ({ ...previous, ...patch }))
+  }
   function addFiles(files: FileList | null) {
     if (!files || busy.current) return
     const list = Array.from(files)
@@ -86,82 +153,407 @@ export default function Upload({
     }))
     setEntries((previous) => [...previous, ...additions])
     setNotice(
-      list.length > accepted.length ? `已略过 ${list.length - accepted.length} 个不支持的文件。` : '',
+      list.length > accepted.length
+        ? `已略过 ${list.length - accepted.length} 个不支持的文件。`
+        : '',
     )
   }
-  function update(entry: Entry, patch: Partial<Entry>) {
+  function update(entry: UploadEntry, patch: Partial<Entry>) {
     if (mounted.current)
-      setEntries((items) =>
-        items.map((item) => (item.identity.id === entry.identity.id ? { ...item, ...patch } : item)),
+      setEntries((previous) =>
+        previous.map((item) =>
+          item.identity.id === entry.identity.id ? { ...item, ...patch } : item,
+        ),
       )
   }
-  async function run(batch: Entry[]) {
-    if (busy.current || !batch.length) return
+  async function job(work: () => Promise<void>) {
+    if (busy.current) return
+    busy.current = true
+    setRunning(true)
+    try {
+      await work()
+    } catch (error) {
+      if (mounted.current) setNotice(errorText(error))
+    } finally {
+      busy.current = false
+      if (mounted.current) setRunning(false)
+    }
+  }
+
+  async function run(batch: UploadEntry[]) {
+    if (!batch.length) return
     if (overrideDate && !date) {
       setNotice('请先选择统一使用的拍摄日期。')
       return
     }
-    busy.current = true
-    setRunning(true)
-    setNotice('正在导入，请保持此页面打开。')
-    const settings = { ...values, date, overrideDate }
-    const attempt = crypto.randomUUID()
-    let cursor = 0,
-      saved = 0,
-      duplicates = 0,
-      failed = 0
-    async function worker() {
-      while (mounted.current && cursor < batch.length) {
-        const entry = batch[cursor++]
-        update(entry, { state: 'running', percent: 1, message: undefined })
-        try {
-          const result = await uploadPhoto(entry.file, entry.identity, settings, (percent) =>
-            update(entry, { percent }),
-          )
-          if (result === 'duplicate') duplicates++
-          else saved++
-          update(entry, { state: result === 'duplicate' ? 'duplicate' : 'saved', percent: 100 })
-        } catch (error) {
-          failed++
-          update(entry, {
-            state: 'failed',
-            message: error instanceof Error ? error.message : '无法导入，请重试。',
-          })
+    await job(async () => {
+      setNotice('正在导入，请保持此页面打开。')
+      const attempt = crypto.randomUUID(),
+        startRevision = revision.current
+      let cursor = 0,
+        saved = 0,
+        failed = 0
+      const counts = { draft: 0, published: 0, unpublished: 0, trash: 0 }
+      async function worker() {
+        while (mounted.current && cursor < batch.length) {
+          const entry = batch[cursor++]
+          update(entry, { state: 'running', percent: 1, phase: 'processing', message: undefined })
+          try {
+            const result = await uploadPhoto(
+              entry.file,
+              entry.identity,
+              settings,
+              (percent, phase) => update(entry, phase ? { percent, phase } : { percent }),
+            )
+            if (result.status === 'duplicate') {
+              counts[result.match.state]++
+              update(entry, {
+                state: 'duplicate',
+                duplicate: result.match,
+                detectedDate: result.detectedDate,
+                percent: 100,
+              })
+            } else {
+              saved++
+              update(entry, {
+                state: 'saved',
+                savedId: result.id,
+                percent: 100,
+                outcome: 'imported',
+                detectedDate: result.detectedDate,
+                takenAt: result.takenAt,
+                checkpoint: { settings, revision: startRevision, takenAt: result.takenAt },
+              })
+            }
+          } catch (error) {
+            failed++
+            update(entry, { state: 'failed', message: errorText(error) })
+          }
         }
       }
-    }
-    // Limit simultaneous image decodes on smaller screens and bound memory use on desktops.
-    await Promise.all(
-      Array.from(
-        { length: Math.min(batch.length, matchMedia('(max-width: 700px)').matches ? 1 : 3) },
-        worker,
-      ),
+      // Limit simultaneous decodes on small screens. Independent photographs still run in parallel on desktop.
+      await Promise.all(
+        Array.from(
+          { length: Math.min(batch.length, matchMedia('(max-width: 700px)').matches ? 1 : 3) },
+          worker,
+        ),
+      )
+      const duplicateCount = Object.values(counts).reduce((total, count) => total + count, 0)
+      try {
+        const { error } = await client.rpc('cms_upload_result', {
+          p_attempt: attempt,
+          p_failed: failed,
+          p_total: saved + duplicateCount + failed,
+        })
+        if (mounted.current) setAuditWarning(error ? '工作台暂未收到本批导入统计。' : '')
+      } catch {
+        if (mounted.current) setAuditWarning('工作台暂未收到本批导入统计。')
+      }
+      if (mounted.current) {
+        const existing = counts.draft + counts.published
+        setNotice(
+          `已导入 ${saved} 张，库中已有 ${existing} 张，回收站 ${counts.trash} 张，已撤回 ${counts.unpublished} 张，失败 ${failed} 张。`,
+        )
+        void finished.current()
+      }
+    })
+  }
+
+  function keysSince(checkpoint: Checkpoint) {
+    return [...editedAt.current]
+      .filter(([, version]) => version > checkpoint.revision)
+      .map(([key]) => key)
+  }
+  const unsynced = entries.filter(
+    (entry) =>
+      entry.state === 'saved' &&
+      entry.savedId &&
+      entry.checkpoint &&
+      keysSince(entry.checkpoint).length,
+  )
+  async function syncDraftEdits() {
+    if (!unsynced.length) return
+    if (overrideDate && !date) throw new Error('请先选择统一使用的拍摄日期。')
+    const checkpoint = revision.current
+    const rows = new Map(
+      (await loadUploadPhotos(unsynced.map((entry) => entry.savedId!))).map((row) => [row.id, row]),
     )
-    try {
-      const { error } = await client.rpc('cms_upload_result', {
-        p_attempt: attempt,
-        p_failed: failed,
-        p_total: saved + duplicates + failed,
-      })
-      if (mounted.current) setAuditWarning(error ? '队列已处理，工作台暂未收到本批统计。' : '')
-    } catch {
-      if (mounted.current) setAuditWarning('队列已处理，工作台暂未收到本批统计。')
+    const conflicts: Entry[] = []
+    const revisions = unsynced.flatMap((entry) => {
+      const baseline = entry.checkpoint!
+      const row = rows.get(entry.savedId!)
+      if (!row || row.status !== 'draft' || row.published_at || row.deleted_at) return []
+      const next = batchMetadataPatch(
+        row.data,
+        baseline.settings,
+        settings,
+        keysSince(baseline),
+        baseline.takenAt,
+        entry.detectedDate,
+        entry.identity.sequence,
+        baseline.restoredFields,
+      )
+      if (next.conflicts.length) conflicts.push(entry)
+      return [{ entry, row, ...next }]
+    })
+    if (conflicts.length) {
+      setStale(conflicts.map((entry) => entry.identity.id))
+      throw new Error(
+        `「${conflicts[0].file.name}」等 ${conflicts.length} 张的批量字段已在影像库修改，请重新核对。`,
+      )
     }
-    busy.current = false
+    const p_items = revisions
+      .filter(({ patch }) => Object.keys(patch).length > 0)
+      .map(({ row, patch }) => ({
+        kind: 'photo',
+        id: row.id,
+        data: { ...row.data, ...patch },
+        expected_updated_at: row.updated_at,
+      }))
+    if (p_items.length) await runContentAction('cms_save_items', { p_items })
     if (mounted.current) {
-      setRunning(false)
-      setNotice(`本次导入完成。已保存 ${saved} 张，重复 ${duplicates} 张，失败 ${failed} 张。`)
-      void finished.current()
+      const updated = new Map(revisions.map((next) => [next.entry.identity.id, next]))
+      const ignored = new Set(
+        unsynced
+          .filter(({ identity }) => !updated.has(identity.id))
+          .map(({ identity }) => identity.id),
+      )
+      setEntries((previous) =>
+        previous.map((entry) => {
+          const next = updated.get(entry.identity.id)
+          if (next)
+            return {
+              ...entry,
+              takenAt: next.takenAt,
+              checkpoint: {
+                settings: next.settings,
+                revision: checkpoint,
+                takenAt: next.takenAt,
+                restoredFields: entry.checkpoint?.restoredFields && {
+                  ...next.row.data,
+                  ...next.patch,
+                },
+              },
+            }
+          if (!ignored.has(entry.identity.id)) return entry
+          const row = rows.get(entry.savedId!)
+          return {
+            ...entry,
+            checkpoint: undefined,
+            state: row ? 'reused' : 'skipped',
+            message: row ? '影像库已有更新，保留库中版本。' : '这张照片已移出本次发布。',
+          }
+        }),
+      )
+      setStale([])
+      if (ignored.size)
+        setNotice(
+          `已同步 ${p_items.length} 张；另有 ${ignored.size} 张在影像库中的状态已变化，原记录已保留。`,
+        )
     }
   }
-  const waiting = entries.filter((item) => item.state === 'waiting'),
-    failed = entries.filter((item) => item.state === 'failed')
-  const pages = Math.max(1, Math.ceil(entries.length / pageSize)),
-    current = Math.min(page, pages - 1)
-  const visible = entries.slice(current * pageSize, (current + 1) * pageSize)
-  const savedIds = entries.filter((item) => item.state === 'saved').map((item) => item.identity.id)
+
+  function restoredCheckpoint(data: Record<string, unknown>): Checkpoint {
+    return {
+      settings: uploadSettingsFromPhoto(data, date, overrideDate),
+      revision: revision.current,
+      takenAt: String(data.takenAt ?? ''),
+      restoredFields: data,
+    }
+  }
+
+  async function keepLatest() {
+    const targets = new Set(stale)
+    const affected = entries.filter((entry) => targets.has(entry.identity.id))
+    await job(async () => {
+      const latest = new Map(
+        (
+          await loadUploadPhotos(
+            affected.flatMap((entry) => (entry.savedId ? [entry.savedId] : [])),
+          )
+        ).map((row) => [row.id, row]),
+      )
+      setEntries((previous) =>
+        previous.map((entry) => {
+          if (!targets.has(entry.identity.id)) return entry
+          const row = entry.savedId && latest.get(entry.savedId)
+          if (!row || row.status !== 'draft' || row.published_at)
+            return { ...entry, checkpoint: undefined, state: row ? 'reused' : 'skipped' }
+          return {
+            ...entry,
+            checkpoint: restoredCheckpoint(row.data),
+            takenAt: String(row.data.takenAt ?? ''),
+          }
+        }),
+      )
+      setStale([])
+      setNotice('已保留冲突照片的库中最新信息。可重新检查本批草稿。')
+    })
+  }
+
+  async function restore(batch: UploadEntry[]) {
+    const matches = new Map(
+      batch.flatMap((entry) =>
+        entry.duplicate?.state === 'trash' ? [[entry.duplicate.item.id, entry] as const] : [],
+      ),
+    )
+    if (!matches.size) return
+    await job(async () => {
+      try {
+        if (overrideDate && !date) throw new Error('请先选择统一使用的拍摄日期。')
+        setNotice('正在恢复回收站照片…')
+        const p_items = []
+        const changed = editedAt.current
+        for (const entry of matches.values()) {
+          const item = entry.duplicate!.item
+          const target = await prepareRestoredPhoto(entry.file, item, (percent) =>
+            update(entry, { percent }),
+          )
+          const retainedDate = String(item.data.takenAt ?? '')
+          const correctedDate = overrideDate ? date : entry.detectedDate || date
+          const values = metadataForPhoto(settings, retainedDate)
+          const hasSource = changed.has('photographerType') || !!entrySource
+          const source = hasSource ? values.photographerType : item.data.photographerType ?? 'teacher'
+          const changes: Record<string, unknown> = {
+            ...(hasSource && { photographerType: source }),
+            ...(source === 'child' && changed.has('photographerId') && {
+              photographerId: values.photographerId,
+            }),
+            ...(source === 'teacher' && changed.has('photographerLabel') && {
+              photographerLabel: values.photographerLabel,
+            }),
+            ...(changed.has('teacherGroup') && { teacherGroup: values.teacherGroup }),
+            ...(changed.has('category') && { category: values.category }),
+            ...(changed.has('activity') && { activity: values.activity }),
+            ...(changed.has('themes') && { themes: values.themes, theme: values.theme }),
+            ...((changed.has('date') || changed.has('overrideDate')) &&
+              correctedDate && { takenAt: correctedDate }),
+          }
+          p_items.push({ ...target, changes })
+        }
+        const readCurrent = () => loadUploadPhotos([...matches.keys()]).catch(() => [])
+        let current: CmsItem[]
+        try {
+          const result = await runContentAction('cms_restore_photos', { p_items })
+          if (!result?.ok) throw new Error('尚未收到恢复回执，请核对后重试。')
+          current = await readCurrent()
+        } catch (error) {
+          // A missing reply can follow a committed transaction. Recover only the verified private outcome.
+          current = await readCurrent()
+          const actual = new Map(current.map((row) => [row.id, row]))
+          const confirmed = p_items.every((target) => {
+            const before = matches.get(target.id)?.duplicate?.item
+            const row = actual.get(target.id)
+            return (
+              before &&
+              row &&
+              !row.deleted_at &&
+              !row.consented &&
+              !row.published_at &&
+              row.status === 'draft' &&
+              row.data.visibility === 'private' &&
+              row.updated_at !== target.expected_updated_at &&
+              row.checksum === before.checksum &&
+              row.media_key === before.media_key &&
+              Object.entries(target.changes).every(
+                ([key, value]) => JSON.stringify(row.data[key]) === JSON.stringify(value),
+              )
+            )
+          })
+          if (!confirmed) throw error
+        }
+        const restoredData = new Map(current.map((row) => [row.id, row.data]))
+        const restored = new Set(matches.values())
+        const ids = new Set([...restored].map((entry) => entry.identity.id))
+        if (mounted.current) {
+          setEntries((previous) =>
+            previous.map((entry) => {
+              if (
+                entry.state !== 'duplicate' ||
+                !entry.duplicate ||
+                !matches.has(entry.duplicate.item.id)
+              )
+                return entry
+              const row = restoredData.get(entry.duplicate.item.id)
+              return {
+                ...entry,
+                state: ids.has(entry.identity.id) ? 'saved' : 'reused',
+                savedId: entry.duplicate.item.id,
+                outcome: ids.has(entry.identity.id) ? 'restored' : 'reused',
+                mayAuthorize: ids.has(entry.identity.id),
+                message: undefined,
+                percent: 100,
+                takenAt: String(row?.takenAt ?? entry.duplicate.item.data.takenAt ?? ''),
+                checkpoint: row && ids.has(entry.identity.id) ? restoredCheckpoint(row) : undefined,
+              }
+            }),
+          )
+          setNotice(`已恢复 ${matches.size} 张照片为草稿，并应用本批明确设置的拍摄信息。`)
+          void finished.current()
+        }
+      } catch (error) {
+        const message = errorText(error)
+        for (const entry of batch) update(entry, { state: 'duplicate', message })
+        throw error
+      }
+    })
+  }
+
+  async function markMoved(message?: string, result?: PhotoMoveResult) {
+    if (!move || !move.entry.duplicate) return
+    const { entry, republish } = move
+    const existing = entry.duplicate!.item
+    setMove(null)
+    const current = (await loadUploadPhotos([existing.id]).catch(() => []))[0]
+    update(entry, {
+      state: republish ? 'saved' : 'reused',
+      savedId: existing.id,
+      outcome: result?.moved ? 'moved' : 'reused',
+      mayAuthorize: republish,
+      message: undefined,
+      takenAt: String(current?.data.takenAt ?? existing.data.takenAt ?? ''),
+      checkpoint: current && republish ? restoredCheckpoint(current.data) : undefined,
+    })
+    setNotice(message || '已保留原归类，可继续核对并重新发布。')
+    void finished.current()
+  }
+
+  function useExisting(entry: UploadEntry) {
+    const match = entry.duplicate
+    if (!match || match.state === 'trash' || match.state === 'unpublished') return
+    const draft = match.state === 'draft' && !match.matched_live
+    update(entry, {
+      state: draft ? 'saved' : 'reused',
+      savedId: match.item.id,
+      outcome: 'reused',
+      takenAt: String(match.item.data.takenAt ?? ''),
+      mayAuthorize: draft,
+      message: draft ? '已加入本批核对。保留这张照片在库中的信息。' : '继续使用已公开版本。',
+    })
+    setNotice(draft ? '已沿用库中草稿，可在本页核对并发布。' : '已沿用库中照片。')
+  }
+
+  const waiting = entries.filter((item) => item.state === 'waiting')
+  const failed = entries.filter((item) => item.state === 'failed')
+  const duplicates = entries.filter((item) => item.state === 'duplicate')
+  const trash = duplicates.filter((item) => item.duplicate?.state === 'trash')
+  const restorable = new Set(trash.map((item) => item.duplicate!.item.id)).size
+  const savedIds = distinct(
+    entries.flatMap((item) => (item.state === 'saved' && item.savedId ? [item.savedId] : [])),
+  )
   const queued = waiting.length > 0
-  const step = running || queued || failed.length ? 1 : savedIds.length ? 2 : entries.length ? 2 : 0
+  const step = running || queued || failed.length ? 1 : entries.length ? 2 : 0
+  const counts = [
+    ['已导入', entries.filter((entry) => entry.outcome === 'imported').length],
+    ['已发布', entries.filter((entry) => entry.state === 'published').length],
+    ['待处理重复', duplicates.length],
+    ['使用现有', entries.filter((entry) => entry.outcome === 'reused').length],
+    ['已恢复', entries.filter((entry) => entry.outcome === 'restored').length],
+    ['已移动', entries.filter((entry) => entry.outcome === 'moved').length],
+    ['已跳过', entries.filter((entry) => entry.outcome === 'skipped').length],
+    ['失败', failed.length],
+  ]
+
   return (
     <section className="cms-upload" aria-label="照片批量导入">
       <ol className="cms-upload-steps" aria-label="导入流程">
@@ -172,7 +564,7 @@ export default function Upload({
         ))}
       </ol>
       <div
-        className={`cms-drop${dragging ? ' dragging' : ''}`}
+        className={dragging ? 'cms-drop dragging' : 'cms-drop'}
         data-selected={entries.length > 0}
         onDragOver={(e) => {
           e.preventDefault()
@@ -189,7 +581,7 @@ export default function Upload({
           <ImagePlus size={24} aria-hidden="true" />
           <div>
             <h2 aria-live="polite">
-              {entries.length ? '已加入 ' + entries.length + ' 张照片' : '拖入照片或选择文件'}
+              {entries.length ? `已加入 ${entries.length} 张照片` : '拖入照片或选择文件'}
             </h2>
             <p>JPG、PNG、WebP · 每张不超过 64 MB</p>
           </div>
@@ -210,8 +602,7 @@ export default function Upload({
             />
           </label>
           <label className="cms-upload-picker alternate">
-            <Folder size={16} aria-hidden="true" />
-            选择文件夹
+            <Folder size={16} aria-hidden="true" /> 选择文件夹
             <input
               type="file"
               aria-label="选择文件夹"
@@ -226,16 +617,58 @@ export default function Upload({
           </label>
         </div>
       </div>
+      {entries.length > 0 && (
+        <section aria-label="所选照片预览" className="cms-upload-queue-preview" tabIndex={0}>
+          <UploadQueue
+            entries={entries}
+            running={running}
+            date={date}
+            overrideDate={overrideDate}
+            retry={(entry) => void run([entry])}
+            reuse={useExisting}
+            move={(entry) =>
+              setMove({ entry, republish: entry.duplicate?.state === 'unpublished' })
+            }
+            restore={(entry) => void restore([entry])}
+            skip={(entry) => update(entry, { state: 'skipped', outcome: 'skipped' })}
+            remove={(entry) =>
+              setEntries((previous) =>
+                previous.filter(
+                  (item) =>
+                    item.identity.id !== entry.identity.id ||
+                    !['waiting', 'failed'].includes(item.state),
+                ),
+              )
+            }
+            clear={() => {
+              if (waiting.length && !window.confirm('移除尚未导入的照片？')) return
+              setEntries([])
+              sequence.current = 0
+              setNotice('已清空本页队列。')
+              resetBatchForm()
+            }}
+          />
+        </section>
+      )}
       <UploadBatchFields
+        key={formGeneration}
         items={items}
         values={values}
-        update={(next) => setEdited((previous) => ({ ...previous, ...next }))}
+        update={setBatchFields}
+        explicitSource={explicitSource ?? entrySource}
+        chooseSource={chooseSource}
         running={running}
         onDone={onDone}
         date={date}
-        setDate={setDate}
+        setDate={(value) => {
+          markEdits(['date'])
+          setDate(value)
+        }}
         overrideDate={overrideDate}
-        setOverrideDate={setOverrideDate}
+        setOverrideDate={(value) => {
+          markEdits(['overrideDate'])
+          setOverrideDate(value)
+        }}
       />
       <section className="cms-upload-next" aria-label="导入与发布操作">
         <div className="cms-upload-actions">
@@ -246,8 +679,8 @@ export default function Upload({
               disabled={running || !queued}
               onClick={() => void run(waiting)}
             >
-              <UploadCloud size={17} aria-hidden="true" />
-              开始导入{queued ? `（${waiting.length}）` : ''}
+              <UploadCloud size={17} aria-hidden="true" /> 开始导入
+              {queued ? `（${waiting.length}）` : ''}
             </button>
           )}
           {failed.length > 0 && (
@@ -255,91 +688,108 @@ export default function Upload({
               重试失败项（{failed.length}）
             </button>
           )}
-          {!running && savedIds.length > 0 && (
-            <button className={queued ? '' : 'primary'} onClick={() => setReview(savedIds)}>
-              检查并发布本批照片
+          {restorable > 0 && (
+            <button type="button" disabled={running} onClick={() => void restore(trash)}>
+              批量恢复并导入（{restorable}）
+            </button>
+          )}
+          {savedIds.length > 0 && (
+            <button
+              type="button"
+              className={queued ? '' : 'primary'}
+              disabled={running}
+              onClick={() =>
+                void job(async () => {
+                  await syncDraftEdits()
+                  if (mounted.current)
+                    setReview({
+                      ids: savedIds,
+                      mayAuthorize: new Set(
+                        entries.flatMap((entry) =>
+                          entry.savedId && entry.mayAuthorize ? [entry.savedId] : [],
+                        ),
+                      ),
+                    })
+                })
+              }
+            >
+              预览并发布本批照片
+            </button>
+          )}
+          {stale.length > 0 && (
+            <button type="button" disabled={running} onClick={() => void keepLatest()}>
+              保留库中最新信息
+            </button>
+          )}
+          {unsynced.length > 0 && (
+            <button
+              type="button"
+              disabled={running}
+              onClick={() =>
+                void job(async () => {
+                  await syncDraftEdits()
+                  if (mounted.current) {
+                    setNotice('本批草稿已同步拍摄信息。')
+                    void finished.current()
+                  }
+                })
+              }
+            >
+              保存本批修改（{unsynced.length}）
             </button>
           )}
         </div>
-        <p role="status">{notice || '导入时自动压缩和识别重复项，处理后的照片保留为私密草稿。'}</p>
+        <p role="status">{notice || '导入自动压缩照片并保留为草稿。确认授权后发布。'}</p>
         {auditWarning && <p role="status">{auditWarning}</p>}
+        {counts.some(([, count]) => count) && (
+          <ul className="cms-upload-counts" aria-label="本批导入统计">
+            {counts.map(([label, count]) =>
+              count ? (
+                <li key={label}>
+                  {label} <strong>{count}</strong>
+                </li>
+              ) : null,
+            )}
+          </ul>
+        )}
       </section>
       {review && (
         <UploadReview
-          ids={review}
+          ids={review.ids}
+          mayAuthorize={review.mayAuthorize}
           items={items}
           onClose={() => setReview(null)}
-          onPublished={(ids, receipt) => {
+          onPublished={(ids, receipt, continueReview) => {
             const released = new Set(ids)
             setEntries((previous) =>
               previous.map((entry) =>
-                released.has(entry.identity.id) ? { ...entry, state: 'published' } : entry,
+                entry.savedId && released.has(entry.savedId) && entry.state === 'saved'
+                  ? { ...entry, state: 'published' }
+                  : entry,
               ),
             )
-            setReview(null)
+            if (!continueReview) setReview(null)
             setNotice(receipt)
             void onDone()
           }}
         />
       )}
-      {entries.length > 0 && (
-        <details className="cms-upload-queue" open={failed.length ? true : undefined}>
-          <summary>导入队列 · {entries.length} 张</summary>
-          <div className="cms-queue-title">
-            <span>
-              {waiting.length ? '待导入 ' + waiting.length + ' 张' : running ? '正在处理' : '队列已处理'}
-            </span>
-            <button
-              type="button"
-              disabled={running}
-              onClick={() => {
-                if (waiting.length && !window.confirm('移除尚未导入的照片？')) return
-                setEntries([])
-                sequence.current = 0
-                setPage(0)
-                setNotice('已清空本页队列。')
-              }}
-            >
-              清空队列
-            </button>
-          </div>
-          {visible.length > 0 && (
-            <ul className="cms-upload-list">
-              {visible.map((item) => (
-                <li key={item.identity.id}>
-                  <span className="cms-file-name">{item.file.name}</span>
-                  <span className="cms-file-state">
-                    {item.state === 'running'
-                      ? `${stateText.running} ${item.percent}%`
-                      : stateText[item.state]}
-                  </span>
-                  {item.state === 'running' && (
-                    <progress aria-label={`${item.file.name} 导入进度`} max={100} value={item.percent} />
-                  )}
-                  {item.message && <span className="cms-file-error">{item.message}</span>}
-                  {item.state === 'failed' && (
-                    <button type="button" disabled={running} onClick={() => void run([item])}>
-                      重试此项
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-          {pages > 1 && (
-            <nav className="cms-upload-pages" aria-label="导入队列分页">
-              <button type="button" disabled={current === 0} onClick={() => setPage(current - 1)}>
-                上一页
-              </button>
-              <span>
-                第 {current + 1} / {pages} 页
-              </span>
-              <button type="button" disabled={current + 1 >= pages} onClick={() => setPage(current + 1)}>
-                下一页
-              </button>
-            </nav>
-          )}
-        </details>
+      {move?.entry.duplicate && (
+        <PhotoMove
+          rows={[move.entry.duplicate.item]}
+          items={items}
+          title={move.republish ? '编辑现有照片归类' : '移动照片归类'}
+          initial={{
+            photographerType: explicitSource ?? entrySource,
+            photographerId: values.photographerId || undefined,
+            teacherGroup: editedAt.current.has('teacherGroup') ? values.teacherGroup : undefined,
+            category: editedAt.current.has('category') ? values.category : undefined,
+            takenAt: date || undefined,
+          }}
+          close={() => setMove(null)}
+          saved={markMoved}
+          continueWithoutChanges={move.republish ? () => markMoved() : undefined}
+        />
       )}
     </section>
   )

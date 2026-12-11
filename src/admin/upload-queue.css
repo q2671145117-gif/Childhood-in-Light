@@ -1,0 +1,178 @@
+.cms-thumbnail-queue {
+  border-top: 1px solid #d5ded6;
+  margin-top: 18px;
+  padding-top: 12px;
+}
+.cms-queue-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cms-queue-heading h2 small,
+.cms-queue-heading p {
+  color: #52675a;
+  font-size: 0.82rem;
+  font-weight: 400;
+}
+.cms-queue-heading p { margin: 0; }
+.cms-thumbnail-queue progress {
+  display: block;
+  inline-size: 100%;
+  block-size: 5px;
+  accent-color: #38684e;
+}
+.cms-queue-total { margin: 10px 0 16px; }
+.cms-queue-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 155px), 1fr));
+  gap: 15px 12px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.cms-queue-card {
+  min-width: 0;
+  padding-bottom: 9px;
+  border-bottom: 1px solid #d7e0d7;
+}
+.cms-queue-image {
+  aspect-ratio: 4 / 3;
+  position: relative;
+  background: #ebeee9;
+}
+.cms-shell .cms-queue-preview {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 3px;
+  padding: 0;
+  background: transparent;
+  color: #62766b;
+  cursor: zoom-in;
+}
+.cms-queue-preview img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: contain;
+}
+.cms-queue-zoom {
+  position: absolute;
+  inset-inline-start: 6px;
+  inset-block-end: 6px;
+  color: #fff;
+  background: #20362fbb;
+  padding: 2px;
+  box-sizing: content-box;
+  border-radius: 3px;
+}
+.cms-shell .cms-queue-remove {
+  position: absolute;
+  inset-inline-end: 3px;
+  inset-block-start: 3px;
+  min-height: 36px;
+  min-width: 36px;
+  padding: 0;
+  color: #23392d;
+  border: 1px solid #fff;
+  background: #f7faf7ee;
+}
+.cms-shell .cms-queue-remove:hover { background: #fff; }
+.cms-queue-information {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  padding-top: 6px;
+  color: #53695c;
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+.cms-queue-information strong {
+  overflow: hidden;
+  color: #253b30;
+  font-size: 0.86rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cms-queue-state { color: #355f47; font-weight: 650; }
+.cms-queue-placement {
+  display: grid;
+  gap: 2px;
+  margin-top: 3px;
+  overflow-wrap: anywhere;
+}
+.cms-queue-card[data-upload-state='duplicate'] .cms-queue-state { color: #744d20; }
+.cms-queue-card[data-upload-state='failed'] .cms-queue-state,
+.cms-queue-error { color: #963b2d; }
+.cms-queue-information .cms-queue-error {
+  margin: 4px 0;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.cms-queue-duplicates { display: flex; flex-wrap: wrap; gap: 0 7px; }
+.cms-shell .cms-queue-link {
+  justify-self: start;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-size: 0.81rem;
+}
+.cms-queue-lightbox {
+  width: min(1100px, 96vw);
+  max-width: none;
+  max-height: 96svh;
+  border: 1px solid #9caf9f;
+  padding: 0;
+  border-radius: 7px;
+  background: #1b2b24;
+  color: #eff4ef;
+}
+.cms-queue-lightbox::backdrop { background: #15231bdd; }
+.cms-queue-lightbox header,
+.cms-queue-lightbox footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+}
+.cms-queue-lightbox header { justify-content: space-between; }
+.cms-queue-lightbox header h2 { font-size: 0.95rem; overflow-wrap: anywhere; }
+.cms-queue-lightbox footer { justify-content: center; }
+.cms-queue-lightbox-stage {
+  display: grid;
+  place-items: center;
+  background: #111c16;
+  min-height: min(38svh, 270px);
+}
+.cms-queue-lightbox-stage img {
+  display: block;
+  max-width: 100%;
+  max-height: 74svh;
+  object-fit: contain;
+}
+.cms-shell .cms-queue-lightbox button {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-color: #899b8f;
+  background: transparent;
+  color: inherit;
+}
+@media (min-width: 1200px) {
+  .cms-queue-grid { grid-template-columns: repeat(auto-fill, minmax(135px, 1fr)); }
+}
+@media (max-width: 650px) {
+  .cms-queue-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 124px), 1fr)); }
+  .cms-shell :is(.cms-queue-remove,.cms-queue-link) { min-height: 44px; }
+  .cms-shell .cms-queue-remove { min-width: 44px; }
+}

@@ -57,11 +57,26 @@ try {
       ctx.fillStyle = '#188323'; ctx.fillRect(60,0,60,40)
       return canvas.toDataURL('image/' + type)
     },type)
-    const input = addFixtureExif(Buffer.from(url.split(',')[1], 'base64'), type)
+    let input = addFixtureExif(Buffer.from(url.split(',')[1], 'base64'), type)
+    if (type === 'png') {
+      input = Buffer.concat([input.subarray(0, 33), pngChunk('raNd', Buffer.alloc(180 * 1024)), input.subarray(33)])
+    } else if (type === 'webp') {
+      const exifOffset = input.lastIndexOf('EXIF')
+      const padding = Buffer.alloc(8 + 180 * 1024)
+      padding.write('JUNK')
+      padding.writeUInt32LE(padding.length - 8, 4)
+      input = Buffer.concat([input.subarray(0, exifOffset), padding, input.subarray(exifOffset)])
+      input.writeUInt32LE(input.length - 8, 4)
+    }
     console.log(`校验 ${type} 派生图`);
     const result = await page.evaluate(async ({bytes, type}) => {
-      const { preparePhoto } = await import('/src/admin/media.ts')
-      const photo = await preparePhoto(new File([new Uint8Array(bytes)], 'sample.' + type, {type: 'image/' + type}))
+      const { preparePhoto, prepareUploadPreview } = await import('/src/admin/media.ts')
+      const file = new File([new Uint8Array(bytes)], 'sample.' + type, {type: 'image/' + type})
+      const photo = await preparePhoto(file)
+      const preview = await prepareUploadPreview(file, 64)
+      const thumb = await createImageBitmap(preview.thumb)
+      const previewSize = [preview.date, preview.width, preview.height, thumb.width, thumb.height]
+      thumb.close()
       const checks = []
       for (const [name, blob] of Object.entries(photo.blobs)) {
         const data = new Uint8Array(await blob.arrayBuffer()); const view = new DataView(data.buffer)
@@ -78,9 +93,9 @@ try {
         checks.push(blob.type === 'image/webp' && !tags.includes('EXIF') && !tags.includes('XMP ') &&
           canvas.width === photo.variantWidths[name] && canvas.height > canvas.width && a[0] > a[1] && b[1] > b[0])
       }
-      return [photo.date,photo.width,photo.height,checks]
+      return [photo.date,photo.width,photo.height,checks,previewSize]
     },{type,bytes:Array.from(input)})
-    assert.deepEqual(result, ['2025-09-13',40,120,Array(5).fill(true)], type)
+    assert.deepEqual(result, ['2025-09-13',40,120,Array(5).fill(true),['2025-09-13',40,120,21,64]], type)
   }
   const batch = await page.evaluate(async () => {
     const { preparePhoto } = await import('/src/admin/media.ts')

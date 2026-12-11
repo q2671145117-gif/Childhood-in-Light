@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { CheckCheck, LayoutGrid, List, Plus, Search, SlidersHorizontal } from 'lucide-react'
+import { CheckCheck, FolderInput, LayoutGrid, List, Plus, Search, SlidersHorizontal } from 'lucide-react'
 import type { CmsItem } from './client'
 import { privateStorage } from './privateStorage'
 import { ContentDialog } from './ContentDialog'
@@ -16,6 +16,7 @@ import { BulkEditor } from './BulkEditor'
 import ItemEditor from './ItemEditor'
 import ChildImport from './ChildImport'
 import PhotoInspect from './PhotoInspect'
+import PhotoMove from './PhotoMove'
 import PhotoUse from './PhotoUse'
 import RecordViews from './RecordViews'
 import { groupName, keyOf, relatesTo, selectRecord, type GroupBy } from './libraryModel'
@@ -254,6 +255,7 @@ export default function Content({
   onDone: () => void
 }) {
   const photoSection = ['photos', 'teacher', 'young', 'art'].includes(section)
+  const uploadHref = section === 'teacher' ? '#upload?source=teacher' : section === 'young' ? '#upload?source=child' : '#upload'
   const [filters, setFilters] = useState(() => ({
     ...initialFilters,
     child:
@@ -278,6 +280,8 @@ export default function Content({
   const [importing, setImporting] = useState(false)
   const [inspecting, setInspecting] = useState<CmsItem | null>(null)
   const [assigning, setAssigning] = useState<CmsItem | null>(null)
+  const [moving, setMoving] = useState<CmsItem[] | null>(null)
+  const linkedPhoto = useRef(section === 'photos' ? new URLSearchParams(location.hash.split('?')[1]).get('photo') : null)
   const anchor = useRef<string | undefined>(undefined)
   const dirtyPhoto = useRef(false)
   const [inspectorClosed, setInspectorClosed] = useState(false)
@@ -438,6 +442,7 @@ export default function Content({
     anchor.current = undefined
   }
   const inspector = singlePhoto && inspectorReady && !inspectorClosed ? singlePhoto : null
+  const canMove = section !== 'trash' && chosen.length > 0 && chosen.every((row) => row.kind === 'photo')
   const hasExtraFilters = !!(
     filters.child ||
     filters.status ||
@@ -447,26 +452,42 @@ export default function Content({
   )
   useEffect(() => {
     if (section !== 'photos') return
-    function byLinkedPerson() {
+    function byLinkedRecord() {
       if (location.hash.split('?')[0] !== '#photos') return
-      const child = new URLSearchParams(location.hash.split('?')[1]).get('child') || ''
-      setFilters((previous) => ({ ...previous, child }))
+      const query = new URLSearchParams(location.hash.split('?')[1])
+      linkedPhoto.current = query.get('photo')
+      const child = query.get('child') || ''
+      setFilters((previous) => ({ ...(linkedPhoto.current ? initialFilters : previous), child }))
       setPage(1)
       setSelected(new Set())
       setInspectorClosed(false)
       anchor.current = undefined
     }
-    window.addEventListener('hashchange', byLinkedPerson)
-    return () => window.removeEventListener('hashchange', byLinkedPerson)
+    window.addEventListener('hashchange', byLinkedRecord)
+    return () => window.removeEventListener('hashchange', byLinkedRecord)
   }, [section])
+  useEffect(() => {
+    if (!linkedPhoto.current) return
+    const index = rows.findIndex((row) => row.id === linkedPhoto.current)
+    if (index === -1) return
+    const key = keyOf(rows[index])
+    linkedPhoto.current = null
+    anchor.current = key
+    setPage(Math.floor(index / pageSize) + 1)
+    setSelected(new Set([key]))
+    setInspectorClosed(false)
+    setInspectorReady(true)
+  }, [rows])
   function filter(key: keyof typeof filters, value: string) {
     if (!canLeavePhoto()) return
-    if (key === 'child' && section === 'photos')
-      history.replaceState(
-        history.state,
-        '',
-        '#photos' + (value ? '?' + new URLSearchParams({ child: value }) : ''),
-      )
+    if (section === 'photos') {
+      const query = new URLSearchParams(location.hash.split('?')[1])
+      if (key === 'child' || query.has('photo')) {
+        const child = key === 'child' ? value : filters.child
+        history.replaceState(history.state, '', '#photos' + (child ? '?' + new URLSearchParams({ child }) : ''))
+      }
+    }
+    linkedPhoto.current = null
     anchor.current = undefined
     setFilters((old) => ({ ...old, [key]: value }))
     setPage(1)
@@ -499,6 +520,7 @@ export default function Content({
     setEditing(null)
     setImporting(false)
     setAssigning(null)
+    setMoving(null)
     setRelease(null)
     setBulk(null)
     setSelected(new Set())
@@ -573,7 +595,9 @@ export default function Content({
             )}
             {section === 'children' && <button onClick={() => setImporting(true)}>表格导入昵称</button>}
             {photoSection && (
-              <a className="cms-record-link" href="#upload">
+              <a className="cms-record-link" href={uploadHref} onClick={(event) => {
+                if (!canLeavePhoto()) event.preventDefault()
+              }}>
                 <Plus size={16} />
                 上传照片
               </a>
@@ -755,6 +779,15 @@ export default function Content({
                 <button onClick={() => setRelease({ action: 'restore', rows: chosen })}>恢复所选</button>
               ) : (
                 <>
+                  {canMove && (
+                    <button className="cms-move-trigger" onClick={() => {
+                      if (!canLeavePhoto()) return
+                      setInspectorClosed(true)
+                      setMoving(chosen)
+                    }}>
+                      <FolderInput size={15} aria-hidden="true" /> 移动到
+                    </button>
+                  )}
                   {(!photoSection || chosen.length > 1) &&
                     chosen.every((row) => row.kind === 'photo') && (
                       <button onClick={() => setBulk(chosen)}>批量修改</button>
@@ -893,6 +926,7 @@ export default function Content({
       {assigning && (
         <PhotoUse photo={assigning} items={items} close={() => setAssigning(null)} saved={saved} />
       )}
+      {moving && <PhotoMove rows={moving} items={items} close={() => setMoving(null)} saved={saved} />}
       {inspecting && (
         <PhotoInspect
           photo={inspecting}

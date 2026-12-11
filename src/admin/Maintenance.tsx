@@ -19,6 +19,7 @@ type Release = {
 const actions: Record<string, string> = {
   publish: '发布',
   review: '策展审核',
+  move: '移动照片',
   unpublish: '取消发布',
   trash: '移入回收站',
   restore: '从回收站恢复',
@@ -31,6 +32,11 @@ function message(error: unknown) {
   return error instanceof DOMException && error.name === 'AbortError'
     ? '操作已取消。'
     : chineseError(error)
+}
+function moveTarget(row: Release) {
+  if (Array.isArray(row.targets)) return row.targets.find((target): target is { id?: string } =>
+    typeof target === 'object' && target !== null && 'metadata_only' in target && target.metadata_only === true,
+  )
 }
 export default function Maintenance({ section, items, email, onDone }: Props) {
   const [note, setNote] = useState(''),
@@ -83,11 +89,11 @@ export default function Maintenance({ section, items, email, onDone }: Props) {
       setBusy(false)
     }
   }
-  async function release(action: 'rollback' | 'retry', id: number) {
+  async function release(action: 'rollback' | 'retry', id: number, metadata = false) {
     if (
       !window.confirm(
         action === 'rollback'
-          ? '确认回退这次发布？系统将重新核验授权与当前版本。'
+          ? metadata ? '确认回退这次公开归档？当前草稿会保留。' : '确认回退这次发布？系统将重新核验授权与当前版本。'
           : '确认重试这次失败的操作？',
       )
     )
@@ -146,36 +152,49 @@ export default function Maintenance({ section, items, email, onDone }: Props) {
           </header>
           {!logs.length && !error && <p>暂时没有发布操作。</p>}
           <ul className="cms-log-list">
-            {logs.map((row) => (
-              <li key={row.id}>
-                <div>
-                  <strong>
-                    {actions[row.action] || '档案变更'} · 第 {row.id} 次
-                  </strong>
-                  <small>
-                    {dateTime.format(new Date(row.created_at))} ·{' '}
-                    {Array.isArray(row.targets) ? row.targets.length : 0} 条档案 ·{' '}
-                    {row.status === 'failed' ? '失败' : '成功'}
-                  </small>
-                  {row.error && (
-                    <p>{chineseError({ message: row.error }, '操作失败，请核对所选档案后重试。')}</p>
-                  )}
-                </div>
-                {row.status === 'failed' && row.action === 'review' ? (
-                  <small>请在原编辑页面核对最新版本后重新发布。</small>
-                ) : row.status === 'failed' ? (
-                  <button disabled={busy} onClick={() => void release('retry', row.id)}>
-                    重试
-                  </button>
-                ) : (
-                  row.action === 'publish' && (
-                    <button disabled={busy} onClick={() => void release('rollback', row.id)}>
-                      回退
+            {logs.map((row) => {
+              const target = moveTarget(row)
+              const action = target
+                ? row.action === 'rollback' ? '回退公开归档' : '移动照片'
+                : actions[row.action] || '档案变更'
+              const retryPhoto = typeof target?.id === 'string' && row.targets.length === 1
+                ? '?photo=' + encodeURIComponent(target.id)
+                : ''
+              return (
+                <li key={row.id}>
+                  <div>
+                    <strong>
+                      {action} · 第 {row.id} 次
+                    </strong>
+                    <small>
+                      {dateTime.format(new Date(row.created_at))} ·{' '}
+                      {Array.isArray(row.targets) ? row.targets.length : 0} 条档案 ·{' '}
+                      {row.status === 'failed' ? '失败' : '成功'}
+                    </small>
+                    {row.error && (
+                      <p>{chineseError({ message: row.error }, '操作失败，请核对所选档案后重试。')}</p>
+                    )}
+                  </div>
+                  {row.status === 'failed' && target ? (
+                    <a className="cms-related" href={'#photos' + retryPhoto}>
+                      {row.action === 'rollback' ? '查看当前照片' : '在照片列表重新移动'}
+                    </a>
+                  ) : row.status === 'failed' && row.action === 'review' ? (
+                    <small>请在原编辑页面核对最新版本后重新发布。</small>
+                  ) : row.status === 'failed' ? (
+                    <button disabled={busy} onClick={() => void release('retry', row.id)}>
+                      重试
                     </button>
-                  )
-                )}
-              </li>
-            ))}
+                  ) : (
+                    row.action === 'publish' && (
+                      <button disabled={busy} onClick={() => void release('rollback', row.id, !!target)}>
+                        {target ? '回退公开归档' : '回退'}
+                      </button>
+                    )
+                  )}
+                </li>
+              )
+            })}
           </ul>
           <div className="cms-actions">
             <button disabled={!page || busy} onClick={() => setPage((p) => p - 1)}>

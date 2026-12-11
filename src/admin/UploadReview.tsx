@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { client, type CmsItem } from './client'
 import { ContentDialog } from './ContentDialog'
-import { errorText, labelOf, runContentAction } from './contentActions'
+import { errorText, labelOf, photoGroups, runContentAction } from './contentActions'
 import { privateStorage } from './privateStorage'
+import { uploadDestinations, type UploadMetadata } from './uploadMetadata'
 import './content.css'
 
 const perPage = 12
-async function loadRows(ids: string[]) {
+export async function loadUploadPhotos(ids: string[]) {
   const result = new Map<string, CmsItem>()
   for (let i = 0; i < ids.length; i += 70) {
     const { data, error } = await client
@@ -20,17 +21,22 @@ async function loadRows(ids: string[]) {
   }
   return ids.flatMap((id) => {
     const row = result.get(id)
-    return row && row.status === 'draft' && row.data.visibility !== 'private' ? [row] : []
+    return row ? [row] : []
   })
 }
+type Source = UploadMetadata['photographerType']
+const sourceOf = (row: CmsItem): Source =>
+  row.data.photographerType === 'child' ? 'child' : 'teacher'
+const alreadyPrivate = (row: CmsItem) => row.data.visibility === 'private'
 
 type Props = {
   ids: string[]
+  mayAuthorize: ReadonlySet<string>
   items: CmsItem[]
   onClose: () => void
-  onPublished: (ids: string[], receipt: string) => void
+  onPublished: (ids: string[], receipt: string, continueReview: boolean) => void
 }
-export default function UploadReview({ ids, items, onClose, onPublished }: Props) {
+export default function UploadReview({ ids, mayAuthorize, items, onClose, onPublished }: Props) {
   const [rows, setRows] = useState<CmsItem[]>([])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -40,11 +46,14 @@ export default function UploadReview({ ids, items, onClose, onPublished }: Props
   const [thumbs, setThumbs] = useState(new Map<string, string>())
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
+  const [excluded, setExcluded] = useState(0)
   const pages = Math.max(1, Math.ceil(rows.length / perPage))
   const visible = useMemo(() => rows.slice(page * perPage, (page + 1) * perPage), [rows, page])
   const names = useMemo(
     () =>
-      new Map(items.filter((i) => i.kind === 'child' && !i.deleted_at).map((i) => [i.id, labelOf(i)])),
+      new Map(
+        items.filter((i) => i.kind === 'child' && !i.deleted_at).map((i) => [i.id, labelOf(i)]),
+      ),
     [items],
   )
   useEffect(() => {
@@ -52,11 +61,19 @@ export default function UploadReview({ ids, items, onClose, onPublished }: Props
     setLoading(true)
     setError('')
     setConsent(false)
-    void loadRows(ids)
-      .then((result) => {
+    void loadUploadPhotos(ids)
+      .then((fetched) => {
         if (active) {
+          const result = fetched.filter(
+            (row) =>
+              row.status === 'draft' &&
+              !row.published_at &&
+              !row.data.homeOnly &&
+              (!alreadyPrivate(row) || mayAuthorize.has(row.id)),
+          )
+          setExcluded(ids.length - result.length)
           setRows(result)
-          setSelected(new Set(result.map((item) => item.id)))
+          setSelected(new Set(result.filter((row) => !alreadyPrivate(row)).map((item) => item.id)))
           setPage(0)
         }
       })
@@ -69,7 +86,7 @@ export default function UploadReview({ ids, items, onClose, onPublished }: Props
     return () => {
       active = false
     }
-  }, [ids, reload])
+  }, [ids, mayAuthorize, reload])
   useEffect(() => {
     let active = true
     setThumbs(new Map())
@@ -81,7 +98,9 @@ export default function UploadReview({ ids, items, onClose, onPublished }: Props
           if (active && data) {
             setThumbs(
               new Map(
-                data.flatMap((i) => (i.path && i.signedUrl ? [[i.path, i.signedUrl] as const] : [])),
+                data.flatMap((i) =>
+                  i.path && i.signedUrl ? [[i.path, i.signedUrl] as const] : [],
+                ),
               ),
             )
             if (data.some((i) => !i.signedUrl)) setError('部分私密缩略图读取失败，请刷新后重试。')
@@ -98,26 +117,39 @@ export default function UploadReview({ ids, items, onClose, onPublished }: Props
     setSelected(next)
     setConsent(false)
   }
-  async function publish() {
+  const selectedRows = rows.filter((row) => selected.has(row.id))
+  const selectedDestinations = (Object.keys(uploadDestinations) as Source[])
+    .map((source) => ({
+      source,
+      count: selectedRows.filter((row) => sourceOf(row) === source).length,
+    }))
+    .filter(({ count }) => count > 0)
+  async function publish(source: Source) {
     if (busy || error || !consent || !selected.size) return
+    const approved = selectedRows.filter((row) => sourceOf(row) === source)
+    if (!approved.length || approved.length > 1000) return
     setBusy(true)
     setError('')
     try {
-      const approved = rows.filter((row) => selected.has(row.id))
-      const result = await runContentAction('cms_change', {
-        p_action: 'publish',
+      const result = await runContentAction('cms_publish_upload', {
         p_consent: true,
         p_targets: approved.map((row) => ({
-          kind: 'photo',
           id: row.id,
           expected_updated_at: row.updated_at,
+          ...(alreadyPrivate(row) && mayAuthorize.has(row.id) && { allowPrivate: true }),
         })),
       })
       if (result?.ok !== true || !result.release_id)
         throw new Error('尚未收到发布回执，请在发布记录中核对。')
+      const published = new Set(approved.map((row) => row.id))
+      const remaining = selectedRows.filter((row) => !published.has(row.id))
+      setRows((previous) => previous.filter((row) => !published.has(row.id)))
+      setPage(0)
+      choose(new Set(remaining.map((row) => row.id)))
       onPublished(
-        approved.map((i) => i.id),
-        '已发布 ' + approved.length + ' 张照片，发布记录编号 ' + result.release_id + '。',
+        [...published],
+        `已向${uploadDestinations[source]}发布 ${approved.length} 张照片，发布记录编号 ${result.release_id}。`,
+        remaining.length > 0,
       )
     } catch (e) {
       setError(errorText(e))
@@ -133,7 +165,16 @@ export default function UploadReview({ ids, items, onClose, onPublished }: Props
       ) : (
         <>
           <p>{rows.length} 张可供核对。取消选中的照片会保留为草稿。</p>
-          {rows.length < ids.length && <p>部分记录已移除、已发布或设为仅管理员，已从本次发布中排除。</p>}
+          {excluded > 0 && (
+            <p>有 {excluded} 张已移除、已发布或公开范围与展厅不同，已从本次发布中排除。</p>
+          )}
+          {selectedDestinations.length > 0 && (
+            <p aria-live="polite">
+              {selectedDestinations
+                .map(({ source, count }) => `${uploadDestinations[source]} ${count} 张`)
+                .join(' · ')}
+            </p>
+          )}
           <div className="cms-upload-actions">
             <button disabled={busy} onClick={() => choose(new Set(rows.map((i) => i.id)))}>
               选中本批全部
@@ -168,11 +209,14 @@ export default function UploadReview({ ids, items, onClose, onPublished }: Props
                     {url && <img src={url} alt="" referrerPolicy="no-referrer" />}
                     <span>
                       <strong>{labelOf(row)}</strong>
+                      {alreadyPrivate(row) && (
+                        <small>当前为仅管理员可见，选中后可重新明确授权。</small>
+                      )}
                       <small>
                         {row.data.takenAt} · {row.data.width} × {row.data.height}
                       </small>
                       <small>
-                        {row.data.photographerType === 'child' ? '小小摄影师' : '周老师的镜头'}
+                        {uploadDestinations[sourceOf(row)]}
                         {row.data.photographerType === 'child' && names.has(row.data.photographerId)
                           ? ' · ' + names.get(row.data.photographerId)
                           : row.data.photographerLabel
@@ -180,6 +224,13 @@ export default function UploadReview({ ids, items, onClose, onPublished }: Props
                             : ''}
                       </small>
                       {row.data.category && <small>分类 · {row.data.category}</small>}
+                      {photoGroups[row.data.teacherGroup] && (
+                        <small>作品类别 · {photoGroups[row.data.teacherGroup]}</small>
+                      )}
+                      {row.data.activity && <small>活动 · {row.data.activity}</small>}
+                      {Array.isArray(row.data.themes) && row.data.themes.length > 0 && (
+                        <small>主题 · {row.data.themes.join('、')}</small>
+                      )}
                       {subjects && <small>出镜 · {subjects}</small>}
                     </span>
                   </label>
@@ -223,15 +274,21 @@ export default function UploadReview({ ids, items, onClose, onPublished }: Props
         <button disabled={busy} onClick={onClose}>
           保留为草稿
         </button>
-        <button
-          className="cms-primary"
-          disabled={loading || busy || !!error || !consent || !selected.size || selected.size > 1000}
-          onClick={() => void publish()}
-        >
-          {busy ? '正在发布…' : '确认发布所选（' + selected.size + '）'}
-        </button>
+        {selectedDestinations.map(({ source, count }) => (
+          <button
+            key={source}
+            className="cms-primary"
+            disabled={loading || busy || !!error || !consent || count > 1000}
+            onClick={() => void publish(source)}
+          >
+            发布至{uploadDestinations[source]}
+          </button>
+        ))}
       </footer>
-      {selected.size > 1000 && <p role="alert">每次最多可发布 1000 张，请减少本次选择。</p>}
+      {busy && <p role="status">正在发布照片…</p>}
+      {selectedDestinations.some(({ count }) => count > 1000) && (
+        <p role="alert">每次最多可发布 1000 张，请减少本次选择。</p>
+      )}
     </ContentDialog>
   )
 }

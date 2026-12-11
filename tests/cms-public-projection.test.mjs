@@ -19,6 +19,22 @@ const photo = row('photo', 'p', { takenAt: day, albumId: day, width: 480, height
   src: 'https://example.invalid/private-url', variantWidths: {thumb: 300, medium: 480, display: 480} }, {media_key: key})
 const album = row('album', day, { date: day, coverId: 'private-id', notes: 'private-notes' })
 
+test('移动已发布照片后只按当前来源进入展厅，未关联孩子仍按实拍日归档', () => {
+  const version = photographerType => {
+    const current = { ...photo, data: { ...photo.data, photographerType, photographerId: '' } }
+    return createArchive(publicArchive(projectCatalog([album, current], base, later), later))
+  }
+  const before = version('teacher')
+  const after = version('child')
+  assert.deepEqual(before.teacherPhotos().map(item => item.id), ['p'])
+  assert.deepEqual(after.teacherPhotos(), [])
+  assert.deepEqual(after.photosForAlbum(day, 'teacher'), [])
+  assert.deepEqual(after.photosForAlbum(day, 'child').map(item => item.id), ['p'])
+  assert.deepEqual(after.photosByChild(''), [])
+  assert.equal(after.getPhoto('p').src, before.getPhoto('p').src)
+  assert.equal(after.photographerName(after.getPhoto('p')), '未署名')
+})
+
 test('首页样式仅从已发布设置导出，过滤未知章节与任意样式', () => {
   const settings = row('settings', 'home-style', {
     mood: { background: '#182A30', blob1: 'url(private-image)', private: '#212121' },
