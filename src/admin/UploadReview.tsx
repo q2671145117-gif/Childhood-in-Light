@@ -28,6 +28,64 @@ type Source = UploadMetadata['photographerType']
 const sourceOf = (row: CmsItem): Source =>
   row.data.photographerType === 'child' ? 'child' : 'teacher'
 const alreadyPrivate = (row: CmsItem) => row.data.visibility === 'private'
+type Attempt = { approved: CmsItem[]; source: Source; remaining: string[] }
+type Release = { id: number; created_at: string; targets: unknown }
+
+function lostResponse(error: unknown) {
+  if (!error || typeof error !== 'object') return false
+  const { code, message } = error as Record<string, unknown>
+  return !code && typeof message === 'string' &&
+    /failed to fetch|failed to load|networkerror|network request failed|load failed|connection (closed|reset)|request (aborted|timeout)|timed out/i.test(message)
+}
+
+async function checkPublication({ approved, source }: Attempt) {
+  const { data, error: sessionError } = await client.auth.getSession()
+  const actor = data.session?.user.id
+  if (sessionError) throw sessionError
+  if (!actor) throw new Error('登录已过期，请重新登录后核对发布记录。')
+  const first = approved[0]
+  const expected = new Map(approved.map((row) => [row.id, row]))
+  const { data: releases, error } = await client.from('cms_releases')
+    .select('id,created_at,targets').eq('action', 'publish').eq('status', 'success')
+    .eq('actor', actor).eq('consent_confirmed', true)
+    // Search by one version in PostgREST to keep even a thousand-photo batch URL small.
+    .contains('targets', JSON.stringify([{ kind: 'photo', id: first.id, expected_updated_at: first.updated_at }]))
+    .order('id', { ascending: false }).limit(12)
+  if (error) throw error
+  const exact = (release: Release) => {
+    if (!Array.isArray(release.targets) || release.targets.length !== expected.size) return false
+    const ids = new Set<string>()
+    for (const target of release.targets) {
+      if (!target || target.kind !== 'photo' || Object.keys(target).length !== 3 ||
+        typeof target.id !== 'string' || !expected.has(target.id) ||
+        target.expected_updated_at !== expected.get(target.id)?.updated_at) return false
+      ids.add(target.id)
+    }
+    return ids.size === expected.size
+  }
+  const receipt = ((releases ?? []) as Release[]).find(exact)
+  const current = await loadUploadPhotos([...expected.keys()])
+  if (current.length !== expected.size) return {}
+  if (!receipt) {
+    const stillDrafts = current.every((row) => {
+      const before = expected.get(row.id)
+      return before && row.status === 'draft' && !row.published_at &&
+        row.updated_at === before.updated_at && row.media_key === before.media_key &&
+        row.checksum === before.checksum && row.consented === before.consented &&
+        row.data.visibility === before.data.visibility && !row.data.homeOnly
+    })
+    return { stillDrafts }
+  }
+  const matches = (row: CmsItem) => {
+    const before = expected.get(row.id)
+    return before && row.status === 'published' && row.consented && !!row.published_at &&
+      row.updated_at === row.published_at && row.updated_at !== before.updated_at &&
+      Date.parse(row.published_at) >= Date.parse(receipt.created_at) &&
+      row.data.visibility === 'public' && !row.data.homeOnly && sourceOf(row) === source &&
+      row.media_key === before.media_key && row.checksum === before.checksum
+  }
+  return current.every(matches) ? { releaseId: receipt.id } : {}
+}
 
 type Props = {
   ids: string[]
@@ -47,6 +105,7 @@ export default function UploadReview({ ids, mayAuthorize, items, onClose, onPubl
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
   const [excluded, setExcluded] = useState(0)
+  const [unconfirmed, setUnconfirmed] = useState<Attempt>()
   const pages = Math.max(1, Math.ceil(rows.length / perPage))
   const visible = useMemo(() => rows.slice(page * perPage, (page + 1) * perPage), [rows, page])
   const names = useMemo(
@@ -124,10 +183,47 @@ export default function UploadReview({ ids, mayAuthorize, items, onClose, onPubl
       count: selectedRows.filter((row) => sourceOf(row) === source).length,
     }))
     .filter(({ count }) => count > 0)
+
+  function confirmed({ approved, source, remaining }: Attempt, releaseId: number) {
+    const published = new Set(approved.map((row) => row.id))
+    setUnconfirmed(undefined)
+    setError('')
+    setRows((previous) => previous.filter((row) => !published.has(row.id)))
+    setPage(0)
+    choose(new Set(remaining))
+    onPublished(
+      [...published],
+      `已向${uploadDestinations[source]}发布 ${approved.length} 张照片，发布记录编号 ${releaseId}。`,
+      remaining.length > 0,
+    )
+  }
+
+  async function verify(attempt: Attempt) {
+    try {
+      const { releaseId, stillDrafts } = await checkPublication(attempt)
+      if (releaseId) {
+        confirmed(attempt, releaseId)
+        return
+      }
+      if (stillDrafts) {
+        setUnconfirmed(undefined)
+        setConsent(false)
+        setError('已核实所选照片仍为原草稿。请重新读取草稿并再次确认公开授权。')
+        return
+      }
+      setError('发布回执未送达，暂未核实本次照片版本已公开。可重新核对发布结果。')
+    } catch (error) {
+      setError('暂时无法核对发布结果。' + errorText(error))
+    }
+    setUnconfirmed(attempt)
+    setConsent(false)
+  }
+
   async function publish(source: Source) {
-    if (busy || error || !consent || !selected.size) return
+    if (busy || error || unconfirmed || !consent || !selected.size) return
     const approved = selectedRows.filter((row) => sourceOf(row) === source)
     if (!approved.length || approved.length > 1000) return
+    const attempt = { approved, source, remaining: selectedRows.filter((row) => sourceOf(row) !== source).map((row) => row.id) }
     setBusy(true)
     setError('')
     try {
@@ -139,21 +235,26 @@ export default function UploadReview({ ids, mayAuthorize, items, onClose, onPubl
           ...(alreadyPrivate(row) && mayAuthorize.has(row.id) && { allowPrivate: true }),
         })),
       })
-      if (result?.ok !== true || !result.release_id)
-        throw new Error('尚未收到发布回执，请在发布记录中核对。')
-      const published = new Set(approved.map((row) => row.id))
-      const remaining = selectedRows.filter((row) => !published.has(row.id))
-      setRows((previous) => previous.filter((row) => !published.has(row.id)))
-      setPage(0)
-      choose(new Set(remaining.map((row) => row.id)))
-      onPublished(
-        [...published],
-        `已向${uploadDestinations[source]}发布 ${approved.length} 张照片，发布记录编号 ${result.release_id}。`,
-        remaining.length > 0,
-      )
+      if (result?.ok === true && result.release_id) confirmed(attempt, result.release_id)
+      else await verify(attempt)
     } catch (e) {
-      setError(errorText(e))
-      setConsent(false)
+      if (lostResponse(e)) await verify(attempt)
+      else {
+        setError(errorText(e))
+        setConsent(false)
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+  async function reread() {
+    if (!unconfirmed) {
+      setReload((n) => n + 1)
+      return
+    }
+    setBusy(true)
+    try {
+      await verify(unconfirmed)
     } finally {
       setBusy(false)
     }
@@ -265,14 +366,14 @@ export default function UploadReview({ ids, mayAuthorize, items, onClose, onPubl
       {error && (
         <p className="cms-error" role="alert">
           {error}{' '}
-          <button disabled={busy} onClick={() => setReload((n) => n + 1)}>
-            重新读取草稿
+          <button disabled={busy} onClick={() => void reread()}>
+            {unconfirmed ? '重新核对发布结果' : '重新读取草稿'}
           </button>
         </p>
       )}
       <footer>
         <button disabled={busy} onClick={onClose}>
-          保留为草稿
+          {unconfirmed ? '关闭检查' : '保留为草稿'}
         </button>
         {selectedDestinations.map(({ source, count }) => (
           <button

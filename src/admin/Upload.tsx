@@ -429,7 +429,11 @@ export default function Upload({
             ...((changed.has('date') || changed.has('overrideDate')) &&
               correctedDate && { takenAt: correctedDate }),
           }
-          p_items.push({ ...target, changes })
+          p_items.push({
+            ...target,
+            changes,
+            ...(changed.has('subjectIds') && { subjectIds: values.subjectIds }),
+          })
         }
         const readCurrent = () => loadUploadPhotos([...matches.keys()]).catch(() => [])
         let current: CmsItem[]
@@ -455,6 +459,8 @@ export default function Upload({
               row.updated_at !== target.expected_updated_at &&
               row.checksum === before.checksum &&
               row.media_key === before.media_key &&
+              (target.subjectIds === undefined ||
+                JSON.stringify(row.data.subjectIds) === JSON.stringify(target.subjectIds)) &&
               Object.entries(target.changes).every(
                 ([key, value]) => JSON.stringify(row.data[key]) === JSON.stringify(value),
               )

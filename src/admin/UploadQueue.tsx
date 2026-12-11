@@ -177,7 +177,8 @@ const QueueItem = memo(function QueueItem({ entry, running, date, overrideDate, 
           {entry.duplicate && (inTrash
             ? <button className="cms-queue-link" type="button" disabled={running} onClick={() => dispatch('restore', entry)}>恢复为草稿</button>
             : <>
-              <button className="cms-queue-link" type="button" disabled={running} onClick={() => dispatch('reuse', entry)}>沿用现有记录</button>
+              {entry.duplicate.state !== 'unpublished' &&
+                <button className="cms-queue-link" type="button" disabled={running} onClick={() => dispatch('reuse', entry)}>沿用现有记录</button>}
               <button className="cms-queue-link" type="button" disabled={running} onClick={() => dispatch('move', entry)}>
                 {entry.duplicate.state === 'unpublished' ? '编辑并重新发布' : '移至新分类'}
               </button>
