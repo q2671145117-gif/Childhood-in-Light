@@ -97,7 +97,8 @@ begin
     '{"title":"原来的正式标题","story":"原有说明","visibility":"public","photographerId":"teacher-a","photographerLabel":"示例老师",
       "subjectIds":["v335-test-author"],"creatorId":"v335-test-author","downloadAllowed":true}');
   second_key := pg_temp.create_photo(second,second_hash,'{"visibility":"private","title":"私密样片"}');
-  third_key := pg_temp.create_photo(third,third_hash,'{"visibility":"public","title":"从未发布的照片"}');
+  third_key := pg_temp.create_photo(third,third_hash,
+    '{"visibility":"public","title":"从未发布的照片","subjectIds":["v335-test-author"]}');
   perform pg_temp.assert_photo(first_key::text=claim->>'media_key','saved photo registered the reserved media key');
   response := public.cms_photo_match(first_hash);
   perform pg_temp.assert_photo(response->>'state'='draft' and response->'media_ready'='true'
@@ -188,13 +189,44 @@ begin
   perform pg_temp.assert_photo(response->'ok'='false' and (select deleted_at is not null from public.cms_items where kind='photo' and id=first),
     'missing derivative fails atomic recovery of whole batch');
   insert into storage.objects(bucket_id,name) values('cms-media',third_key::text || '/thumb.webp');
-  response := public.cms_restore_photos(jsonb_build_array(pg_temp.photo_target(first,'{"takenAt":"2097-11-01"}'),
-    pg_temp.photo_target(third,'{"activity":"已修复派生图"}')));
+  begin
+    perform public.cms_restore_photos(jsonb_build_array(pg_temp.photo_target(first),
+      pg_temp.photo_target(third) || '{"subjectIds":["v335-test-author","v335-test-author"]}'));
+    raise exception 'duplicated subject accepted';
+  exception when raise_exception then
+    if sqlerrm<>'出镜孩子不可重复选择' then raise; end if;
+  end;
+  begin
+    perform public.cms_restore_photos(jsonb_build_array(pg_temp.photo_target(first),
+      pg_temp.photo_target(third) || '{"subjectIds":["v335-test-author-missing"]}'));
+    raise exception 'absent subject accepted';
+  exception when raise_exception then
+    if sqlerrm<>'关联的出镜孩子成长档案不存在或已删除，请重新选择' then raise; end if;
+  end;
+  begin
+    perform public.cms_restore_photos(jsonb_build_array(pg_temp.photo_target(first),
+      pg_temp.photo_target(third) || '{"subjectIds":null}'));
+    raise exception 'invalid subject field accepted';
+  exception when raise_exception then
+    if sqlerrm<>'出镜孩子必须为成长档案标识列表' then raise; end if;
+  end;
+  perform pg_temp.assert_photo((select count(*)=2 from public.cms_items
+    where kind='photo' and id in (first,third) and deleted_at is not null),'invalid subjects cannot partially restore a batch');
+  response := public.cms_restore_photos(jsonb_build_array(pg_temp.photo_target(first,'{"takenAt":"2097-11-01"}')
+    || '{"subjectIds":["v335-test-author","v335-test-author-private"]}',
+    pg_temp.photo_target(third,'{"activity":"已修复派生图"}') || '{"subjectIds":[]}'));
   perform pg_temp.assert_photo(response->'ok'='true' and response->>'moved'='2'
     and (select data->>'visibility'='private' and deleted_at is null and not consented and published_at is null
       and media_key=new_media and checksum=replaced_hash and revoked_at=revoked_stamp
+      and data->'subjectIds'='["v335-test-author","v335-test-author-private"]'::jsonb and data->>'creatorId'='v335-test-author'
       from public.cms_items where kind='photo' and id=first) and not public.cms_media_is_live(new_media,false),
-    'restoration keeps media, identity and original revocation but stays private');
+    'explicit subjects can change atomically on a private restoration that preserves other roles and records');
+  perform pg_temp.assert_photo((select data->'subjectIds'='[]'::jsonb from public.cms_items where kind='photo' and id=third),
+    'explicit empty list clears existing subjects');
+  perform public.cms_change('trash',jsonb_build_array(pg_temp.photo_target(first)),false);
+  response := public.cms_restore_photos(jsonb_build_array(pg_temp.photo_target(first)));
+  perform pg_temp.assert_photo(response->'ok'='true' and (select data->'subjectIds'='["v335-test-author","v335-test-author-private"]'::jsonb
+    from public.cms_items where kind='photo' and id=first),'omission preserves subjects on restoration');
 
   response := public.cms_publish_upload(jsonb_build_array(pg_temp.photo_target(first)),true);
   perform pg_temp.assert_photo(response->'ok'='false','private photos require individual opt-in');
