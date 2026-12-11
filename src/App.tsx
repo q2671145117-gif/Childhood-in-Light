@@ -163,8 +163,8 @@ function SiteHeader() {
     : sectionPath === '/updates' ? 'updates' : undefined
   const authoredBackground = page ? pageColors(pageSettings[page], siteAppearance).background
     : ['/search', '/photo'].includes(sectionPath) ? siteAppearance.background : undefined
-  const defaultBackground = showHome ? '#101c1d' : sectionPath === '/teacher' ? '#192d2b'
-    : sectionPath === '/young-photographers' ? '#eee9d5' : page === 'albums' ? '#17282c'
+  const defaultBackground = showHome ? '#101c1d' : sectionPath === '/teacher' ? '#1e211f'
+    : sectionPath === '/young-photographers' ? '#f4f3ee' : page === 'albums' ? '#17282c'
     : (sectionPath.startsWith('/growth/') || (sectionPath === '/growth' && params.has('child'))) ? '#243230'
     : ['/search', '/updates', '/photo'].includes(sectionPath) ? '#1a211d' : '#f4f0e7'
   const background = authoredBackground ?? defaultBackground

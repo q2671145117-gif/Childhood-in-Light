@@ -4,6 +4,8 @@
 
 [打开正式网站](https://q2671145117-gif.github.io/Childhood-in-Light/) · [三项参考案例与 12 种效果的实测](docs/v3-reference.md) · [展览与开发说明](docs/art-direction.md)
 
+[双摄影展厅的动态录屏、开场选片与改编出处](docs/exhibitions/README.md)
+
 ## 浏览
 
 | 页面 | 入口 |

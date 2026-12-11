@@ -19,6 +19,7 @@ import {
 import {
   fullNavigation,
   fontNames,
+  gallerySubtitles,
   navNames,
   pageNames,
   pageRoutes,
@@ -54,7 +55,7 @@ const devices = [
 type Preview = { archive: ArchiveData | null; status: string; retry: () => void }
 type PageSelection = { page: PageKey; select: (page: PageKey) => void }
 const pageAmbientDefaults: Record<PageKey, string> = {
-  teacher: '#192d2b', young: '#eee9d5', albums: '#17282c',
+  teacher: '#1e211f', young: '#f4f3ee', albums: '#17282c',
   growth: '#f7f0e3', future: '#bccfd4', updates: '#1a211d',
 }
 
@@ -75,7 +76,8 @@ async function fetchPublicSite(signal?: AbortSignal) {
 function preservesPublicContent(target: PageKey | 'site', fields: Fields, archive: ArchiveData) {
   if (target !== 'site') {
     const live = archive.pageSettings?.[target]
-    return (['title', 'intro', 'coverId'] as const).every((key) => fields[key] === live?.[key]) &&
+    return (fields.hideIntro || fields.intro === live?.intro) &&
+      (['title', 'coverId'] as const).every((key) => fields[key] === live?.[key]) &&
       (fields.featuredIds ?? []).join('/') === (live?.featuredIds ?? []).join('/')
   }
   const live = archive.siteAppearance
@@ -90,12 +92,14 @@ function TextField({
   change,
   limit = 80,
   multiline = false,
+  placeholder,
 }: {
   label: string
   value?: string
   change: (s: string) => void
   limit?: number
   multiline?: boolean
+  placeholder?: string
 }) {
   return (
     <label>
@@ -104,11 +108,12 @@ function TextField({
         <textarea
           rows={3}
           value={value ?? ''}
+          placeholder={placeholder}
           maxLength={limit}
           onChange={(e) => change(e.target.value)}
         />
       ) : (
-        <input value={value ?? ''} maxLength={limit} onChange={(e) => change(e.target.value)} />
+        <input value={value ?? ''} placeholder={placeholder} maxLength={limit} onChange={(e) => change(e.target.value)} />
       )}
     </label>
   )
@@ -262,6 +267,7 @@ function EditorForm({
   onDone: () => void
 }) {
   const isSite = target === 'site'
+  const isGallery = target === 'teacher' || target === 'young'
   const key = isSite ? 'site-appearance' : 'page-' + target
   const title = isSite ? '网站设置' : pageNames[target]
   const inTrash = Boolean(record?.deleted_at)
@@ -293,10 +299,9 @@ function EditorForm({
     () =>
       rows.filter(
         (r) =>
-          (target !== 'young' && target !== 'teacher') ||
-          (r.data.photographerType === 'child') === (target === 'young'),
+          !isGallery || r.data.photographerType === (target === 'young' ? 'child' : 'teacher'),
       ),
-    [target, rows],
+    [target, isGallery, rows],
   )
   // Keep unsaved edits bound to their original version even when another tab changes the same record.
   useEffect(() => {
@@ -393,6 +398,9 @@ function EditorForm({
   const lowContrast = isSite && recommendedInk.toLowerCase() !== (fields.ink || '#191c19').toLowerCase()
   const site = preview.archive?.siteAppearance
   const ownPage = fields.useOwnAmbient ?? (!!fields.ambient && !site?.background)
+  const previewRoute = isSite ? '/' : isGallery
+    ? pageRoutes[target] + '?view=' + (fields.mode || site?.mode || 'depth')
+    : pageRoutes[target]
   const nav = fullNavigation(fields.nav)
   const featured = fields.featuredIds ?? []
   function changeNav(index: number, patch: Partial<NavItem>) {
@@ -612,7 +620,7 @@ function EditorForm({
               device={device}
               readOnly
               chapter={target === 'future' ? 'future' : 'opening'}
-              initialRoute={isSite ? '/' : pageRoutes[target]}
+              initialRoute={previewRoute}
               title="网站配置草稿预览"
               onFocusExit={focused ? exitFocus : undefined}
               onKeyCommand={shortcut}
@@ -657,15 +665,24 @@ function EditorForm({
                   <TextField
                     label="页面标题"
                     value={fields.title}
+                    placeholder={pageNames[target]}
                     change={(title) => change({ title })}
                   />
                   <TextField
-                    label="介绍文字"
-                    multiline
+                    label={isGallery ? '开场副标题' : '介绍文字'}
+                    multiline={!isGallery}
                     limit={420}
                     value={fields.intro}
+                    placeholder={isGallery ? gallerySubtitles[target] : undefined}
                     change={(intro) => change({ intro })}
                   />
+                  {isGallery && (
+                    <label className="site-scope-toggle">
+                      <input type="checkbox" checked={!fields.hideIntro}
+                        onChange={(e) => change({ hideIntro: e.target.checked ? undefined : true })} />
+                      显示开场副标题
+                    </label>
+                  )}
                   {target === 'future' ? (
                     <a className="site-scope-link" href="#home?chapter=future" onClick={leave}>在首页编辑「写给未来」章节样式</a>
                   ) : (
@@ -701,12 +718,13 @@ function EditorForm({
                   )}
                 </div>
                 <PickPhoto
-                  label="页面封面"
+                  label={isGallery ? '开场主照片' : '页面封面'}
                   rows={eligible}
                   selected={fields.coverId}
                   choose={(coverId) => change({ coverId })}
                 />
-                <h3>精选作品及展示顺序</h3>
+                <h3>{isGallery ? '开场精选及展示顺序' : '精选作品及展示顺序'}</h3>
+                {isGallery && <p className="site-scope-note">开场最多展示 12 张，主照片排在最前。精选留空时先使用本展厅已标记的精选作品，无标记时按拍摄时段自动选片。</p>}
                 <ol className="site-order">
                   {featured.map((id, i) => (
                     <li key={id}>
@@ -729,7 +747,7 @@ function EditorForm({
                 {featured.length < 100 && (
                   <PickPhoto
                     label="添加精选"
-                    rows={eligible.filter((r) => !featured.includes(r.id))}
+                    rows={eligible.filter((r) => !featured.includes(r.id) && (!isGallery || r.id !== fields.coverId))}
                     choose={(id) => id && change({ featuredIds: [...featured, id] })}
                   />
                 )}

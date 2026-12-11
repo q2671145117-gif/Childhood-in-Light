@@ -8,6 +8,10 @@ export const pageNames = {
   updates: '最近更新',
 } as const
 export type PageKey = keyof typeof pageNames
+export const gallerySubtitles = {
+  teacher: '记录童年的每一束光',
+  young: '世界，在他们的眼睛里',
+} as const
 export const pageRoutes: Record<PageKey, string> = {
   teacher: '/teacher',
   young: '/young-photographers',
@@ -50,6 +54,7 @@ export const pageViews: Record<PageKey, readonly ViewType[]> = {
 export type PageSettings = {
   title?: string
   intro?: string
+  hideIntro?: true
   ambient?: string
   useOwnAmbient?: boolean
   coverId?: string
@@ -148,9 +153,10 @@ export function pagePresentation(
         ),
       ]
     : []
-  return compact({
+  return compact<PageSettings>({
     title: text(v.title, 80),
     intro: text(v.intro, 420),
+    hideIntro: (key === 'teacher' || key === 'young') && v.hideIntro === true ? true : undefined,
     ambient: hex(v.ambient),
     useOwnAmbient: typeof v.useOwnAmbient === 'boolean' ? v.useOwnAmbient : undefined,
     coverId: id(v.coverId),
@@ -229,7 +235,11 @@ export function projectPresentation(
 ) {
   const raw = object(pages),
     pageSettings: PageSettingsMap = {}
-  for (const key of Object.keys(pageNames) as PageKey[])
-    if (Object.hasOwn(raw, key)) pageSettings[key] = pagePresentation(key, raw[key], photos)
+  for (const key of Object.keys(pageNames) as PageKey[]) {
+    if (!Object.hasOwn(raw, key)) continue
+    const page = pagePresentation(key, raw[key], photos)
+    if (page.hideIntro) delete page.intro
+    pageSettings[key] = page
+  }
   return { presentationVersion: 1, pageSettings, siteAppearance: sitePresentation(site, photos) }
 }

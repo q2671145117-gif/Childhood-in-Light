@@ -55,6 +55,7 @@ GitHub Pages 提供公开静态网站。正式站已连接 CMS。站点从一个
 
 - 章节的 V2 展示参数保留原有文字与选片字段，并加入 `backgroundId`、`subtitle`、`layers`、`typography` 和 `environment`。新字段皆可省略。具体键名、数值安全范围和公开投影见[章节协议](../supabase/functions/_shared/chapters.ts)。
 - 页面协议 `presentationVersion: 1` 允许 `pageSettings` 和 `siteAppearance`。从服务端核准的页面、导航和字体集合中取值，Logo、图标、封面和精选只能引用授权作品。公开 JSON 不传后台的上传预设、存储阈值、报表及签名地址。[展陈协议](../supabase/functions/_shared/presentation.ts)
+- 在后台「网站编辑 → 页面管理」选择任一摄影展厅，可编辑开场标题、副标题、主照片、精选顺序及独立环境色。`pageSettings.teacher` 与 `pageSettings.young` 只接受本展厅的公开照片。`coverId` 指定开场主照片，`featuredIds` 保存有序选片。未指定精选顺序时，优先采用本展厅标记为精选的公开照片，无精选时从本展厅不同拍摄时段自动选取不重复的作品。`intro` 留空时使用该展厅的默认副标题，关闭「显示开场副标题」会保存 `hideIntro: true`。隐藏中的副标题保存在管理记录里，公开目录会省略该段文字，重新打开时仍可使用原有文案。
 - `cms_publish_reviewed` 接受章节或页面设置的工作副本、每项版本戳和管理员授权确认。服务器在一个事务中校验、保存、发布整组内容，并沿用既有发布记录与回退机制。失败会返回错误及记录编号，过期稿需要重新审核。
 - 未来替换首页渲染器时，应继续使用已有的存储适配器、公开投影、摄影档案标识和服务端权限机制。新渲染器应能读取缺省值及旧版章节，不要求重新录入照片和人物。
 

@@ -19,6 +19,27 @@ const photo = row('photo', 'p', { takenAt: day, albumId: day, width: 480, height
   src: 'https://example.invalid/private-url', variantWidths: {thumb: 300, medium: 480, display: 480} }, {media_key: key})
 const album = row('album', day, { date: day, coverId: 'private-id', notes: 'private-notes' })
 
+test('展厅策展保留有序选片、标题与副标题开关，只引用同来源的公开作品', () => {
+  const second = { ...photo, id: 'second' }
+  const teacher = { ...photo, id: 'teacher-photo', data: { ...photo.data, photographerType: 'teacher' } }
+  const hidden = { ...photo, id: 'private-photo', data: { ...photo.data, visibility: 'private' } }
+  const settings = row('settings', 'page-young', {
+    title: '小小观察者', intro: ' 窗台发现 ', hideIntro: true, useOwnAmbient: true, ambient: '#ecded7',
+    coverId: 'teacher-photo', featuredIds: ['second', 'teacher-photo', 'private-photo', 'p', 'second'],
+  })
+  const catalog = projectCatalog([album, photo, second, teacher, hidden, settings], base, later)
+  const expected = {
+    title: '小小观察者', hideIntro: true, useOwnAmbient: true, ambient: '#ecded7',
+    featuredIds: ['second', 'p'],
+  }
+  assert.deepEqual(catalog.pageSettings.young, expected)
+  assert.deepEqual(publicArchive(catalog, later).pageSettings.young, expected)
+  assert.doesNotMatch(JSON.stringify(catalog.pageSettings), /窗台发现/)
+  for (const hideIntro of [undefined, false, 'true'])
+    assert.equal(projectCatalog([row('settings', 'page-teacher', { hideIntro })], base, later).pageSettings.teacher.hideIntro, undefined)
+  assert.equal(projectCatalog([row('settings', 'page-albums', { hideIntro: true })], base, later).pageSettings.albums.hideIntro, undefined)
+})
+
 test('移动已发布照片后只按当前来源进入展厅，未关联孩子仍按实拍日归档', () => {
   const version = photographerType => {
     const current = { ...photo, data: { ...photo.data, photographerType, photographerId: '' } }

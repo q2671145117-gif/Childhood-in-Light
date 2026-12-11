@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { openingPhotos } from '../src/pages/gallery-art/openingPhotos.ts'
+
+const room = Array.from({ length: 55 }, (_, i) => ({
+  id: 'shot-' + i, src: 'images/' + i, takenAt: new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10),
+}))
+test('开场优先采用本厅可用的封面和人工顺序，同一图源只使用一次', () => {
+  const alias = { ...room[5], id: 'alias' }
+  const selected = openingPhotos([...room, alias], { coverId: 'shot-5', featuredIds: ['another-room', 'shot-3', 'alias', 'shot-5', 'shot-2'] })
+  assert.deepEqual(selected.map(photo => photo.id), ['shot-5', 'shot-3', 'shot-2'])
+})
+test('未编排精选时尊重作品精选标记，未标记的展厅自动覆盖本厅拍摄时段', () => {
+  const featured = { ...room[8], featured: true }
+  assert.deepEqual(openingPhotos([room[4], featured, room[2]]), [featured])
+  const sampled = openingPhotos(room, { coverId: 'shot-8' })
+  assert.equal(sampled.length, 12)
+  assert.equal(new Set(sampled.map(photo => photo.id)).size, 12)
+  assert.deepEqual([sampled[0], sampled[1], sampled.at(-1)], [room[8], room.at(-1), room[0]])
+  assert.deepEqual(openingPhotos([]), [])
+  assert.deepEqual(openingPhotos([room[0]]), [room[0]])
+})
