@@ -1,3 +1,4 @@
+import { photoTitle } from '../../supabase/functions/_shared/photoTitle.ts'
 import { chineseError, client, type CmsItem } from './client'
 
 export const photoGroups: Record<string, string> = {
@@ -17,14 +18,11 @@ export const itemTypes: Record<string, string> = {
 
 export function labelOf(item: CmsItem) {
   if (item.kind === 'settings' && item.id === 'home-style') return '首页全局样式'
-  return String(
-    item.data.title ||
-      item.data.name ||
-      item.data.date ||
-      (item.kind === 'photo'
-        ? [item.data.activity || '摄影作品', item.data.takenAt].filter(Boolean).join(' · ')
-        : item.id),
-  )
+  if (item.kind === 'photo') {
+    const { title, activity, takenAt, captionIndex } = item.data
+    return photoTitle(title, activity, String(takenAt ?? ''), captionIndex) || '摄影作品'
+  }
+  return String(item.data.title || item.data.name || item.data.date || item.id)
 }
 
 export function statusOf(item: CmsItem) {
@@ -55,7 +53,7 @@ export function errorText(error: unknown) {
       ? String(error.message)
       : String(error ?? '')
   if (/duplicate|unique|23505/i.test(msg)) return '已有相同的记录或文件，请重新选择。'
-  if (/conflict|stale|40001/i.test(msg)) return '记录已在另一处更新，请关闭编辑器并刷新后重试。'
+  if (/conflict|stale|PT409|40001/i.test(msg)) return '记录已在另一处更新，请关闭编辑器并刷新后重试。'
   return chineseError(error, '操作未能完成。请刷新核对记录或查看发布记录后重试。')
 }
 

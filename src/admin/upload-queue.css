@@ -1,9 +1,12 @@
 .cms-thumbnail-queue {
-  border-top: 1px solid #d5ded6;
-  margin-top: 18px;
-  padding-top: 12px;
+  padding-right: 5px;
 }
 .cms-queue-heading {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #f5f6f2;
+  padding-block: 7px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -16,7 +19,14 @@
   font-size: 0.82rem;
   font-weight: 400;
 }
-.cms-queue-heading p { margin: 0; }
+.cms-upload .cms-queue-heading p { margin: 0; }
+.cms-upload .cms-queue-heading button {
+  background: none;
+  font-size: 0.86rem;
+  border: none;
+  color: #435e4c;
+  padding: 0;
+}
 .cms-thumbnail-queue progress {
   display: block;
   inline-size: 100%;
@@ -152,11 +162,12 @@
   place-items: center;
   background: #111c16;
   min-height: min(38svh, 270px);
+  touch-action: pan-y pinch-zoom;
 }
 .cms-queue-lightbox-stage img {
   display: block;
   max-width: 100%;
-  max-height: 74svh;
+  max-height: calc(96svh - 130px);
   object-fit: contain;
 }
 .cms-shell .cms-queue-lightbox button {
@@ -169,10 +180,38 @@
   color: inherit;
 }
 @media (min-width: 1200px) {
-  .cms-queue-grid { grid-template-columns: repeat(auto-fill, minmax(135px, 1fr)); }
+  .cms-queue-grid { grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); }
 }
 @media (max-width: 650px) {
   .cms-queue-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 124px), 1fr)); }
   .cms-shell :is(.cms-queue-remove,.cms-queue-link) { min-height: 44px; }
   .cms-shell .cms-queue-remove { min-width: 44px; }
+}
+.cms-shell .cms-queue-lightbox .cms-preview-remove {
+  padding-inline: 9px;
+  font-size: .86rem;
+  margin-right: auto;
+}
+
+/* A single swipeable row avoids nested vertical scroll and cut-off captions on phones. */
+@media (max-width: 540px) {
+  .cms-thumbnail-queue { padding: 0; }
+  .cms-queue-heading { position: static; padding: 0; }
+  .cms-queue-grid {
+    display: flex;
+    gap: 9px;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+    padding: 3px 0 4px;
+  }
+  .cms-queue-card {
+    flex: 0 0 min(42vw, 180px);
+    border: 0;
+    padding-bottom: 0;
+    scroll-snap-align: start;
+  }
+  .cms-queue-preview:focus-visible { outline-offset: -3px; }
+  .cms-queue-card[data-upload-state='duplicate'] { flex-basis: min(62vw, 222px); }
+  .cms-queue-card[data-upload-state='duplicate'] .cms-queue-image { aspect-ratio: 2.1; }
 }

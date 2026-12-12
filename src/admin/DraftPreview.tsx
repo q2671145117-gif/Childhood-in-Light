@@ -10,6 +10,7 @@ import './draft-preview.css'
 
 type Preview = {
   chapter: ChapterId
+  editSession: number
   paused: boolean
   readOnly: boolean
   selected?: ElementKey
@@ -133,6 +134,9 @@ export default function DraftPreview() {
       }
       setView({
         chapter: m.chapter,
+        // A preview may have navigated away from home, or left a modal open.
+        // Start the next edit session on the home route, keeping the same draft.
+        editSession: (state.current?.editSession ?? 0) + (m.paused && state.current?.paused === false ? 1 : 0),
         paused: !!m.paused,
         readOnly: !!m.readOnly,
         selected: m.selected,
@@ -305,6 +309,28 @@ export default function DraftPreview() {
     }
   }, [])
   useLayoutEffect(() => {
+    if (!view?.paused || view.initialRoute !== '/' || !view.shortcuts) return
+    // Move the native scroll position while the camera is frozen, so pressing
+    // Preview doesn't briefly sweep through the chapters preceding this one.
+    document.getElementById(view.chapter)?.scrollIntoView({ behavior: 'instant' })
+  }, [view?.chapter, view?.paused, view?.initialRoute, view?.shortcuts])
+  useEffect(() => {
+    if (!view || view.paused || view.initialRoute !== '/' || !view.shortcuts) return
+    const scene = document.querySelector<HTMLElement>('.depth-journey')
+    if (!scene) return
+    const token = new URLSearchParams(location.search).get('draftPreview')
+    const observer = new MutationObserver(() => {
+      if (!scene.isConnected || state.current?.paused) return
+      const chapter = scene.dataset.activeBeat
+      if (chapter)
+        parent.postMessage({ type: 'cms:preview-chapter', token, chapter }, location.origin)
+    })
+    observer.observe(scene, { attributes: true, attributeFilter: ['data-active-beat'] })
+    // Align once on entering preview. Further chapter changes come from native scrolling.
+    document.getElementById(view.chapter)?.scrollIntoView({ behavior: 'instant' })
+    return () => observer.disconnect()
+  }, [view?.paused, view?.initialRoute, view?.shortcuts])
+  useLayoutEffect(() => {
     if (!view) return
     const sync = () => {
       window.dispatchEvent(
@@ -364,7 +390,7 @@ export default function DraftPreview() {
         aria-label="调整图层大小"
         hidden
       />
-      <MemoryRouter key={view.initialRoute} initialEntries={[view.initialRoute]}>
+      <MemoryRouter key={view.initialRoute + ':' + view.editSession} initialEntries={[view.initialRoute]}>
         <App />
       </MemoryRouter>
     </>

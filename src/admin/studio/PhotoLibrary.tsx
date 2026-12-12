@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, Search } from 'lucide-react'
 import type { CmsItem } from '../client'
 import { chapterNames, type ChapterId } from '../../data/chapters'
 import { labelOf, photoGroups } from '../contentActions'
-import { uses, slotName, type Slot, type Book } from './model'
+import { uses, slotName, photoFields, type Slot, type Book } from './model'
 import { loadImages } from './privateImages'
 
 type Props = {
@@ -43,7 +43,7 @@ export default function PhotoLibrary({ items, book, chapter, slot, choose }: Pro
           positions = refs.get(row.id) ?? []
         return (
           (!q ||
-            [d.title, d.activity, d.photographerLabel, d.takenAt, row.id]
+            [labelOf(row), d.activity, d.photographerLabel, d.takenAt, row.id]
               .join(' ')
               .toLocaleLowerCase()
               .includes(q.trim().toLocaleLowerCase())) &&
@@ -69,6 +69,15 @@ export default function PhotoLibrary({ items, book, chapter, slot, choose }: Pro
   )
   const count = Math.max(1, Math.ceil(filtered.length / 18)),
     index = Math.min(page, count - 1)
+  function resetFilters() {
+    query('')
+    filterUse('')
+    setShape('')
+    setDate('')
+    setActivity('')
+    setSource('')
+    setCategory('')
+  }
   const visible = filtered.slice(index * 18, index * 18 + 18),
     pathKey = visible.map((i) => i.media_key + '/thumb.webp').join('|')
   useEffect(() => {
@@ -144,23 +153,45 @@ export default function PhotoLibrary({ items, book, chapter, slot, choose }: Pro
             />
           </div>
         </details>
+        {(q || usage || shape || date || activity || source || category) && (
+          <button type="button" onClick={resetFilters}>清除筛选</button>
+        )}
+        <div className="studio-pages">
+          <span>{filtered.length} 张</span>
+          {count > 1 && <>
+            <button type="button" aria-label="上一页作品" disabled={!index} onClick={() => setPage(index - 1)}>
+              <ChevronLeft size={16} />
+            </button>
+            <small>{index + 1} / {count}</small>
+            <button type="button" aria-label="下一页作品" disabled={index + 1 >= count} onClick={() => setPage(index + 1)}>
+              <ChevronRight size={16} />
+            </button>
+          </>}
+        </div>
       </div>
       {error && <p role="status">{error}</p>}
       <div className="studio-library-grid">
         {visible.map((row) => {
           const places = refs.get(row.id) ?? [],
             link = images.get(row.media_key + '/thumb.webp')
+          const current = book[chapter][photoFields[slot]] === row.id
+          const privateImage = row.data.visibility === 'private'
+          const status = privateImage ? '仅管理员可见' : row.published_at && row.consented
+            ? row.data.homeOnly === true ? '首页专用' : '已公开'
+            : '草稿'
           return (
             <button
               type="button"
               key={row.id}
+              aria-pressed={current}
+              title={privateImage ? '仅供构图预览，无法公开私密照片' : labelOf(row)}
               onClick={() => choose(row.id)}
-              aria-label={'选用 ' + labelOf(row) + ' · ' + row.id.slice(-6)}
+              aria-label={'选用 ' + labelOf(row) + ' · ' + status + ' · ' + row.id.slice(-6)}
             >
               <span className="studio-thumb">{link && <img alt="" src={link} />}</span>
-              <strong>{row.data.title || row.data.activity || row.data.takenAt || '摄影作品'}</strong>
+              <strong>{labelOf(row)}</strong>
               <small>
-                {row.data.takenAt} · {row.data.homeOnly === true ? '首页专用' : row.published_at ? '已公开' : '草稿'}
+                {row.data.takenAt} · {status}
               </small>
               {places.length > 0 && (
                 <small>
@@ -177,30 +208,6 @@ export default function PhotoLibrary({ items, book, chapter, slot, choose }: Pro
       {!visible.length && (
         <p>{collection.length ? '没有符合条件的作品。' : '照片库为空，六章继续使用默认展览素材。'}</p>
       )}
-      <div className="studio-pages">
-        <span>
-          {filtered.length} 张 · 选片目标：{chapterNames[chapter]} / {slotName(slot, chapter)}
-        </span>
-        <button
-          type="button"
-          aria-label="上一页作品"
-          disabled={!index}
-          onClick={() => setPage(index - 1)}
-        >
-          <ChevronLeft size={16} />
-        </button>
-        <small>
-          {index + 1} / {count}
-        </small>
-        <button
-          type="button"
-          aria-label="下一页作品"
-          disabled={index + 1 >= count}
-          onClick={() => setPage(index + 1)}
-        >
-          <ChevronRight size={16} />
-        </button>
-      </div>
     </section>
   )
 }

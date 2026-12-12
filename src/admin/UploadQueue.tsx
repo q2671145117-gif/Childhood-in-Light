@@ -18,12 +18,14 @@ export type UploadEntry = {
   message?: string
   duplicate?: PhotoMatch
   savedId?: string
+  checksum?: string
   detectedDate?: string
   takenAt?: string
 }
 type Action = 'retry' | 'reuse' | 'move' | 'restore' | 'skip' | 'remove'
 type Props = {
   entries: UploadEntry[]
+  scanning: number
   running: boolean
   date?: string
   overrideDate?: boolean
@@ -114,6 +116,7 @@ function statusFor(entry: UploadEntry) {
     if (match?.state === 'published' && !match.live_media_matches) return '旧版已公开 · 本文件为草稿'
     return match ? duplicateStatuses[match.state] : '检测到重复'
   }
+  if (entry.state === 'waiting' && !entry.checksum) return '核对中…'
   return statuses[entry.state]
 }
 
@@ -190,7 +193,8 @@ const QueueItem = memo(function QueueItem({ entry, running, date, overrideDate, 
   )
 })
 
-function QueueLightbox({ entry, close, previous, next, position, count }: {
+function QueueLightbox({ entry, close, previous, next, position, count, discard }: {
+  discard?: () => void
   entry: UploadEntry
   close: () => void
   previous: () => void
@@ -199,6 +203,7 @@ function QueueLightbox({ entry, close, previous, next, position, count }: {
   count: number
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const touch = useRef<{ x: number; y: number } | null>(null)
   const src = useLocalUrl(entry.file)
   const [error, setError] = useState(false)
   useEffect(() => {
@@ -218,11 +223,26 @@ function QueueLightbox({ entry, close, previous, next, position, count }: {
         <h2>{entry.file.name}</h2>
         <button type="button" autoFocus aria-label="关闭预览" onClick={close}><X size={20} aria-hidden="true"/></button>
       </header>
-      <div className="cms-queue-lightbox-stage">
+      <div className="cms-queue-lightbox-stage"
+        onTouchStart={(e) => {
+          const first = e.touches[0]
+          touch.current = e.touches.length === 1 ? { x: first.clientX, y: first.clientY } : null
+        }}
+        onTouchEnd={(e) => {
+          if (!touch.current) return
+          const point = e.changedTouches[0]
+          const dx = point.clientX - touch.current.x
+          const dy = point.clientY - touch.current.y
+          touch.current = null
+          if (Math.abs(dx) <= Math.max(55, Math.abs(dy) * 1.6)) return
+          if (dx > 0 && position > 0) previous()
+          if (dx < 0 && position + 1 < count) next()
+        }}>
         {src && !error && <img src={src} alt={entry.file.name} onError={() => setError(true)}/>}
         {error && <p role="status">此图片无法打开。</p>}
       </div>
       <footer>
+        {discard && <button type="button" className="cms-preview-remove" onClick={discard}>移出队列</button>}
         <button type="button" aria-label="上一张预览" disabled={position <= 0} onClick={previous}><ChevronLeft size={19} aria-hidden="true"/></button>
         <span>{position + 1} / {count}</span>
         <button type="button" aria-label="下一张预览" disabled={position + 1 >= count} onClick={next}><ChevronRight size={19} aria-hidden="true"/></button>
@@ -232,7 +252,7 @@ function QueueLightbox({ entry, close, previous, next, position, count }: {
 }
 
 export default function UploadQueue(props: Props) {
-  const { entries, running, clear, date, overrideDate } = props
+  const { entries, scanning, running, clear, date, overrideDate } = props
   const [selected, setSelected] = useState<string>()
   const position = entries.findIndex(entry => entry.identity.id === selected)
   const queue = useRef<HTMLElement>(null)
@@ -270,16 +290,23 @@ export default function UploadQueue(props: Props) {
   return (
     <section className="cms-thumbnail-queue" aria-label="照片导入队列" ref={queue}>
       <header className="cms-queue-heading">
-        <div><h2>照片队列 <small>{entries.length} 张</small></h2>
-          <p>已处理 {handled} / {entries.length} 张 · {total}%{failures ? ` · ${failures} 项失败` : ''}</p></div>
-        <button type="button" disabled={running} onClick={clear}>移除待处理照片</button>
+        <div>
+          <p>{running ? `已处理 ${handled} / ${entries.length} 张 · ${total}%` :
+            scanning ? `正在核对 ${scanning} 张` : `待导入 ${active.length} 张`}{failures ? ` · ${failures} 项失败` : ''}</p>
+        </div>
+        <button type="button" disabled={running} onClick={clear}>清空队列</button>
       </header>
-      <progress className="cms-queue-total" aria-label="本批导入进度" max={100} value={total}/>
+      {running && <progress className="cms-queue-total" aria-label="本批导入进度" max={100} value={total}/>}
       <ul className="cms-queue-grid">
         {entries.map(entry => <QueueItem key={entry.identity.id} entry={entry} running={running}
           date={date} overrideDate={overrideDate} open={setSelected} watch={watch} dispatch={dispatch}/>)}
       </ul>
       {position >= 0 && <QueueLightbox entry={entries[position]} close={() => setSelected(undefined)}
+        discard={running ? undefined : () => {
+          const current = entries[position]
+          setSelected((entries[position + 1] ?? entries[position - 1])?.identity.id)
+          dispatch(current.state === 'duplicate' ? 'skip' : 'remove', current)
+        }}
         previous={() => setSelected(entries[position - 1]?.identity.id)}
         next={() => setSelected(entries[position + 1]?.identity.id)} position={position} count={entries.length}/>}
     </section>

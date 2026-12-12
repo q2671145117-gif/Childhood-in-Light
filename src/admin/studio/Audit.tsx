@@ -30,7 +30,7 @@ export default function Audit({
   )
   useEffect(() => {
     if (!chapter) return
-    const timer = setTimeout(() => complete([], auditId), 3500)
+    const timer = setTimeout(() => complete(['画布检查超时，请在预览中核对'], auditId), 3500)
     return () => clearTimeout(timer)
   }, [chapter, auditId, complete])
   return (

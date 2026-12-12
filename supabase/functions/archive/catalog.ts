@@ -83,12 +83,13 @@ export function projectCatalog(input: unknown, base: string, now = Date.now()) {
         !positive(d.width) || !positive(d.height) || !['child','teacher'].includes(text(d.photographerType))) return []
     if (!albumCovers.has(d.takenAt)) albumCovers.set(d.takenAt, row.id)
     const teacher = d.photographerType === 'teacher'
+    const title = photoTitle(d.title, d.activity, d.takenAt, d.captionIndex)
     return [{
       ...publication(row), id: row.id, takenAt: d.takenAt, albumId: d.takenAt, width: d.width, height: d.height,
       ...mediaFields(base, row.media_key, d.variantWidths),
       downloadSrc: d.downloadAllowed === true ? base + '/media/' + row.media_key + '/display.webp?download=1' : undefined,
       openingCrop: openingCrop(d.openingCrop),
-      title: photoTitle(d.title, d.activity, d.takenAt), story: text(d.story), alt: text(d.alt) || text(d.title) || '摄影作品',
+      title, story: text(d.story), alt: text(d.alt) || title || '摄影作品',
       photographerType: teacher ? 'teacher' : 'child', photographerId: teacher ? 'teacher' : childIds.has(text(d.photographerId)) ? text(d.photographerId) : '',
       photographerLabel: teacher ? text(d.photographerLabel) : undefined,
       subjectIds: childrenIn(d.subjectIds, childIds), creatorId: childIds.has(text(d.creatorId)) ? text(d.creatorId) : undefined,

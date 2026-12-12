@@ -276,7 +276,12 @@ export default function ItemEditor({
         )}
         {kind === 'photo' && (
           <>
-            {input('title', '照片标题')}
+            <label>
+              照片标题
+              <input value={text('title')} onChange={(e) => field('title', e.target.value)}
+                placeholder={item ? labelOf({ ...item, data: { ...values, title: '' } }) : '自动命名'} />
+              <small>留空时按活动和拍摄日期自动命名。</small>
+            </label>
             {input('takenAt', '拍摄日期', 'date', true)}
             {input('activity', '活动名称')}
             <label>

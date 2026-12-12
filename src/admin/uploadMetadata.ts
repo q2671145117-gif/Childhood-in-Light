@@ -88,10 +88,9 @@ export function metadataForPhoto(settings: UploadMetadata, takenAt: string, sequ
         .filter(Boolean),
     ),
   ]
-  const suffix = sequence === undefined ? '' : ' · ' + String(sequence).padStart(2, '0')
   return {
     activity,
-    title: photoTitle('', activity, takenAt) + suffix,
+    title: photoTitle('', activity, takenAt, sequence),
     photographerType: settings.photographerType,
     photographerId: settings.photographerType === 'child' ? settings.photographerId : '',
     photographerLabel:
@@ -170,6 +169,7 @@ export function batchMetadataPatch(
   if (
     (Object.hasOwn(patch, 'activity') || Object.hasOwn(patch, 'takenAt')) &&
     !restoredFields &&
+    !Object.hasOwn(stored, 'captionIndex') &&
     stored.title === before.title
   )
     patch.title = next.title

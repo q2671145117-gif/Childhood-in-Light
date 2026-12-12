@@ -951,3 +951,105 @@
     grid-row: auto;
   }
 }
+
+.cms-record-dialog:has(> .cms-inspect) {
+  width: min(1240px, 96vw);
+  max-height: 96dvh;
+}
+.cms-inspect {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: safe center;
+}
+.cms-inspect.zoom {
+  grid-template-columns: max-content;
+}
+.cms-inspect-switch {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.cms-inspect-switch button {
+  padding: 0;
+  min-width: 40px;
+}
+@media (max-width: 540px) {
+  .cms-inspect { max-height: calc(96dvh - 225px); }
+  .cms-inspect:not(.zoom) img { max-height: calc(96dvh - 225px); }
+  .cms-record-dialog:has(> .cms-inspect) footer button { padding-inline: 6px; }
+}
+
+.cms-move-destinations, .cms-move-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.cms-move-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.cms-move-fields label {
+  display: grid;
+  gap: 5px;
+  align-content: start;
+  font-size: .9rem;
+}
+.cms-move-destinations button[aria-pressed='true'] {
+  background: #305445;
+  border-color: #305445;
+  color: white;
+}
+.cms-move-destinations button { padding-inline: 3px; }
+@media (max-width: 540px) {
+  .cms-move-destinations button { font-size: .84rem; }
+  .cms-move-fields { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+}
+
+/* Put the action strip after the last result so the first check never displaces the next target. */
+.cms-record-work-results {
+  display: flex;
+  flex-direction: column;
+}
+.cms-records .cms-record-actions {
+  order: 1;
+  position: sticky;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  z-index: 3;
+  padding: 9px 12px;
+  gap: 7px;
+  margin-top: 14px;
+  background: #e5efe9;
+  border: 1px solid #cedcd0;
+  box-shadow: 0 4px 20px #213f2a19;
+  font-size: .88rem;
+}
+.cms-record-actions strong {
+  margin-right: 4px;
+  white-space: nowrap;
+}
+.cms-record-actions .cms-move-trigger {
+  color: #fff;
+  background: #305445;
+}
+.cms-record-actions .cms-move-trigger:hover { background: #254337; }
+.cms-record-actions .cms-clear-picks {
+  margin-left: auto;
+  padding-inline: 4px;
+  color: #425c4f;
+  background: transparent;
+  border: 0;
+}
+.cms-photo-library .cms-tile-print img {
+  object-fit: contain;
+}
+@media (max-width: 660px) {
+  .cms-records .cms-record-actions {
+    padding: 6px;
+    gap: 5px;
+    font-size: .82rem;
+    bottom: max(4px, env(safe-area-inset-bottom));
+  }
+  .cms-records .cms-record-actions button {
+    padding-inline: 7px;
+    min-height: 44px;
+  }
+}

@@ -27,7 +27,6 @@ const actionLabels = {
   publish: '发布',
   unpublish: '取消发布',
   trash: '移入回收站',
-  restore: '恢复为草稿',
 }
 type Action = keyof typeof actionLabels
 function isHomeRecord(row: CmsItem) {
@@ -189,7 +188,6 @@ function ReleaseDialog({
             相册和封面必须一起发布。本次含封面共 {targets.length} 项，请分批选择，每批最多 1000 项。
           </p>
         )}
-        {action === 'restore' && <p>恢复后可在原栏目继续编辑，再次公开需要重新确认授权。</p>}
         <details>
           <summary>核对所选项目（{rows.length}）</summary>
           <ul>
@@ -295,6 +293,8 @@ export default function Content({
   const [release, setRelease] = useState<{ action: Action; rows: CmsItem[] } | null>(null)
   const [bulk, setBulk] = useState<CmsItem[] | null>(null)
   const [notice, setNotice] = useState('')
+  const [restoreError, setRestoreError] = useState('')
+  const [restoring, setRestoring] = useState(false)
   const [thumbs, setThumbs] = useState<Record<string, string>>({})
   const parents = useMemo(
     () =>
@@ -498,7 +498,8 @@ export default function Content({
       start = anchor.current
     if (singlePhoto && (singlePhoto.id !== row.id || modifier.add || modifier.range) && !canLeavePhoto())
       return
-    setInspectorClosed(false)
+    // A checkbox starts a multi-selection. Keep the wall still while adding more photos.
+    setInspectorClosed(!!modifier.add || !!modifier.range)
     setSelected((old) =>
       selectRecord(rows.map(keyOf), old, key, start, !!modifier.add, !!modifier.range),
     )
@@ -506,6 +507,7 @@ export default function Content({
   }
   function selectPage(add: boolean) {
     if (!canLeavePhoto()) return
+    setInspectorClosed(true)
     setSelected((old) => {
       const next = new Set(old)
       for (const item of visible) {
@@ -514,6 +516,42 @@ export default function Content({
       }
       return next
     })
+  }
+  // Photos use the same derivative checks and private reset as a re-import. Never restore consent.
+  async function restoreSelection(targets: CmsItem[]) {
+    if (restoring || targets.length === 0) return
+    setRestoring(true)
+    setNotice('')
+    setRestoreError('')
+    let restored = 0
+    try {
+      for (const photos of [true, false]) {
+        const rows = targets.filter((row) => (row.kind === 'photo') === photos)
+        for (let start = 0; start < rows.length; start += 1000) {
+          const batch = rows.slice(start, start + 1000)
+          const result = photos
+            ? await runContentAction('cms_restore_photos', {
+                p_items: batch.map(({ id, updated_at }) => ({ id, expected_updated_at: updated_at })),
+              })
+            : await runContentAction('cms_change', {
+                p_action: 'restore',
+                p_consent: false,
+                p_targets: batch.map(({ kind, id, updated_at }) => ({ kind, id, expected_updated_at: updated_at })),
+              })
+          if (result?.ok !== true || (photos && result.moved !== batch.length)) {
+            throw new Error('未收到完整恢复回执，请刷新后核对。')
+          }
+          restored += batch.length
+        }
+      }
+      setSelected(new Set())
+      setNotice(`已恢复 ${restored} 项为草稿，未向访客公开。`)
+    } catch (cause) {
+      setRestoreError((restored ? `已恢复 ${restored} 项。其余记录请核对。` : '') + errorText(cause))
+    } finally {
+      await onDone()
+      setRestoring(false)
+    }
   }
   function saved(message: string) {
     setNotice(message)
@@ -732,10 +770,13 @@ export default function Content({
               </button>
             </div>
           </details>
+          {restoring && <p role="status">正在恢复草稿…</p>}
+          {restoreError && <p className="cms-record-error" role="alert">{restoreError}</p>}
           {notice && (
             <p className="cms-record-notice" role="status">
               <CheckCheck size={18} />
               {notice}
+              {section === 'trash' && <a className="cms-related" href="#drafts">查看草稿箱</a>}
             </p>
           )}
           <div className="cms-record-count">
@@ -752,7 +793,6 @@ export default function Content({
                 选择全部 {rows.length} 项
               </button>
             )}
-            {!!chosen.length && <button onClick={clearSelection}>取消选择</button>}
             {singlePhoto && (
               <button
                 className={inspectorClosed ? undefined : 'cms-phone-inspector'}
@@ -775,8 +815,9 @@ export default function Content({
           </div>
           {!!chosen.length && (
             <div className="cms-record-actions" aria-label="所选项目操作">
+              <strong>已选 {chosen.length} 项</strong>
               {section === 'trash' ? (
-                <button onClick={() => setRelease({ action: 'restore', rows: chosen })}>恢复所选</button>
+                <button disabled={restoring} onClick={() => void restoreSelection(chosen)}>恢复为草稿</button>
               ) : (
                 <>
                   {canMove && (
@@ -858,6 +899,7 @@ export default function Content({
                   </button>
                 </>
               )}
+              <button className="cms-clear-picks" onClick={clearSelection}>取消选择</button>
             </div>
           )}
           {rows.length ? (
@@ -873,8 +915,9 @@ export default function Content({
               selectPage={selectPage}
               inspect={setInspecting}
               trash={section === 'trash'}
+              restoring={restoring}
               edit={(row) =>
-                section === 'trash' ? setRelease({ action: 'restore', rows: [row] }) : edit(row)
+                section === 'trash' ? void restoreSelection([row]) : edit(row)
               }
             />
           ) : (
@@ -930,9 +973,10 @@ export default function Content({
       {inspecting && (
         <PhotoInspect
           photo={inspecting}
+          photos={visible.filter((row) => row.kind === 'photo')}
           close={() => setInspecting(null)}
-          edit={() => {
-            edit(inspecting)
+          edit={section === 'trash' ? undefined : (current) => {
+            edit(current)
             setInspecting(null)
           }}
         />

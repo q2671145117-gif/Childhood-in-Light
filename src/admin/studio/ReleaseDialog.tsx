@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { chapterNames } from '../../data/chapters'
+import { chapterNames, type ChapterId } from '../../data/chapters'
 import type { ArchiveData } from '../../data'
 import { ContentDialog } from '../ContentDialog'
 import { client, type CmsItem } from '../client'
@@ -23,6 +23,9 @@ import {
 type Props = {
   chapters: ChapterWrite[]
   style?: HomeStyleWrite
+  available: ChapterId[]
+  styleChanged: boolean
+  changeTargets: (ids: ChapterId[], includeStyle: boolean) => void
   working: CmsItem[]
   archive: ArchiveData
   live: ArchiveData | null
@@ -36,6 +39,9 @@ type Props = {
 export default function ReleaseDialog({
   chapters,
   style,
+  available,
+  styleChanged,
+  changeTargets,
   working,
   archive,
   live,
@@ -81,14 +87,23 @@ export default function ReleaseDialog({
     [live],
   )
   const draftImages = useMemo(
-    () => new Map(archive.photos.map((photo) => [photo.id, photo])),
-    [archive.photos],
+    () => new Map([...archive.photos, ...(archive.homePhotos ?? [])].map((photo) => [photo.id, photo])),
+    [archive.photos, archive.homePhotos],
   )
   const takenAt = useMemo(
     () => new Map([...photos.values()].map((row) => [row.id, String(row.data.takenAt ?? '')])),
     [photos],
   )
   const targets = useMemo(() => chapters.map(({ id }) => id), [chapters])
+  function selectTargets(ids: ChapterId[], includeStyle: boolean) {
+    if (!ids.length || locked) return
+    // Approval and the server's photo versions apply only to the exact reviewed set.
+    setConsent(false)
+    setChoices({})
+    setPlan(null)
+    setError('')
+    changeTargets(ids, includeStyle)
+  }
   const locations = useMemo(() => {
     const list = new Map<string, string[]>()
     for (const { id, data } of chapters) {
@@ -174,7 +189,8 @@ export default function ReleaseDialog({
       (photo.status === 'needs_publish' && !photo.version) ||
       (photo.status === 'live' && !photo.liveVersion),
   )
-  const blocked = !plan || !!plan.errors.length || !!failedPhotos || links.length > 0
+  const unverifiedLinks = !live && chapters.some(({ data }) => data.href)
+  const blocked = !plan || !!plan.errors.length || !!failedPhotos || links.length > 0 || unverifiedLinks
   async function confirmRelease() {
     if (blocked || !consent || locked) return
     setSubmitting(true)
@@ -191,19 +207,37 @@ export default function ReleaseDialog({
     <ContentDialog title="发布首页" close={close} busy={locked} closeButton={false}>
       <div className="studio-release-body">
         <section aria-labelledby="home-release-chapters">
-          <h3 id="home-release-chapters">本次发布</h3>
+          <h3 id="home-release-chapters">本次发布 · {targets.length} 章</h3>
           <ul className="studio-release-chapters">
-            {style && (
-              <li>
-                首页全局样式 <small>六个章节统一更新</small>
-              </li>
-            )}
-            {changeList.map(({ id, message }) => (
+            {available.map((id) => (
               <li key={id}>
-                {chapterNames[id]}
-                {message && <small>{message}</small>}
+                <label className="studio-check">
+                  {available.length > 1 && (
+                    <input
+                      type="checkbox"
+                      checked={targets.includes(id)}
+                      disabled={locked || (targets.length === 1 && targets.includes(id))}
+                      aria-label={'发布' + chapterNames[id]}
+                      onChange={(event) => selectTargets(
+                        event.target.checked ? [...targets, id] : targets.filter((target) => target !== id),
+                        !!style,
+                      )}
+                    />
+                  )}
+                  {chapterNames[id]}
+                  <small>{targets.includes(id) ? changeList.find((item) => item.id === id)?.message : '保留现状'}</small>
+                </label>
               </li>
             ))}
+            {(styleChanged || style) && (
+              <li className="studio-release-style">
+                <label className="studio-check">
+                  <input type="checkbox" checked={!!style} disabled={locked}
+                    onChange={(event) => selectTargets(targets, event.target.checked)} />
+                  同时发布首页全局样式 <small>会影响全部六章</small>
+                </label>
+              </li>
+            )}
           </ul>
         </section>
         {plan ? (
@@ -308,6 +342,9 @@ export default function ReleaseDialog({
         ) : (
           !error && <p role="status">正在核对照片发布状态…</p>
         )}
+        {unverifiedLinks && (
+          <p className="cms-error" role="alert">尚未读取正式版，无法核对按钮去向。请返回画布重试。</p>
+        )}
         {(!!plan?.errors.length || !!links.length) && (
           <ul className="studio-checks" role="alert">
             {[...new Set([...(plan?.errors ?? []), ...links])].map((issue) => (
@@ -318,13 +355,13 @@ export default function ReleaseDialog({
           </ul>
         )}
         {auditArchive && layoutReady && (
-          <Audit key={auditKey} archive={auditArchive} targets={targets} hints={layoutHints} />
+          <Audit key={auditKey} archive={style ? auditArchive : { ...auditArchive, homeStyle: live?.homeStyle }} targets={targets} hints={layoutHints} />
         )}
         <label className="studio-check studio-release-consent">
           <input
             type="checkbox"
             checked={consent}
-            disabled={locked}
+            disabled={locked || blocked}
             onChange={(event) => setConsent(event.target.checked)}
           />
           我已确认本次发布的内容和照片已取得所选范围的公开授权。
@@ -336,6 +373,10 @@ export default function ReleaseDialog({
         )}
       </div>
       <footer>
+        <span role="status">
+          {blocked ? (plan ? '请先处理发布提示' : '') :
+            promotions.length ? '同时公开 ' + promotions.length + ' 张照片' : '不新增公开照片'}
+        </span>
         <button type="button" disabled={locked} onClick={close}>
           取消
         </button>

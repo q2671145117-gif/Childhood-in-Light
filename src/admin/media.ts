@@ -150,6 +150,14 @@ async function inspectFile(file: File) {
   return { date, orientation, source, checksum: Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('') }
 }
 
+/** Do not retain full-size bytes or reserve a storage path until the user actually imports. */
+export async function checkImport(file: File, known: ReadonlySet<string>, hasReplacements: boolean) {
+  const { date, checksum } = await inspectFile(file)
+  // An undated file can still match a replaced live version whose checksum is not in cms_items.
+  const match = known.has(checksum) || (hasReplacements && !date) ? await lookupPhotoMatch(checksum) : null
+  return { date, checksum, duplicate: match ?? undefined }
+}
+
 function sampleColor(ctx: CanvasRenderingContext2D) {
   const { data } = ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height)
   const bins = new Map<number, [number, number, number, number]>()
@@ -362,7 +370,8 @@ async function storeInspected(file: Blob, orientation: number, identity: Identit
   const metadata = {
     story: '', alt: '', featured: false, downloadAllowed: false,
     ...metadataForPhoto(settings, takenAt, identity.sequence),
-    ...row?.data, takenAt, ...dimensions,
+    // Leave authored captions untouched. New imports derive a label from live metadata on read.
+    ...(row ? row.data : { title: '', captionIndex: identity.sequence }), takenAt, ...dimensions,
   }
   onProgress(97, 'saving')
   const result = await Promise.resolve(client.rpc('cms_save_items', { p_items: [{ kind: 'photo', id: identity.id, data: metadata,

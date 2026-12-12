@@ -425,8 +425,14 @@ function EditorForm({
           return
         }
       }
-      if (publish) await runContentAction('cms_publish_reviewed', { p_items: [item], p_consent: true })
-      else await runContentAction('cms_save_items', { p_items: [item] })
+      if (publish) {
+        const receipt = await runContentAction('cms_publish_reviewed', { p_items: [item], p_consent: true })
+        if (receipt?.ok !== true || !receipt.release_id)
+          throw new Error('服务器未确认发布，请检查发布记录。')
+      } else {
+        const count = await runContentAction('cms_save_items', { p_items: [item] })
+        if (count !== 1) throw new Error('未能确认草稿已保存，请重新载入核对。')
+      }
       await onDone()
       setDirty(false)
       setConsent(false)

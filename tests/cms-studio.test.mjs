@@ -1,10 +1,19 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { bookFrom, checkCuration, equal, uses } from '../src/admin/studio/model.ts'
+import { bookFrom, checkCuration, equal, restoreUnchangedChapter, uses } from '../src/admin/studio/model.ts'
 import { createArchive } from '../src/data/index.ts'
 import { photosForRelease, releasePhotos } from '../src/admin/studio/release.ts'
 import { applyGlobalStyle, chapterStyle, setChapterStyle } from '../src/admin/studio/homeStyleModel.ts'
 import { homeStyle } from '../src/data/chapters.ts'
+
+test('输入后清空默认文字不会新建待发布章节，删除已保存的文案仍须写入', () => {
+  const initial = { id: 'opening' }
+  const cleared = { id: 'opening', version: 2, title: '' }
+  assert.equal(restoreUnchangedChapter(cleared, initial), initial)
+  assert.equal(restoreUnchangedChapter(cleared, { ...initial, title: '光' }), cleared)
+  const moved = { ...cleared, layers: { main: { desktop: { x: 1 } } } }
+  assert.equal(restoreUnchangedChapter(moved, initial), moved)
+})
 
 test('策展草稿与普通发布照片分离，重复使用只计明确选择的图位', () => {
   const photo = {

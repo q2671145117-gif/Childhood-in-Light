@@ -1,19 +1,32 @@
-import type { ArchiveData, Photo } from '../data'
+import type { Photo } from '../data'
 import type { CmsItem } from './client'
+import { labelOf } from './contentActions'
 import { loadImages } from './studio/privateImages'
 
-/** Only the selected visual assets, date IDs and authorized editing context enter the isolated frame. */
+/** Keep at most the current chapter book's immutable asset paths in memory.
+ * The caller owns the object URLs; signed URLs never leave the loader. */
 export async function previewMedia(
   items: CmsItem[],
   ids: Set<string>,
   signal: AbortSignal,
   created: string[],
-): Promise<ArchiveData> {
+  links: Map<string, string>,
+): Promise<Photo[]> {
   const rows = items.filter((i) => i.kind === 'photo' && ids.has(i.id) && !i.deleted_at && i.media_key)
   const files = ['display', 'focus', 'ambient']
-  const paths = rows.flatMap((row) => files.map((file) => row.media_key + '/' + file + '.webp'))
-  const links = await loadImages(paths, signal, created)
-  const photos: Photo[] = rows.map((row) => {
+  const paths = new Set(rows.flatMap((row) => files.map((file) => row.media_key + '/' + file + '.webp')))
+  for (const [path, url] of links) {
+    if (!paths.has(path)) {
+      URL.revokeObjectURL(url)
+      links.delete(path)
+    }
+  }
+  const missing = [...paths].filter((path) => !links.has(path))
+  const loaded = await loadImages(missing, signal, created)
+  signal.throwIfAborted()
+  for (const [path, url] of loaded) links.set(path, url)
+  created.length = 0
+  return rows.map((row) => {
     const url = (file: string) => links.get(row.media_key + '/' + file + '.webp') ?? ''
     const d = row.data
     return {
@@ -30,28 +43,12 @@ export async function previewMedia(
       photographerId: d.photographerId ?? '',
       photographerLabel: d.photographerLabel,
       subjectIds: [],
-      title: d.title ?? '',
-      alt: d.alt || d.title || '摄影作品',
+      title: labelOf(row),
+      alt: d.alt || labelOf(row),
       featured: false,
       home: false,
       story: d.story ?? '',
       theme: d.theme ?? '',
     }
   })
-  return {
-    photos,
-    albums: items
-      .filter((i) => i.kind === 'album' && !i.deleted_at)
-      .map((i) => ({ id: i.id, date: i.id, title: i.data.title || i.id, coverId: '', story: '' })),
-    children: items
-      .filter((i) => i.kind === 'child' && !i.deleted_at)
-      .map((i) => ({
-        id: i.id,
-        name: i.data.name || '',
-        coverId: '',
-        wish: '',
-        letter: '',
-        entries: [],
-      })),
-  }
 }

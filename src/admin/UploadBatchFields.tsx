@@ -17,6 +17,10 @@ type Props = {
   explicitSource?: UploadMetadata['photographerType']
   running: boolean
   onDone: () => void
+  restoring: boolean
+  sourceChanged: boolean
+  groupChanged: boolean
+  dateWarning: string
   date: string
   setDate: (date: string) => void
   overrideDate: boolean
@@ -30,6 +34,10 @@ export default function UploadBatchFields({
   explicitSource,
   running,
   onDone,
+  restoring,
+  sourceChanged,
+  groupChanged,
+  dateWarning,
   date,
   setDate,
   overrideDate,
@@ -58,14 +66,18 @@ export default function UploadBatchFields({
     const fields = templateFields(id) ?? preset.fields
     const subjectIds = fields.subjectIds?.filter((person) => valid.has(person))
     const author = fields.photographerId
-    const missing =
-      subjectIds?.length !== fields.subjectIds?.length || (!!author && !valid.has(author))
+    const missing = subjectIds?.length !== fields.subjectIds?.length || (!!author && !valid.has(author))
     update({
       ...fields,
       ...(subjectIds && { subjectIds }),
       ...(author !== undefined && { photographerId: valid.has(author) ? author : '' }),
     })
-    setNotice(missing ? '已套用预设。已归档或删除的人物关联已略过。' : '已套用预设。')
+    const locked =
+      explicitSource && fields.photographerType && fields.photographerType !== explicitSource
+    setNotice(
+      (locked ? '已沿用当前展厅，预设中的其他字段已套用。' : '已套用预设。') +
+        (missing ? '已归档或删除的人物关联已略过。' : ''),
+    )
     setName(saved.some((p) => p.id === id) ? preset.name : '')
   }
   async function savePreset() {
@@ -97,25 +109,66 @@ export default function UploadBatchFields({
   }
   return (
     <fieldset disabled={running || saving} className="cms-import-options">
-      <legend>拍摄信息</legend>
+      <legend>本批归档</legend>
+      {restoring && (
+        <small>
+          恢复为私密草稿，仅更新本批明确修改的字段。{!sourceChanged && '不选展厅时保留原归类。'}
+        </small>
+      )}
+      <div className="cms-upload-source-choice" role="group" aria-label="摄影来源">
+        {(['teacher', 'child'] as const).map((source) => (
+          <button
+            key={source}
+            type="button"
+            aria-pressed={(!restoring || sourceChanged) && values.photographerType === source}
+            onClick={() => chooseSource(source)}
+          >
+            {uploadDestinations[source]}
+          </button>
+        ))}
+      </div>
+      <label>
+        批量拍摄日期
+        <input
+          type="date"
+          value={date}
+          onChange={(e) => setDate(e.target.value)}
+          aria-invalid={!!dateWarning}
+          aria-describedby="batch-date-hint"
+        />
+      </label>
+      <small id="batch-date-hint" className={dateWarning ? 'cms-date-warning' : ''} role="status">
+        {dateWarning ||
+          (overrideDate
+            ? '已选择统一日期，所有照片按此日期归档。'
+            : '优先使用相机日期，仅补齐没有日期的照片。')}
+      </small>
+      <label className="cms-upload-check">
+        <input
+          type="checkbox"
+          checked={overrideDate}
+          onChange={(e) => setOverrideDate(e.target.checked)}
+        />
+        所有照片统一使用此日期
+      </label>
       <div className="cms-upload-fields cms-upload-basic">
         <label>
-          摄影来源
+          作品类别
           <select
-            aria-label="摄影来源"
-            value={explicitSource ?? ''}
-            onChange={(event) => chooseSource(event.target.value === 'child' ? 'child' : 'teacher')}
+            value={restoring && !groupChanged ? '' : values.teacherGroup}
+            onChange={(e) => update({ teacherGroup: e.target.value })}
           >
-            <option value="" disabled>
-              按预设或默认来源
-            </option>
-            <option value="teacher">{uploadDestinations.teacher}</option>
-            <option value="child">{uploadDestinations.child}</option>
+            {restoring && !groupChanged && (
+              <option value="" disabled>
+                保留原类别
+              </option>
+            )}
+            {Object.entries(photoGroups).map(([key, label]) => (
+              <option key={key} value={key}>
+                {label}
+              </option>
+            ))}
           </select>
-        </label>
-        <label>
-          批量拍摄日期
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         </label>
         <label>
           活动名称
@@ -127,18 +180,22 @@ export default function UploadBatchFields({
           />
         </label>
       </div>
-      <p className="cms-upload-destination" role="status">
-        本批目标展厅 <strong>{uploadDestinations[values.photographerType]}</strong>
-      </p>
-      <label className="cms-upload-check">
-        <input
-          type="checkbox"
-          checked={overrideDate}
-          onChange={(e) => setOverrideDate(e.target.checked)}
-        />
-        所有照片统一使用此日期
-      </label>
-      <p>优先读取 EXIF 拍摄日，缺少日期时使用批量拍摄日期。</p>
+      {values.photographerType === 'child' && (
+        <label>
+          拍摄这组照片的孩子
+          <select
+            value={values.photographerId}
+            onChange={(e) => update({ photographerId: e.target.value })}
+          >
+            <option value="">暂不关联</option>
+            {children.map((child) => (
+              <option key={child.id} value={child.id}>
+                {labelOf(child)}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <details className="cms-upload-extra">
         <summary>预设和更多拍摄信息</summary>
         <div className="cms-upload-preset">
@@ -166,7 +223,7 @@ export default function UploadBatchFields({
           </label>
         </div>
         <div className="cms-upload-fields">
-          {values.photographerType === 'teacher' ? (
+          {values.photographerType === 'teacher' && (
             <label>
               摄影者署名
               <input
@@ -174,21 +231,6 @@ export default function UploadBatchFields({
                 value={values.photographerLabel}
                 onChange={(e) => update({ photographerLabel: e.target.value })}
               />
-            </label>
-          ) : (
-            <label>
-              拍摄这组照片的孩子
-              <select
-                value={values.photographerId}
-                onChange={(e) => update({ photographerId: e.target.value })}
-              >
-                <option value="">暂不关联</option>
-                {children.map((child) => (
-                  <option key={child.id} value={child.id}>
-                    {labelOf(child)}
-                  </option>
-                ))}
-              </select>
             </label>
           )}
           <label>
@@ -198,19 +240,6 @@ export default function UploadBatchFields({
               maxLength={80}
               onChange={(e) => update({ category: e.target.value })}
             />
-          </label>
-          <label>
-            作品类别
-            <select
-              value={values.teacherGroup}
-              onChange={(e) => update({ teacherGroup: e.target.value })}
-            >
-              {Object.entries(photoGroups).map(([key, label]) => (
-                <option key={key} value={key}>
-                  {label}
-                </option>
-              ))}
-            </select>
           </label>
           <label>
             摄影主题

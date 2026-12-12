@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { Hand, Maximize2, Minus, Plus, ScanLine } from 'lucide-react'
 import type { ArchiveData } from '../data'
-import type { ChapterId } from '../data/chapters'
+import { chapterNames, type ChapterId } from '../data/chapters'
 import { isSlot, type Device, type ElementKey, type Slot } from './studio/model'
 import './canvas.css'
 
@@ -24,6 +24,7 @@ type Props = {
   onInspection?: (notes: string[], auditId: string) => void
   onSelect?: (key: ElementKey) => void
   onClearSelection?: () => void
+  onPreviewChapter?: (chapter: ChapterId) => void
   onDoubleClick?: (key: ElementKey) => void
   onDrag?: (key: ElementKey, x: number, y: number) => void
   onResize?: (key: Slot, factor: number) => void
@@ -42,6 +43,7 @@ export default function StudioCanvas({
   selected,
   onSelect,
   onClearSelection,
+  onPreviewChapter,
   onDoubleClick,
   onDrag,
   onResize,
@@ -160,6 +162,8 @@ export default function StudioCanvas({
           setFullscreen(null)
         return
       }
+      if (!edit && type === 'cms:preview-chapter' && Object.hasOwn(chapterNames, e.data.chapter))
+        onPreviewChapter?.(e.data.chapter)
       if (type === 'cms:shortcut' && command === 'escape') onFocusExit?.()
       if (type === 'cms:shortcut' && ['undo', 'redo', 'focus'].includes(command)) onKeyCommand?.(command)
       if (!edit || readOnly || e.data.chapter !== chapter) return
@@ -177,6 +181,7 @@ export default function StudioCanvas({
     token,
     onSelect,
     onClearSelection,
+    onPreviewChapter,
     onDoubleClick,
     onDrag,
     onResize,

@@ -138,3 +138,12 @@ test('修订恢复的照片保留原标题，目标字段被其他编辑器修�
   assert.deepEqual(conflict.conflicts, ['activity'])
   assert.deepEqual(conflict.patch, {})
 })
+
+test('新上传照片手填的日期样式标题也不会被批量编辑覆盖', () => {
+  const previous = { ...blankUpload, date: '2026-04-20', overrideDate: false }
+  const metadata = metadataForPhoto(previous, previous.date, 3)
+  const row = { ...metadata, captionIndex: 3, takenAt: previous.date }
+  const next = batchMetadataPatch(row, previous, { ...previous, activity: '写生课' },
+    ['activity'], previous.date, undefined, 3)
+  assert.deepEqual(next.patch, { activity: '写生课' })
+})

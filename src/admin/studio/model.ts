@@ -62,6 +62,14 @@ export function equal(a: unknown, b: unknown): boolean {
         : value
   return JSON.stringify(ordered(a)) === JSON.stringify(ordered(b))
 }
+/** Clearing an edited field restores its default. Don't create a new chapter
+ * solely because typing and erasing text also set the document version. */
+export function restoreUnchangedChapter(value: HomeChapter, saved: HomeChapter) {
+  const fields = (chapter: HomeChapter) => Object.fromEntries(
+    Object.entries(chapter).filter(([key, text]) => key !== 'version' && text !== ''),
+  )
+  return equal(fields(value), fields(saved)) ? saved : value
+}
 export function uses(book: Book) {
   const map = new Map<string, { chapter: ChapterId; slot: Slot }[]>()
   for (const chapter of chapterIds)

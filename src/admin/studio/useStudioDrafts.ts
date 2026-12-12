@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { client, type CmsItem } from '../client'
 import { runContentAction, errorText } from '../contentActions'
 import { homeStyle, type HomeChapter, type ChapterId, type HomeStyleConfig } from '../../data/chapters'
-import { bookFrom, chapterIds, equal, type Book } from './model'
+import { bookFrom, chapterIds, equal, restoreUnchangedChapter, type Book } from './model'
 import type { ReleasePhoto, StudioWrite } from './release'
 
 const styleId = 'home-style'
@@ -31,7 +31,7 @@ export function useStudioDrafts(onPublish: () => void, reviewing: boolean) {
   const [state, setState] = useState<Snapshot>(() => stateFor([])),
     current = useRef(state),
     saved = useRef(state)
-  const savedStyleIsDraft = useRef(false)
+  const savedDrafts = useRef(new Set<string>())
   const stamps = useRef<Partial<Record<DraftId, string>>>({})
   const [ready, setReady] = useState(false),
     [busy, setBusy] = useState(false),
@@ -53,7 +53,7 @@ export function useStudioDrafts(onPublish: () => void, reviewing: boolean) {
       stamps.current = stampsOf(rows)
       const fresh = stateFor(rows)
       saved.current = fresh
-      savedStyleIsDraft.current = styleRow(rows)?.status === 'draft'
+      savedDrafts.current = new Set(rows.filter((r) => r.status === 'draft').map((r) => r.id))
       set(fresh)
       history.current = { past: [], future: [] }
       setReady(true)
@@ -81,7 +81,8 @@ export function useStudioDrafts(onPublish: () => void, reviewing: boolean) {
   }
   function update(chapter: ChapterId, value: HomeChapter) {
     const old = current.current
-    change({ ...old, book: { ...old.book, [chapter]: value } })
+    const next = restoreUnchangedChapter(value, saved.current.book[chapter])
+    change({ ...old, book: { ...old.book, [chapter]: next } })
   }
   function updateStyle(changeStyle: (value: HomeStyleConfig) => HomeStyleConfig) {
     const old = current.current
@@ -91,6 +92,7 @@ export function useStudioDrafts(onPublish: () => void, reviewing: boolean) {
     const last = history.current.past.pop()
     if (last) {
       history.current.future.push(current.current)
+      setMessage('')
       set(last)
     }
   }
@@ -98,6 +100,7 @@ export function useStudioDrafts(onPublish: () => void, reviewing: boolean) {
     const next = history.current.future.pop()
     if (next) {
       history.current.past.push(current.current)
+      setMessage('')
       set(next)
     }
   }
@@ -141,12 +144,14 @@ export function useStudioDrafts(onPublish: () => void, reviewing: boolean) {
             p_photos: release.photos,
             p_consent: true,
           })
-          if (receipt?.ok !== true) throw new Error('服务器未确认发布，请检查发布记录。')
+          if (receipt?.ok !== true || !receipt.release_id)
+            throw new Error('服务器未确认发布，请检查发布记录。')
           published = true
           setMessage('已发布 · 记录 ' + receipt.release_id)
           onPublish()
         } else {
-          await runContentAction('cms_save_items', { p_items: releaseItems(selected) })
+          const count = await runContentAction('cms_save_items', { p_items: releaseItems(selected) })
+          if (count !== selected.length) throw new Error('未能确认全部草稿已保存，请重新载入核对。')
         }
         const rows = await rowsFor()
         if (!mounted.current) return true
@@ -156,9 +161,10 @@ export function useStudioDrafts(onPublish: () => void, reviewing: boolean) {
           throw new Error('在核对期间另一位编辑修改了草稿，请重新载入服务器版本。')
         for (const id of selected) {
           stamps.current[id] = dbStamps[id]
+          if (rows.find((r) => r.id === id)?.status === 'draft') savedDrafts.current.add(id)
+          else savedDrafts.current.delete(id)
           if (id === styleId) {
             saved.current = { ...saved.current, homeStyle: snapshot.homeStyle }
-            savedStyleIsDraft.current = styleRow(rows)?.status === 'draft'
           } else
             saved.current = {
               ...saved.current,
@@ -224,7 +230,8 @@ export function useStudioDrafts(onPublish: () => void, reviewing: boolean) {
     busy,
     blocked,
     dirty,
-    hasStyleDraft: dirty.includes(styleId) || savedStyleIsDraft.current,
+    hasStyleDraft: dirty.includes(styleId) || savedDrafts.current.has(styleId),
+    unpublished: chapterIds.filter((id) => dirty.includes(id) || savedDrafts.current.has(id)),
     commit,
     releaseItems,
     reload,

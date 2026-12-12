@@ -99,7 +99,8 @@ try {
   const timer = setTimeout(gate.resolve, 12_000)
   try {
     await Promise.all(pages.map(submit))
-    await Promise.all(pages.map(page => page.locator('.cms-queue-card:is([data-upload-state=saved],[data-upload-state=duplicate])').waitFor()))
+    // Completed files leave the queue immediately. Assert the persistent review or duplicate state.
+    await Promise.all(pages.map(page => page.locator('.cms-upload-review, .cms-queue-card[data-upload-state=duplicate]').waitFor()))
   } finally {
     clearTimeout(timer)
     gate.resolve()
@@ -107,7 +108,8 @@ try {
   assert.equal(claims.length, 2)
   assert.ok(claims[0])
   assert.equal(claims[0], claims[1])
-  const outcomes = await Promise.all(pages.map(page => page.locator('.cms-queue-card').getAttribute('data-upload-state')))
+  const outcomes = await Promise.all(pages.map(async page =>
+    await page.locator('.cms-upload-review').isVisible() ? 'saved' : 'duplicate'))
   assert.deepEqual(outcomes.sort(), ['duplicate', 'saved'])
   await checkSaved(pages[0], requests[0], file)
 
@@ -125,7 +127,7 @@ try {
   await select(next, second)
   const nextClaim = next.waitForRequest(req => new URL(req.url()).pathname.endsWith('/rpc/cms_claim_photo_import'))
   await submit(next)
-  await next.locator('.cms-queue-card[data-upload-state=saved]').waitFor()
+  await next.locator('.cms-upload-review').waitFor()
   assert.equal(dropped, 1)
   await checkSaved(next, await nextClaim, second)
   console.log('双会话并发导入和提交回执丢失均通过；两张合成草稿各只有一组五份私有派生图。')

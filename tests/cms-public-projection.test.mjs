@@ -193,3 +193,18 @@ test('开发环境仅接受 HTTP 回环地址，拒绝其他明文媒体地址',
   }
   assert.throws(() => createArchiveHandler({...options,publicBase:'http://example.invalid/functions/v1/archive'}))
 })
+
+test('新上传照片的空标题随归档日和活动更新，保留手写标题且不公开原始编号字段', () => {
+  const nextDay = '2020-02-02'
+  const revised = { ...photo, data: { ...photo.data, captionIndex: 7, title: '', takenAt: nextDay, albumId: nextDay, activity: '风车' } }
+  const destination = row('album', nextDay, { date: nextDay })
+  const label = projectCatalog([destination, revised], base, later).photos[0]
+  assert.equal(label.title, '风车 · 2020-02-02 · 07')
+  assert.equal(label.alt, label.title)
+  assert.equal('captionIndex' in label, false)
+  revised.data.title = '我记得 2020-01-01'
+  assert.equal(projectCatalog([destination, revised], base, later).photos[0].title, revised.data.title)
+  revised.data.title = ''
+  revised.data.captionIndex = 'private-label'
+  assert.equal(projectCatalog([destination, revised], base, later).photos[0].title, '风车 · 2020-02-02')
+})

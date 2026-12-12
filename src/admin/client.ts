@@ -62,7 +62,7 @@ export function chineseError(error: unknown, fallback = '操作未完成，请�
   if (status === 415 || /mime type.*not supported/i.test(message)) return '存储服务不接受该图片格式。'
   if (code === '53100' || /storage quota|disk full|no space left/i.test(message))
     return '服务端存储空间已满，请检查存储用量。'
-  if (code === '40001' || code === '40P01') return '档案正在另一处更新，请重新读取后重试。'
+  if (code === 'PT409' || code === '40001' || code === '40P01') return '档案正在另一处更新，请重新读取后重试。'
   if (code === 'PGRST202') return '数据库缺少当前版本所需的后台接口，请核对 CMS 部署版本。'
   if (/failed to fetch|network|timeout|timed out|load failed/i.test(message)) return '连接服务失败，请检查网络后重试。'
   if (status === 403 || code === '42501' || /row.level|forbidden|permission denied|unauthorized/i.test(message))

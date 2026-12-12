@@ -17,6 +17,7 @@ type Props = {
   inspect: (row: CmsItem) => void
   edit: (row: CmsItem) => void
   trash: boolean
+  restoring: boolean
 }
 export default function RecordViews({
   rows,
@@ -31,6 +32,7 @@ export default function RecordViews({
   inspect,
   edit,
   trash,
+  restoring,
 }: Props) {
   function picture(row: CmsItem) {
     const key = media(row),
@@ -47,8 +49,8 @@ export default function RecordViews({
   function actions(row: CmsItem) {
     return (
       <>
-        <button onClick={() => edit(row)}>{trash ? '恢复' : '编辑'}</button>
-        {row.kind === 'photo' && !trash && (
+        <button onClick={() => edit(row)} disabled={restoring}>{trash ? '恢复为草稿' : '编辑'}</button>
+        {row.kind === 'photo' && (
           <button aria-label={'放大' + labelOf(row)} onClick={() => inspect(row)}>
             <Maximize2 size={15} />
           </button>
@@ -90,7 +92,7 @@ export default function RecordViews({
                       <span className="cms-tile-info">
                         <strong>{labelOf(row)}</strong>
                         <small>
-                          {row.data.takenAt} · {statusOf(row)}
+                          {row.data.takenAt} · {row.data.photographerType === 'child' ? '孩子' : '老师'} · {statusOf(row)}
                         </small>
                       </span>
                     </button>
@@ -168,7 +170,6 @@ export default function RecordViews({
                     onDoubleClick={(e) => {
                       if (
                         row.kind === 'photo' &&
-                        !trash &&
                         !(e.target as HTMLElement).closest('button,a,input,label')
                       )
                         inspect(row)
