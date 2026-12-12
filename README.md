@@ -1,5 +1,9 @@
 # 童年有光 · Childhood in Light
 
+> **gpt63-evaluation 独立试展**　[下载断网前台](https://github.com/q2671145117-gif/Childhood-in-Light/raw/refs/heads/gpt63-evaluation/docs/evaluation/preview.zip) · [改版对照、录屏与测试](docs/evaluation/) · [隔离后台](scripts/evaluation/)
+>
+> 此分支未部署。下方正式网站与正式后台仍指向线上版本。
+
 一座可以沿着光走进去的童年摄影展。用普通滚轮、触摸或底部章节导航穿过照片之间的距离。近处会散焦，远处会接近，清晰的位置跟随来访者；向上滚动可以沿原路返回。
 
 [打开正式网站](https://q2671145117-gif.github.io/Childhood-in-Light/) · [三项参考案例与 12 种效果的实测](docs/v3-reference.md) · [展览与开发说明](docs/art-direction.md)
