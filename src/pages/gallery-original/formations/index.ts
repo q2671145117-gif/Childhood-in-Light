@@ -1,3 +1,4 @@
+import { editionSlots } from '../editions'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import type { Photo } from '../../../data/types'
@@ -20,27 +21,40 @@ export const formationCapacity = 42
 function placeCopy(cycle: HTMLElement, title: string, byFile: Map<string, Photo>, prints: Photo[]) {
   cycle.querySelector<HTMLElement>('.frame__title')!.textContent = title
   const used = new Set<string>()
+  const captions = new Set<string>()
+  const total = new Set(prints.map(photo => photo.id)).size
   for (const block of cycle.querySelectorAll<HTMLElement>('.content__text, .content__title, .grid__item')) {
     const section = block.closest('section')!
     const plates = section.querySelector('.grid') ? section : section.nextElementSibling
     const nearby = plates ? Array.from(plates.querySelectorAll<HTMLElement>('[data-source-print]'),
       element => byFile.get(element.dataset.sourcePrint!)) : []
+    if (used.size === total) used.clear()
     const photo = nearby.find(photo => photo && !used.has(photo.id)) ?? prints.find(photo => !used.has(photo.id))
-    if (!photo) continue
+      ?? nearby[0] ?? prints[prints.length - 1]
     used.add(photo.id)
     // Use public catalogue copy in the existing title/story elements of the template.
     if (block.classList.contains('content__text')) {
       block.previousElementSibling!.textContent = photo.title
-      block.textContent = photo.story ?? ''
+      block.textContent = !captions.has(photo.id) && photo.story ? photo.story : photo.takenAt.replaceAll('-', '.')
+      captions.add(photo.id)
+    } else if (block.classList.contains('grid__item')) {
+      // These caption slots may be a single narrow grid column on a phone.
+      // Put the story in the full-width passage and the viewer, as upstream
+      // uses the small slots for a label and a short phrase.
+      block.querySelector('h4')!.textContent = photo.theme
+      const title = Array.from(photo.title)
+      block.querySelector('p')!.textContent = title.length > 12 ? title.slice(0, 11).join('') + '…' : photo.title
     } else {
-      block.querySelector('h2, h4')!.textContent = photo.title
-      block.querySelector('p')!.textContent = block.classList.contains('content__title') ? photo.theme : photo.story
+      block.querySelector('h2')!.textContent = photo.title
+      block.querySelector('p')!.textContent = photo.theme
     }
   }
 }
 
 export function mountFormations(host: HTMLElement, options: Options) {
   gsap.registerPlugin(ScrollTrigger)
+  const slots = editionSlots(formationCapacity)
+  const seen = new Set<string>()
   const cycles: HTMLElement[] = []
   const contexts: gsap.Context[] = []
   const contents = new WeakMap<HTMLElement, Photo>()
@@ -60,7 +74,7 @@ export function mountFormations(host: HTMLElement, options: Options) {
   function append(photos: Photo[]) {
     if (disposed) return
     for (let start = 0; start < photos.length; start += formationCapacity) {
-      const batch = photos.slice(start, start + formationCapacity)
+      const batch = slots(photos.slice(start, start + formationCapacity))
       const cycle = document.createElement('main')
       cycle.className = 'locked-formations'
       cycle.toggleAttribute('data-still', !!options.still)
@@ -78,7 +92,8 @@ export function mountFormations(host: HTMLElement, options: Options) {
         trigger.dataset.photoId = photo.id
         trigger.setAttribute('role', 'button')
         trigger.setAttribute('aria-label', '放大查看《' + photo.title + '》')
-        trigger.tabIndex = 0
+        trigger.tabIndex = seen.has(photo.id) ? -1 : 0
+        seen.add(photo.id)
         contents.set(trigger, photo)
       }
       const indexUrl = new URL(import.meta.env.BASE_URL, location.origin)

@@ -26,10 +26,10 @@ export function openingPhotos(room: Photo[], settings?: PageSettings) {
   if (featured.length) {
     featured.filter(photo => photo.galleryCover).forEach(add)
     featured.forEach(add)
-    return selection
   }
 
-  // A room without an edited selection still opens across its actual shooting history.
+  // Keep explicit edits exclusive. Automatic selections can use the other
+  // public photos in this room to complete the opening across its history.
   // Sample evenly from unique prints so a large recent upload cannot occupy every slot.
   const remaining = chronological.filter(photo => {
     if (sources.has(photo.src)) return false

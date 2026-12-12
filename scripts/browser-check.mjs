@@ -80,7 +80,10 @@ async function checkOriginalRoom(page, expected, title) {
   const intro = await frame.locator('#opening .gallery__grid [data-photo-id]').evaluateAll(
     elements => elements.map(element => element.dataset.photoId))
   assert.ok(intro.length > 0 && intro.every(id => expectedIds.has(id)), title + ' 开场作品来源')
-  assert.equal(new Set(intro).size, intro.length, title + ' 开场矩阵内每幅只出现一次')
+  assert.equal(intro.length, 12, title + ' 开场十二个图位均已取图')
+  const stops = await frame.locator('#opening .gallery__grid [tabindex="0"]').evaluateAll(
+    elements => elements.map(element => element.dataset.photoId))
+  assert.deepEqual(stops, [...new Set(intro)], title + ' 开场每幅作品只停留一次')
   const cells = frame.locator('#opening .gallery__grid .gallery__item')
   assert.equal(await cells.count(), 12, title + ' 保留十二个正方形展位')
   assert.ok(await cells.evaluateAll(items => items.every(
@@ -89,6 +92,9 @@ async function checkOriginalRoom(page, expected, title) {
   await frame.locator('#works [data-photo-id]').first().waitFor({state:'attached'})
   const workIds = await frame.locator('#works [data-photo-id]').evaluateAll(elements => elements.map(element => element.dataset.photoId))
   assert.deepEqual(new Set(workIds), expectedIds, title + ' 完整展厅测试目录')
+  const teacher = expected[0].photographerType === 'teacher'
+  assert.equal(workIds.length, teacher ? 182 : 80, title + ' 原版图位全部绑定')
+  assert.equal(await frame.locator('#works [data-photo-id][tabindex="0"]').count(), expectedIds.size, title + ' 键盘跳过重复图位')
   assert.ok(await page.getByRole('banner').isHidden(), title + ' 艺术画面独占视口')
   return frame
 }

@@ -29,22 +29,30 @@ const entry = (id: string, title: string, terms: string[], dates: string[]): Sea
 
 export function searchDocuments({ photos, albums, children, authorName }: SearchInputs) {
   const albumsById = new Map(albums.map(album => [album.id, album]))
+  const searchable = children.filter(child => child.visibility === 'public' && child.searchable === true)
+  const nicknames = new Map(searchable.map(child => [child.id, child.name]))
   const datesByChild = new Map<string, Set<string>>()
   const photosForSearch = photos.map(photo => {
+    // Use only names from searchable public records, never raw person IDs or private notes.
+    const names = new Set<string>()
     for (const id of [...photo.subjectIds, photo.creatorId, photo.photographerType === 'child' ? photo.photographerId : undefined]) {
-      if (!id) continue
+      const name = id && nicknames.get(id)
+      if (!id || !name) continue
+      names.add(name)
       const dates = datesByChild.get(id) ?? new Set<string>()
       dates.add(photo.takenAt)
       datesByChild.set(id, dates)
     }
+    if (photo.photographerType === 'teacher') names.add(authorName(photo))
+    else if (!nicknames.has(photo.photographerId)) names.add('未署名')
     const album = albumsById.get(photo.albumId)
     return entry(photo.id, photo.title,
-      [photo.title, photo.theme, ...(photo.themes ?? []), photo.activity ?? '', album?.title ?? '', authorName(photo)], [photo.takenAt])
+      [photo.title, photo.theme, ...(photo.themes ?? []), photo.activity ?? '', album?.title ?? '', ...names], [photo.takenAt])
   })
   return {
     photos: photosForSearch,
     albums: albums.map(album => entry(album.id, album.title, [album.title], [album.date])),
-    children: children.filter(child => child.searchable === true).map(child => entry(child.id, child.name, [child.name],
+    children: searchable.map(child => entry(child.id, child.name, [child.name],
       [...new Set([...(datesByChild.get(child.id) ?? []), ...child.entries.map(note => note.date)])])),
   }
 }

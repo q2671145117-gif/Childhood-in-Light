@@ -1,5 +1,5 @@
-import { getAlbum, getChild, photographerName, teacherGroups, type Photo } from '../data'
-import { isDate } from '../data/publication'
+import { getAlbum, getChild, photographerName, teacherGroups, type Photo } from '../data/index.ts'
+import { isDate } from '../data/publication.ts'
 
 export const filterKeys = ['q', 'group', 'category', 'theme', 'date', 'after', 'before', 'activity', 'photographer', 'subject'] as const
 type FilterKey = typeof filterKeys[number]
@@ -8,10 +8,18 @@ export type Option = { value: string; label: string }
 
 const groupLabels = new Map<string, string>(teacherGroups.map(({id, label}) => [id, label]))
 const collator = new Intl.Collator('zh-Hans-CN', { numeric: true })
+// The public CMS uses one ID ("teacher") for every teacher. A colon cannot
+// occur in a catalog ID, so old ID links stay distinct from public bylines.
+const bylinePrefix = 'teacher:'
+function photographerKey({ photo, author }: { photo: Photo; author: string }) {
+  return photo.photographerType === 'teacher' ? bylinePrefix + author.trim() : photo.photographerId
+}
 
 export function readGalleryFilters(params: URLSearchParams): GalleryFilters {
   function read(key: FilterKey) {
-    const value = params.get(key)?.trim().slice(0, 120) ?? ''
+    const raw = params.get(key)?.trim() ?? ''
+    if (key === 'photographer' && raw.startsWith(bylinePrefix)) return raw
+    const value = raw.slice(0, 120)
     return ['date', 'after', 'before'].includes(key) && !isDate(value) ? '' : value
   }
   return Object.fromEntries(filterKeys.map(key => [key, read(key)])) as GalleryFilters
@@ -46,7 +54,7 @@ export function optionsForGallery(entries: GalleryMetadata) {
     categories: named(entries.map(entry => entry.category)),
     photographers: options(entries
       .filter(entry => entry.author !== '未署名')
-      .map(({photo, author}) => ({ value: photo.photographerId, label: author }))),
+      .map(entry => ({ value: photographerKey(entry), label: entry.author }))),
     subjects: options(entries.flatMap(entry => entry.subjects)),
   }
 }
@@ -59,7 +67,7 @@ export function filterGallery(entries: GalleryMetadata, filters: GalleryFilters,
     if (group && shot.teacherGroup !== group || theme && !entry.themes.includes(theme) ||
         date && shot.takenAt !== date || after && shot.takenAt < after || before && shot.takenAt > before ||
         activity && entry.activity !== activity || category && entry.category !== category ||
-        photographer && shot.photographerId !== photographer ||
+        photographer && shot.photographerId !== photographer && photographerKey(entry) !== photographer ||
         subject && !entry.subjects.some(item => item.value === subject)) return false
     if (!words.length) return true
     const text = [shot.title, entry.activity, entry.author, entry.category, ...entry.themes, shot.takenAt]

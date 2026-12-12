@@ -71,17 +71,21 @@ export function renderSticky(host: HTMLElement, options: StickyOptions) {
   }
 
   const images = root.querySelectorAll<HTMLImageElement>('img')
+  const seen = new Set<string>()
   for (const image of images) {
     const index = Number(image.dataset.slot)
     const photo = image.classList.contains('media__image')
       ? options.cover ?? options.photos[index] ?? options.photos[0]
-      : options.photos[index]
+      : options.photos[index % options.photos.length]
     if (!photo) continue
     image.alt = photo.alt
     image.dataset.photoTransition = photo.id
     image.dataset.photoId = photo.id
     image.src = options.economy && photo.thumbSrc ? photo.thumbSrc : photo.src
-    image.tabIndex = 0
+    // The photo viewer cycles through the unique selection, even when a
+    // small selection repeats across the twelve positions of the original.
+    image.tabIndex = seen.has(photo.id) ? -1 : 0
+    if (image.classList.contains('gallery__image')) seen.add(photo.id)
     image.setAttribute('role', 'button')
     image.setAttribute('aria-label', `放大查看《${photo.title}》`)
     image.addEventListener('click', () => options.onOpen(photo, image), { signal })

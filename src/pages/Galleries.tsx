@@ -212,7 +212,8 @@ function Exhibition({ young = false }: { young?: boolean }) {
     const rank = new Map(Array.from(ordered, (id, order) => [id, order]))
     return list.sort((a, b) => (rank.get(a.id) ?? rank.size) - (rank.get(b.id) ?? rank.size))
   }, [entries, values, sort, config])
-  const depth = layout === 'depth'
+  // A blank template has neither works nor a way to clear a zero-result search.
+  const depth = layout === 'depth' && works.length > 0
   const { visible, hasMore, sentinelRef, loadMore } = useContinuousGallery(works, depth ? 18 : 30, layout)
   const index = useRef<HTMLElement>(null)
   const modeIntent = useRef<GalleryLayout | null>(null)

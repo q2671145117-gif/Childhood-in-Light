@@ -230,6 +230,7 @@ main {
 }
 
 .mark {
+  pointer-events: none;
   position: fixed;
   width: 100%;
   top: 50%;
