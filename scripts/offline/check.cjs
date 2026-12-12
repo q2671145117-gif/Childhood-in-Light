@@ -1,11 +1,11 @@
-// Verify the bytes from the ZIP with a completely offline Chromium context.
+// Verify the ZIP in Chromium, offline by default. --http uses a fixed loopback server.
 // Default uses an intercepted document (no server); --file tests the direct file path on hosts that allow it.
 const fs = require('node:fs')
 const {join, resolve} = require('node:path')
 const {pathToFileURL} = require('node:url')
 const assert = require('node:assert/strict')
 const root = resolve(process.argv[2] || process.cwd())
-const here = resolve((process.argv[3] !== '--file' && process.argv[3]) || join(root, 'test-results/offline'))
+const here = resolve((!process.argv[3]?.startsWith('--') && process.argv[3]) || join(root, 'test-results/offline'))
 const requireFromProject = require('node:module').createRequire(join(root,'package.json'))
 const {unzipSync} = requireFromProject('fflate')
 const {chromium} = requireFromProject('playwright-core')
@@ -14,11 +14,13 @@ const zip = unzipSync(fs.readFileSync(join(here,'Childhood-in-Light-offline.zip'
 const body = Buffer.from(zip['index.html'])
 assert.deepEqual(body,fs.readFileSync(edition))
 const file = process.argv.includes('--file')
+const http = process.argv.includes('--http')
+assert.ok(!file || !http)
 const doc = file ? pathToFileURL(edition).href : 'http://127.0.0.1:43212/index.html'
 console.log('ZIP verified, '+body.length+' bytes in '+doc)
 async function run(browser, mobile){
   const viewport = mobile ? {width:390,height:844} : {width:1366,height:768}
-  const p = await browser.newPage({viewport,locale:'zh-CN',hasTouch:mobile,isMobile:mobile,offline:true})
+  const p = await browser.newPage({viewport,locale:'zh-CN',hasTouch:mobile,isMobile:mobile,offline:!http})
   p.setDefaultTimeout(12000)
   let requests = 0
   const issues = []
@@ -26,7 +28,10 @@ async function run(browser, mobile){
   p.on('console',m=> {if(m.type()==='error')issues.push(m.text().slice(0,200))})
   p.on('request',r=>{if(r.url().split('#')[0]===doc)requests++
     else if(!/^(blob:|data:|about:)/.test(r.url()))issues.push('unexpected request: '+r.url().slice(0,160))})
-  if (!file) await p.route('**/*', r=>r.request().url().split('#')[0]===doc ? r.fulfill({body,contentType:'text/html;charset=UTF-8'}) : r.abort())
+  if (!file) await p.route('**/*', r => {
+    if (r.request().url().split('#')[0] !== doc) return r.abort()
+    return http ? r.continue() : r.fulfill({body,contentType:'text/html;charset=UTF-8'})
+  })
   async function verify(stage) {
     await p.waitForTimeout(250)
     for(const frame of p.frames()){
@@ -54,7 +59,8 @@ async function run(browser, mobile){
     await p.locator('.site-directory[open]').waitFor({state:'hidden'})
   }
   try{
-    await p.goto(doc)
+    const loaded = await p.goto(doc)
+    if (http) assert.deepEqual(await loaded.body(), body)
     await p.locator('.depth-journey[data-scroll-profile]').waitFor()
     await p.waitForFunction(()=>!document.documentElement.dataset.filmOpening)
     await verify('home')
@@ -103,11 +109,26 @@ async function run(browser, mobile){
       await fr.locator('[data-action="grid"]').first().click()
       await p.getByRole('button',{name:'查找与筛选'}).click()
       const theme=p.getByRole('combobox',{name:'作品主题'})
-      await theme.selectOption({index:1})
-      const selected=await theme.inputValue()
+      // The router commits the controlled select after the input event. Verify both
+      // the recorded selection and the URL before reloading, even on a busy device.
+      const [selected] = await theme.selectOption({index:1})
       assert.ok(selected)
+      const verifySelection = async () => {
+        await p.waitForURL(url => new URL(url.hash.slice(1),url).searchParams.get('theme') === selected)
+        await theme.evaluate((el, expected) => new Promise((resolve,reject) => {
+          const deadline = performance.now() + 4000
+          function check() {
+            if (el.value === expected) resolve()
+            else if (performance.now() > deadline) reject(new Error('Theme did not update'))
+            else requestAnimationFrame(check)
+          }
+          check()
+        }),selected)
+        assert.equal(await theme.inputValue(),selected)
+      }
+      await verifySelection()
       await p.reload()
-      assert.equal(await theme.inputValue(),selected)
+      await verifySelection()
       await verify(room+' grid, filter, reload')
     }
     assert.deepEqual(issues,[])

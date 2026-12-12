@@ -21,3 +21,5 @@ node scripts/offline/check.cjs
 输出位于 `test-results/offline/`。构建脚本校验仓库内 69 份合成图像文件和模拟资料的 SHA-256，内嵌项目字体和许可。使用同一套前台、展厅和页面组件。离线适配集中在构建脚本里，将路径改成哈希路由，将独立展厅改成内嵌子文档，关闭外部网络连接和云端数据入口。没有后台、真实账号或数据库。
 
 检查脚本核对解压前后的 HTML 字节，在离线浏览器中截获文档导航并返回这些字节，后续资源只允许使用内嵌文件。能打开本地文件的电脑还可执行 `node scripts/offline/check.cjs . --file`。当前受管浏览器阻止 `file://` 导航，尚未完成这一步。
+
+要复测回环服务器，请在生成的 `test-results/offline/edition/` 中运行上方 Python 命令，随后在仓库根目录运行 `node scripts/offline/check.cjs . --http`。脚本会核对服务器返回的 HTML 与压缩包内容，只放行固定的本机文档地址，并校验两个展厅筛选前后的网址和选择框。
