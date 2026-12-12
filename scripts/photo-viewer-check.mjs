@@ -105,6 +105,22 @@ try {
   await desktop.locator('.photo-detail').waitFor()
   assert.equal(await viewer.count(), 0)
   await desktop.close()
+
+  const interrupted = await open(390, 844, true)
+  const outage = '**/pinwheel.webp'
+  await interrupted.route(outage, route => route.abort())
+  await interrupted.goto('photo/?id=pinwheel')
+  await interrupted.getByText('照片暂时无法载入，点击重试原幅').waitFor()
+  await interrupted.locator('.photo-detail-print button').tap()
+  await interrupted.locator('.photo-retry').waitFor()
+  await interrupted.unroute(outage)
+  await interrupted.locator('.photo-retry').tap()
+  await print(interrupted, 'pinwheel').evaluate(image => image.decode())
+  await button(dialog(interrupted), '关闭照片').tap()
+  await interrupted.locator('.photo-detail-print img').evaluate(image => image.decode())
+  assert.equal(await interrupted.getByText('照片暂时无法载入，点击重试原幅').count(), 0)
+  await interrupted.close()
+  console.log('✓ 断网后重试原幅，关闭灯箱回到已恢复的详情页')
   console.log('✓ 公开作品、授权下载、创作者与摄影者、同日换片、鼠标与键盘缩放、全屏、后退与前进、日期跳转')
 
   const phone = await open(390, 844, true)

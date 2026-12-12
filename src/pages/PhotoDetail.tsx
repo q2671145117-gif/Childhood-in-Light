@@ -37,6 +37,10 @@ export function PhotoDetail({ photo, style }: { photo: Photo; style?: CSSPropert
       </figure>
       <PhotoNotes photo={photo} standalone/>
     </div>
-    {opened && works.some(work => work.id === opened) && <PhotoViewer photos={works} initialId={opened} historyScope={scope} onClose={() => setOpened(undefined)}/>}
+    {opened && works.some(work => work.id === opened) && <PhotoViewer photos={works} initialId={opened} historyScope={scope} onClose={() => {
+      setOpened(undefined)
+      // The original may have been retried successfully while the viewer was open.
+      setFailed(false)
+    }}/>}
   </article>
 }
