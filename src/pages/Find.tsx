@@ -2,12 +2,12 @@ import {PagePrints} from '../components/PagePresentation'
 import {pageSettings, siteAppearance} from '../data'
 import { useDeferredValue, useMemo, type CSSProperties, type FormEvent } from 'react'
 import { pageColors, readableInk, type PageSettings } from '../../supabase/functions/_shared/presentation'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight, Search, X } from 'lucide-react'
 import { albums, archiveAlbumPath, archiveChildPath, children, getAlbum, getChild, getPhoto, photographerName, photos, photosForAlbum, publicArchiveEndpoint, publicPhotoPath, type Photo } from '../data'
 import { findDocuments, searchDocuments, searchTerms } from '../data/find.ts'
 import { isDate } from '../data/publication.ts'
-import { PhotoViewer } from '../components/PhotoGallery'
+import { PhotoDetail } from './PhotoDetail'
 import './find.css'
 
 const limit = 12
@@ -32,7 +32,10 @@ function Highlight({ text, tokens }: { text: string; tokens: string[] }) {
 }
 
 function Thumbnail({ photo, sizes = '(max-width: 560px) 76px, 108px' }: { photo?: Photo; sizes?: string }) {
-  return photo ? <img src={photo.thumbSrc ?? photo.src} srcSet={photo.srcSet} sizes={sizes} width={photo.width} height={photo.height} loading="lazy" decoding="async" alt=""/> : null
+  const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData
+  return photo ? <img data-photo-transition={photo.id} src={photo.thumbSrc ?? photo.src}
+    srcSet={photo.thumbSrc && saveData ? undefined : photo.srcSet} sizes={'auto, ' + sizes}
+    width={photo.width} height={photo.height} loading="lazy" decoding="async" alt=""/> : null
 }
 
 function ResultPages({ page, total, label, onChange }: { page: number; total: number; label: string; onChange: (value: number) => void }) {
@@ -57,6 +60,36 @@ function useResultWindow() {
   return { page, go }
 }
 
+function SearchStart() {
+  const recentDays = albums.flatMap(album => {
+    const cover = getPhoto(album.coverId)
+    return cover ? [{ album, cover }] : []
+  }).slice(0, 3)
+  return <div className="search-start">
+    <nav aria-label="浏览公开档案">
+      <Link to="/albums?view=calendar">按日历找照片 <ArrowUpRight size={16} aria-hidden/></Link>
+      <Link to="/updates">最近更新 <ArrowUpRight size={16} aria-hidden/></Link>
+    </nav>
+    <div className="search-days">
+      {recentDays.map(({ album, cover }) => <Link key={album.id} to={archiveAlbumPath(album.id)}>
+        <Thumbnail photo={cover} sizes="(max-width: 670px) 77vw, 31vw"/>
+        <time dateTime={album.date}>{album.date.replaceAll('-', '.')}</time>{album.title}
+      </Link>)}
+    </div>
+  </div>
+}
+
+function roleMatches(photo: Photo, tokens: string[]) {
+  const roles = []
+  for (const id of new Set([...photo.subjectIds, photo.creatorId])) {
+    const child = id && getChild(id)
+    if (!child || !child.searchable || !tokens.some(token => child.name.normalize('NFKC').toLocaleLowerCase('zh-CN').includes(token))) continue
+    if (id === photo.creatorId) roles.push('创作 ' + child.name)
+    if (photo.subjectIds.includes(child.id)) roles.push('出镜 ' + child.name)
+  }
+  return roles
+}
+
 function SearchResults({ query, from, to, index }: { query: string; from: string; to: string; index: ReturnType<typeof searchDocuments> }) {
   const { page, go } = useResultWindow()
   const tokens = searchTerms(query)
@@ -66,7 +99,7 @@ function SearchResults({ query, from, to, index }: { query: string; from: string
     children: findDocuments(index.children, tokens, from, to),
   }
   const total = results.photos.length + results.albums.length + results.children.length
-  if (!query.trim() && !from && !to) return <p className="find-message">也可以直接浏览<Link to="/updates">最近更新</Link>或<Link to="/albums?view=calendar">按日历找照片</Link>。</p>
+  if (!query.trim() && !from && !to) return <SearchStart/>
   if (!total) return <p role="status" className="find-message">没有找到相关内容。可以试试较短的关键词，或放宽拍摄日期。</p>
   const groups = [
     { key: 'photos', label: '摄影作品' }, { key: 'albums', label: '时光相册' }, { key: 'children', label: '成长小册' },
@@ -86,7 +119,7 @@ function SearchResults({ query, from, to, index }: { query: string; from: string
           const cover = getPhoto((album ?? child)?.coverId ?? '')
           const path = photo ? publicPhotoPath(photo.id) : album ? archiveAlbumPath(album.id) : archiveChildPath(item.id)
           const date = photo?.takenAt ?? album?.date
-          const context = photo ? [photographerName(photo), photo.activity || getAlbum(photo.albumId)?.title, photo.theme].filter(Boolean).join(' · ') : album ? `${photosForAlbum(album.id).length} 张照片` : '成长小册'
+          const context = photo ? [photographerName(photo), ...roleMatches(photo, tokens), photo.activity || getAlbum(photo.albumId)?.title, photo.theme].filter(Boolean).join(' · ') : album ? `${photosForAlbum(album.id).length} 张照片` : '成长小册'
           return <li key={item.id}><Link to={path} className="find-result">
             <span className="find-thumb"><Thumbnail photo={photo ?? cover}/></span>
             <span><strong><Highlight text={item.title} tokens={tokens}/></strong><span className="find-meta">
@@ -120,9 +153,9 @@ export function SearchPage() {
   function submit(event: FormEvent<HTMLFormElement>) { event.preventDefault() }
   const style = lookupStyle()
   return <section className="lookup-room" data-custom-palette={!!style || undefined} style={style}><div className="page-wrap lookup-inner">
-    <header><h1>搜索</h1><p>按作品、活动、拍摄日期或已公开的昵称查找。</p></header>
+    <header><h1>搜索</h1><p>作品、活动、拍摄日期或公开昵称</p></header>
     <form className="find-form" role="search" onSubmit={submit}>
-      <div className="find-field"><Search size={21} aria-hidden="true"/><input type="search" aria-label="搜索关键词" placeholder="例如：纸船、2025-06、小满" maxLength={100} value={query} onChange={event => update('q', event.target.value)}/>
+      <div className="find-field"><Search size={21} aria-hidden="true"/><input type="search" aria-label="搜索关键词" placeholder="输入关键词或日期" maxLength={100} value={query} onChange={event => update('q', event.target.value)}/>
         {(query || from || to) && <button type="button" aria-label="清除搜索" onClick={() => setParams({}, { replace: true, preventScrollReset: true })}><X size={20}/></button>}</div>
       <details className="find-date-control" open={!!(from || to) || undefined}>
         <summary>拍摄日期{(from || to) && <><span className="find-date-active" aria-hidden="true"/><span className="sr-only">（已筛选）</span></>}<ChevronDown size={16} aria-hidden="true"/></summary>
@@ -166,16 +199,9 @@ export function UpdatesPage() {
 
 export function PublicPhotoPage() {
   const [params] = useSearchParams()
-  const navigate = useNavigate()
   const photo = getPhoto(params.get('id') ?? '')
   const style = lookupStyle()
   // Standalone links disclose only records returned by the current public catalog.
   if (!photo) return <section className="lookup-room" data-custom-palette={!!style || undefined} style={style}><div className="page-wrap lookup-inner"><h1>这张照片不可访问</h1><p className="find-message"><Link to="/search">返回公开档案搜索</Link></p></div></section>
-  return <section className="lookup-room" data-custom-palette={!!style || undefined} style={style}><div className="page-wrap lookup-inner"><h1>{photo.title}</h1>
-    <Link to={archiveAlbumPath(photo.albumId)}>打开拍摄日相册 <ArrowUpRight size={16}/></Link>
-    <PhotoViewer photos={[photo]} initialId={photo.id} onClose={() => {
-      if (history.state?.idx > 0) navigate(-1)
-      else navigate(archiveAlbumPath(photo.albumId), { replace: true })
-    }}/>
-  </div></section>
+  return <PhotoDetail key={photo.id} photo={photo} style={style}/>
 }

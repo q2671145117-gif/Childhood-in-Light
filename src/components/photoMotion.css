@@ -1,28 +1,33 @@
-@keyframes room-exits {
-  0% { opacity:1; transform:none }
-  100% { opacity:.68; transform:scale(.987) }
-}
 @keyframes room-enters {
-  0% { opacity:0; transform:scale(1.012) }
-  100% { opacity:1; transform:none }
+  from {opacity:0;transform:translateY(14px)}
+  to {opacity:1;transform:none}
 }
-@keyframes page-arrives { from {opacity:0} to {opacity:1} }
+@keyframes room-returns {
+  from {opacity:0;transform:translateY(-10px)}
+  to {opacity:1;transform:none}
+}
+@keyframes page-arrives {from {opacity:0} to {opacity:1}}
 
 @media (prefers-reduced-motion:no-preference) {
   ::view-transition {pointer-events:none}
-  /* Keep the departing exposure beneath the new scene throughout the dissolve. */
-  ::view-transition-old(root) {animation:room-exits 400ms var(--motion-ease) both; mix-blend-mode:normal}
-  ::view-transition-new(root) {animation:room-enters 420ms var(--motion-ease) both; mix-blend-mode:normal}
-  html:is([data-view-cut="open-print"],[data-view-cut="close-print"])::view-transition-old(root) {animation:none}
-  html:is([data-view-cut="open-print"],[data-view-cut="close-print"])::view-transition-new(root) {animation:page-arrives 420ms var(--motion-ease) both}
+  /* Leave the outgoing page still. An already moving photograph needs no second moving backdrop. */
+  ::view-transition-old(root) {animation:none;mix-blend-mode:normal}
+  ::view-transition-new(root) {animation:room-enters 440ms var(--motion-ease) both;mix-blend-mode:normal}
+  html[data-view-cut="return-room"]::view-transition-new(root) {animation-name:room-returns;animation-duration:340ms}
+  html:is([data-shared-photograph],[data-view-cut="open-print"],[data-view-cut="close-print"])::view-transition-new(root) {
+    animation:page-arrives 440ms var(--motion-ease) both
+  }
   ::view-transition-group(selected-print) {
-    animation-duration:480ms;
-    animation-timing-function:var(--motion-ease,cubic-bezier(.24,.68,.27,1))
+    animation-duration:500ms;
+    animation-timing-function:cubic-bezier(.23,.7,.18,1)
   }
-  ::view-transition-old(selected-print), ::view-transition-new(selected-print) {
-    height:100%; object-fit:contain; mix-blend-mode:normal
+  ::view-transition-old(selected-print),::view-transition-new(selected-print) {
+    height:100%;object-fit:contain;mix-blend-mode:normal
   }
+  html[data-shared-photograph]::view-transition-group(selected-print) {animation-duration:610ms;overflow:clip}
+  html[data-shared-photograph]::view-transition-old(selected-print),
+  html[data-shared-photograph]::view-transition-new(selected-print) {object-fit:cover;animation-duration:410ms}
 }
 @media (prefers-reduced-motion:reduce) {
-  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) {animation-duration:0s}
+  ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*) {animation-duration:0s}
 }

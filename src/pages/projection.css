@@ -1,0 +1,75 @@
+/* One photograph, with navigation confined to its margins. A narrow print keeps its full height. */
+.projection {
+  --edge:clamp(24px,5.6vw,112px);
+  position:relative;isolation:isolate;display:grid;grid-template-rows:auto 1fr auto;
+  min-height:100svh;overflow:clip;padding:clamp(98px,14svh,154px) var(--edge) max(3.6svh,24px);
+  color:var(--index-ink,#fff);background:var(--index-background,#151c1c)
+}
+.projection > h1:first-child {font:400 clamp(16px,1.28vw,23px)/1.5 var(--display-serif);letter-spacing:.24em;pointer-events:none;justify-self:start}
+.projection-window,.projection-track,.projection-frame,.projection-window::after {position:absolute;inset:0;width:100%;height:100%}
+.projection-window {z-index:-1;overflow:hidden;touch-action:pan-y pinch-zoom}
+.projection-frame {object-fit:cover;object-position:50% 19%}
+.projection-frame[data-narrow] {object-fit:contain;object-position:78% 50%}
+.projection-frame[data-outgoing] {pointer-events:none}
+.projection-unavailable {position:absolute;left:50%;top:40%;transform:translateX(-50%);font-size:14px}
+.projection-window::after {
+  content:"";background:linear-gradient(to bottom,rgba(13,20,24,.58),transparent 32%,transparent 46%,rgba(12,18,16,.7)),
+    radial-gradient(ellipse 60% 60% at 0% 94%,rgba(6,14,12,.6),transparent)
+}
+[data-custom-palette] .projection-window::after {
+  background:linear-gradient(to bottom,var(--index-background,#151c1c),transparent 30%,transparent 42%,var(--index-background,#151c1c)),
+    radial-gradient(ellipse 66% 62% at 0 95%,var(--index-background,#151c1c),transparent)
+}
+.projection-label {align-self:end;justify-self:start;max-width:82%;padding:6svh 0 7svh;overflow-wrap:anywhere}
+.projection-label time,.projection-label small {display:inline-flex;align-items:center;font:400 14px/1.5 var(--sans);letter-spacing:.11em}
+.projection-label small {font-size:12px}
+.projection-label small::before {content:"";height:1px;width:25px;background:currentColor;margin:0 15px;opacity:.7}
+.projection-label a {display:flex;align-items:center;gap:.49em;margin-top:16px;font:400 clamp(37px,4.35vw,82px)/1.4 var(--display-serif);letter-spacing:.08em;text-wrap:balance}
+.projection-label svg {flex:none;width:.63em;height:.63em;transition:transform .35s}
+.projection-label a:hover svg {transform:translate(12%,-12%)}
+.projection-controls {display:flex;align-items:center;justify-content:space-between;gap:20px;position:relative}
+.projection-controls>a {display:flex;align-items:center;gap:14px;font-size:13px;letter-spacing:.12em;min-height:44px}
+.projection-step,.projection-step span,.projection-roll {display:flex;align-items:center;gap:12px}
+.projection-step span {font:13px var(--mono);font-variant-numeric:tabular-nums}
+.projection-step i {height:1px;width:clamp(40px,5vw,84px);background:#ffffff5c}
+.projection-step i::before {content:"";display:block;height:1px;background:currentColor;transform-origin:left;transform:scaleX(var(--fraction));transition:transform .5s var(--motion-ease)}
+.projection-step button {display:grid;place-items:center;width:44px;height:44px;padding:0;transition:transform .3s}
+.projection-step button:first-child:hover {transform:translateX(-4px)}
+.projection-step button:last-child:hover {transform:translateX(4px)}
+.projection-roll {position:absolute;left:50%;transform:translateX(-50%);gap:7px}
+.projection-roll button {padding:4px 0 7px;border-bottom:1px solid transparent;opacity:.65;transition:opacity .36s,transform .36s}
+.projection-roll img {width:clamp(52px,4.7vw,86px);height:clamp(35px,3.2vw,56px);object-fit:cover}
+.projection-roll button:is([aria-pressed=true],:hover,:focus-visible) {opacity:1;transform:translateY(-4px)}
+.projection-roll button[aria-pressed=true] {border-bottom-color:currentColor}
+@media (prefers-reduced-motion:no-preference) and (update:fast) {
+  [data-scroll-profile] .projection[data-turning] .projection-frame:not([data-outgoing]) {animation:expose-print .8s cubic-bezier(.2,.68,.23,1) both}
+  [data-scroll-profile] .projection[data-turning] .projection-frame[data-outgoing] {animation:release-print .74s ease-out both}
+  [data-scroll-profile] .projection[data-turning] .projection-label>div {animation:expose-label .61s var(--motion-ease) both}
+  @keyframes expose-print {from {opacity:0;transform:scale(1.042)} to {opacity:1;transform:none}}
+  @keyframes release-print {to {opacity:0}}
+  @keyframes expose-label {from {opacity:0;transform:translateY(14px)}}
+}
+@media (max-width:960px) {
+  .projection-roll {display:none}
+}
+@media (max-width:750px),(orientation:portrait) {
+  .projection {--edge:var(--mem-gutter);min-height:auto;grid-template-rows:auto auto 1fr auto;padding:calc(80px + env(safe-area-inset-top)) var(--edge) 18px}
+  .projection > h1:first-child {font-size:clamp(23px,6vw,34px);margin:0 0 22px}
+  .projection-window {position:relative;z-index:0;display:block;margin-inline:calc(-1 * var(--edge));width:calc(100% + var(--edge) * 2);height:clamp(224px,51svh,88vw)}
+  .projection-window::after {display:none}
+  .projection-frame {object-position:50% 50%}
+  .projection-frame[data-narrow] {object-position:center}
+  .projection-label {padding:26px 0 20px;max-width:100%}
+  .projection-label a {margin-top:10px;font-size:clamp(24px,7vw,46px);letter-spacing:.06em}
+  .projection-label time {font-size:13px}
+  .projection-controls {gap:0;flex-wrap:wrap}
+  .projection-controls>a {font-size:12px;gap:6px}
+  .projection-step,.projection-step span {gap:6px}
+  .projection-step i {width:24px}
+  .projection-step {margin-right:-10px;margin-left:auto}
+  .projection-step svg {width:20px}
+}
+@media(max-width:360px) {
+  .projection-step span {gap:2px;font-size:11px}
+  .projection-step i {width:12px}
+}

@@ -45,7 +45,7 @@ export async function decodePrint(src: string, srcSet?: string, sizes?: string) 
   }
 }
 
-type Cut = 'room' | 'open-print' | 'close-print'
+type Cut = 'room' | 'return-room' | 'open-print' | 'close-print'
 
 let active: { transition: ViewTransition; clean: () => void } | undefined
 
@@ -59,6 +59,7 @@ export function changeView(source: HTMLImageElement | null, update: () => HTMLIm
   }
 
   const root = document.documentElement
+  delete root.dataset.sharedPhotograph
   root.dataset.viewCut = cut
   const named = new Set<HTMLImageElement>()
   function mark(element: HTMLImageElement | null) {
@@ -76,7 +77,10 @@ export function changeView(source: HTMLImageElement | null, update: () => HTMLIm
   const transition = document.startViewTransition(() => {
     clean()
     const target = update()
-    if (exposed && active?.transition === transition) mark(target)
+    if (exposed && active?.transition === transition && target) {
+      mark(target)
+      if (cut === 'room' || cut === 'return-room') root.dataset.sharedPhotograph = ''
+    }
   })
   active = { transition, clean }
   // Skipping an in-flight animation rejects ready even when the DOM update succeeds.
@@ -86,6 +90,7 @@ export function changeView(source: HTMLImageElement | null, update: () => HTMLIm
     if (active?.transition === transition) {
       active = undefined
       delete root.dataset.viewCut
+      delete root.dataset.sharedPhotograph
     }
   }).catch(() => {})
   return transition

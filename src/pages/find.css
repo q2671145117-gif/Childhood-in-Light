@@ -65,3 +65,23 @@
   .update-albums {gap:12px}
   .update-albums h3 svg {width:13px}
 }
+
+.lookup-room:not([data-custom-palette]) {background:#171e1d}
+.lookup-inner :is(h1,h2,h3) {font-family:var(--display-serif);font-weight:400;letter-spacing:.09em}
+.lookup-inner h1 {font-size:clamp(36px,4.2vw,70px)}
+.lookup-inner>header p {font-size:14px;letter-spacing:.06em}
+.lookup-inner .find-field input {font-size:18px}
+.find-result strong {font-weight:400}
+.search-start nav,.search-start nav a {display:flex;align-items:center;gap:28px}
+.search-start nav a {min-height:44px;font-size:13px;gap:6px;opacity:.85}
+.search-start nav a:hover {opacity:1;text-decoration:underline;text-underline-offset:.3em}
+.search-days {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4vw;margin-top:7svh}
+.search-days a {display:block;font:400 clamp(16px,1.35vw,23px)/1.55 var(--display-serif);overflow-wrap:anywhere;letter-spacing:.08em}
+.search-days img {width:100%;height:auto;max-height:40svh;object-fit:contain;object-position:left bottom;transition:transform .5s var(--motion-ease)}
+.search-days a:hover img {transform:translateY(-6px)}
+.search-days time {display:block;font:13px var(--mono);margin:16px 0 8px;opacity:.78}
+@media(max-width:670px) {
+  .search-days {display:flex;overflow:auto;scroll-snap-type:x proximity;gap:18px;padding:12px 5px;margin-top:4svh}
+  .search-days a {flex:0 0 78%;scroll-snap-align:start}
+  .search-days img {height:45vw;object-fit:cover}
+}

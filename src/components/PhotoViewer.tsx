@@ -1,8 +1,9 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { Link, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, ArrowUpRight, Download, Expand, Film, Images, Info, Link2, Minimize2, Pause, Play, X, ZoomIn, ZoomOut } from 'lucide-react'
-import { archiveAlbumPath, archiveChildPath, getChild, photographerName, publicPhotoPath, type Photo } from '../data'
+import { ArrowLeft, ArrowRight, ArrowUpRight, Expand, Film, Images, Info, Minimize2, Pause, Play, X, ZoomIn, ZoomOut } from 'lucide-react'
+import { photographerName, publicPhotoPath, type Photo } from '../data'
+import { PhotoNotes } from './PhotoNotes'
 import { allowsMotion, changeView, decodePrint, visiblePhoto } from './photoMotion'
 import { projectPrint, supportsPrintFlight } from './printFlight'
 import { usePhotoGestures } from './usePhotoGestures'
@@ -95,7 +96,6 @@ function Viewer({ photos, initialId, onClose, historyScope }: PhotoViewerProps) 
   const dialog = useRef<HTMLDialogElement>(null)
   const surface = useRef<HTMLDivElement>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
-  const shareField = useRef<HTMLInputElement>(null)
   const thumbList = useRef<HTMLUListElement>(null)
   const opener = useRef<HTMLElement | null>(null)
   const hasFlight = useRef(false)
@@ -112,18 +112,15 @@ function Viewer({ photos, initialId, onClose, historyScope }: PhotoViewerProps) 
   const [thumbPage, setThumbPage] = useState(0)
   const [jump, setJump] = useState('')
   const [playing, setPlaying] = useState(false)
-  const [showShare, setShowShare] = useState(false)
+  const [failed, setFailed] = useState<string>()
   const index = Math.max(0, photos.findIndex(photo => photo.id === activeId))
   const photo = photos[index]
   const archived = !photo.exhibitionAsset && !photo.homeOnly
-  const creator = photo.creatorId ? getChild(photo.creatorId) : undefined
-  const subjects = photo.subjectIds.map(getChild).filter(child => child !== undefined)
+  const linkToDetail = archived && location.pathname.replace(/\/$/, '') !== '/photo'
   const multiple = photos.length > 1
   const thumbStart = thumbPage * THUMB_BATCH
   const thumbEnd = Math.min(thumbStart + THUMB_BATCH, photos.length)
   const videoPlaying = videoId === photo.id
-  const shareUrl = new URL(publicPhotoPath(photo.id).slice(1), new URL(import.meta.env.BASE_URL, window.location.origin))
-  const standalone = location.pathname.replace(/\/$/, '') === '/photo'
   const ownsCurrentEntry = existingEntry?.id === viewerEntryId
 
   useLayoutEffect(() => {
@@ -132,7 +129,6 @@ function Viewer({ photos, initialId, onClose, historyScope }: PhotoViewerProps) 
   })
 
   useEffect(() => {
-    if (standalone) return
     function handlePop(event: PopStateEvent) {
       if (entryPushed.current && viewerEntry(event.state?.usr)?.id !== viewerEntryId) queueMicrotask(() => {
         if (!isClosing.current && dialog.current?.open) backClose.current()
@@ -140,10 +136,9 @@ function Viewer({ photos, initialId, onClose, historyScope }: PhotoViewerProps) 
     }
     window.addEventListener('popstate', handlePop)
     return () => window.removeEventListener('popstate', handlePop)
-  }, [standalone, viewerEntryId])
+  }, [viewerEntryId])
 
   useEffect(() => {
-    if (standalone) return
     // The routed view can trail an already-completed browser Back by one frame.
     // Never let an older viewer render replace the history entry the browser just reached.
     if ((window.history.state?.key ?? 'default') !== location.key) return
@@ -156,7 +151,7 @@ function Viewer({ photos, initialId, onClose, historyScope }: PhotoViewerProps) 
         preventScrollReset: true,
       })
     }
-  }, [location, navigate, historyState, standalone, ownsCurrentEntry, viewerEntryId, historyScope, existingEntry, photo.id])
+  }, [location, navigate, historyState, ownsCurrentEntry, viewerEntryId, historyScope, existingEntry, photo.id])
 
   useLayoutEffect(() => {
     const modal = dialog.current
@@ -187,6 +182,28 @@ function Viewer({ photos, initialId, onClose, historyScope }: PhotoViewerProps) 
   }, [])
 
   useEffect(() => {
+    const stage = surface.current
+    if (!stage || !immersive || info || showThumbs || failed) return
+    let timer: number
+    function show() {
+      clearTimeout(timer)
+      stage?.removeAttribute('data-idle')
+    }
+    function reveal() {
+      show()
+      timer = window.setTimeout(() => stage?.setAttribute('data-idle', ''), 2600)
+    }
+    reveal()
+    const listeners = new AbortController()
+    for (const event of ['pointermove', 'pointerdown']) stage.addEventListener(event, reveal, listeners)
+    for (const event of ['keydown', 'focusin']) stage.addEventListener(event, show, listeners)
+    return () => {
+      listeners.abort()
+      show()
+    }
+  }, [immersive, info, showThumbs, failed])
+
+  useEffect(() => {
     if (!leaving) return
     const timer = window.setTimeout(() => setLeaving(null), 525)
     return () => window.clearTimeout(timer)
@@ -201,7 +218,6 @@ function Viewer({ photos, initialId, onClose, historyScope }: PhotoViewerProps) 
   useEffect(() => {
     setThumbPage(Math.floor(index / THUMB_BATCH))
     setJump(String(index + 1))
-    setShowShare(false)
   }, [index, photo.id])
 
   useLayoutEffect(() => {
@@ -214,15 +230,10 @@ function Viewer({ photos, initialId, onClose, historyScope }: PhotoViewerProps) 
     else if (inner.right > outer.right) list.scrollLeft += inner.right - outer.right + 3
   }, [showThumbs, thumbPage, index])
 
-  useEffect(() => {
-    if (!showShare) return
-    shareField.current?.focus()
-    shareField.current?.select()
-  }, [showShare])
-
   function jumpTo(target: number, direction: number) {
     if (isClosing.current || !photos[target]) return
     const next = photos[target]
+    setFailed(undefined)
     const serial = ++request.current
     requested.current = next.id
     setNotice('')
@@ -236,9 +247,9 @@ function Viewer({ photos, initialId, onClose, historyScope }: PhotoViewerProps) 
     void decodePrint(next.originalSrc ?? next.src, next.originalSrc ? undefined : next.srcSet, '100vw').then(decoded => {
       if (serial !== request.current) return
       if (!decoded) {
-        requested.current = photo.id
+        // Keep the request cursor at the failed print so Next can skip it.
         setPlaying(false)
-        setNotice('照片暂时无法载入，仍可继续浏览。')
+        setNotice('这张照片暂时无法载入，可继续切换。')
         return
       }
       const outgoing = gestures.image.current
@@ -288,6 +299,8 @@ function Viewer({ photos, initialId, onClose, historyScope }: PhotoViewerProps) 
     if (document.fullscreenElement === surface.current) await document.exitFullscreen().catch(() => setImmersive(false))
     else if (immersive) setImmersive(false)
     else {
+      setShowThumbs(false)
+      setInfo(false)
       setImmersive(true)
       // Embedded browsers can deny native fullscreen; the photo still fills the dialog.
       const node = surface.current
@@ -328,17 +341,6 @@ function Viewer({ photos, initialId, onClose, historyScope }: PhotoViewerProps) 
     setVideoId(videoPlaying ? null : photo.id)
   }
 
-  async function copyShare() {
-    setPlaying(false)
-    try {
-      if (!navigator.clipboard?.writeText) throw new Error('Clipboard is unavailable')
-      await navigator.clipboard.writeText(shareUrl.href)
-      setNotice('照片链接已复制。')
-    } catch {
-      setShowShare(true)
-    }
-  }
-
   function changeThumbPage(page: number) {
     setThumbPage(page)
     if (thumbList.current) thumbList.current.scrollLeft = 0
@@ -346,6 +348,7 @@ function Viewer({ photos, initialId, onClose, historyScope }: PhotoViewerProps) 
 
   function toggleThumbs() {
     setPlaying(false)
+    if (!showThumbs) setInfo(false)
     setShowThumbs(!showThumbs)
     if (!showThumbs) setThumbPage(Math.floor(index / THUMB_BATCH))
   }
@@ -359,17 +362,28 @@ function Viewer({ photos, initialId, onClose, historyScope }: PhotoViewerProps) 
   return <dialog ref={dialog} className="photo-viewer" aria-label="照片放大浏览"
     onCancel={event => { event.preventDefault(); close() }}
     onKeyDown={event => {
-      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || (event.target instanceof HTMLElement && event.target.closest('input, textarea, select, video')) || event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-      event.preventDefault()
-      step(event.key === 'ArrowLeft' ? -1 : 1)
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || (event.target instanceof HTMLElement && event.target.closest('input, textarea, select, video'))) return
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        event.preventDefault()
+        step(event.key === 'ArrowLeft' ? -1 : 1)
+      } else if (!videoPlaying && ['+', '=', '-', '0'].includes(event.key)) {
+        event.preventDefault()
+        gestures.zoomBy(event.key === '0' ? 0 : event.key === '-' ? 1 / 1.5 : 1.5)
+      }
     }}>
-    <div ref={surface} className={'photo-viewer-surface' + (immersive ? ' is-immersive' : '')}>
+    <div ref={surface} data-show-notes={info || undefined} className={'photo-viewer-surface' + (immersive ? ' is-immersive' : '')}>
       <div className="photo-viewer-light" aria-hidden="true">
         {leaving?.ambient && <span style={{ backgroundImage: `url("${leaving.ambient}")` }}/>}
         {photo.ambientSrc && <span key={photo.id} data-entering={Boolean(leaving) || undefined} style={{ backgroundImage: `url("${photo.ambientSrc}")` }}/>}
       </div>
       <div className="photo-viewer-toolbar">
-        <span className="photo-position" aria-live="polite" aria-atomic="true">{index + 1} <i>/</i> {photos.length}</span>
+        <div className="photo-pagination">
+          {multiple && <button className="photo-viewer-btn photo-prev" type="button" aria-label="上一张" title="上一张" onClick={() => step(-1)}><ArrowLeft size={22} aria-hidden="true"/></button>}
+          {multiple && <span className="photo-position" aria-live="polite" aria-atomic="true">
+            {String(index + 1).padStart(2, '0')}<i>/</i>{String(photos.length).padStart(2, '0')}
+          </span>}
+          {multiple && <button className="photo-viewer-btn photo-next" type="button" aria-label="下一张" title="下一张" onClick={() => step(1)}><ArrowRight size={22} aria-hidden="true"/></button>}
+        </div>
         <div className="photo-viewer-actions">
           {!videoPlaying && <button type="button" className="photo-viewer-btn" onClick={() => gestures.toggleZoom()}
             aria-pressed={zoomed} aria-label={zoomed ? '恢复原幅大小' : '放大照片细节'} title={zoomed ? '恢复原幅大小' : '放大照片细节'}>
@@ -384,27 +398,24 @@ function Viewer({ photos, initialId, onClose, historyScope }: PhotoViewerProps) 
       </div>
       {notice && <span className="photo-status" role="status">{notice}</span>}
       <div className="photo-stage">
-        {multiple && <button className="photo-viewer-btn photo-prev" type="button" aria-label="上一张" title="上一张" onClick={() => step(-1)}><ArrowLeft size={20} aria-hidden="true"/></button>}
         <div className="photo-stage-frame" ref={gestures.viewport} {...gestures.interaction}
-          data-print-direction={leaving?.direction} data-interaction={videoPlaying ? 'video' : zoomed ? 'zoomed' : 'photo'}
-          onDoubleClick={event => { if (!videoPlaying) gestures.toggleZoom({ x: event.clientX, y: event.clientY }) }}>
+          data-print-direction={leaving?.direction} data-interaction={videoPlaying ? 'video' : zoomed ? 'zoomed' : 'photo'}>
           {photo.video && videoPlaying
             ? <video key={photo.video.src} controls playsInline preload="metadata" src={photo.video.src} poster={photo.video.poster || photo.src} aria-label={photo.video.label}>
               {photo.video.captions && <track kind="captions" src={photo.video.captions.src} srcLang={photo.video.captions.srcLang} label={photo.video.captions.label} default />}
             </video>
-            : <>
+            : failed === photo.id ? <button type="button" className="photo-retry" onClick={() => setFailed(undefined)}>照片暂时无法载入，点击重试</button> : <>
               {leaving && <span key={'leaving-' + leaving.serial} className="photo-film-outgoing" aria-hidden="true" style={{
                 aspectRatio: leaving.ratio, width: `min(100cqw, calc(100cqh * ${leaving.ratio}))`, backgroundImage: `url("${leaving.src}")`,
               }}/>}
               <span className="photo-film-plate" key={photo.id} style={{ ...plateSize(photo), backgroundImage: photo.focusSrc ? `url("${photo.focusSrc}")` : undefined }} data-changing={leaving ? true : undefined}>
-                <img ref={gestures.image} data-photo-transition={photo.id} src={photo.originalSrc || photo.src}
+                <img ref={gestures.image} onError={() => { setPlaying(false); setFailed(photo.id) }} data-photo-transition={photo.id} src={photo.originalSrc || photo.src}
                   srcSet={photo.originalSrc ? undefined : photo.srcSet} sizes="100vw" alt={photo.alt} width={photo.width} height={photo.height}
                   draggable={false} style={zoomed ? { transform: `translate3d(${gestures.view.x}px, ${gestures.view.y}px, 0) scale(${gestures.view.scale})` } : undefined}/>
                 {leaving?.soft && <span className="photo-film-soft" aria-hidden="true" style={{ backgroundImage: `url("${leaving.soft}")` }}/>}
               </span>
             </>}
         </div>
-        {multiple && <button className="photo-viewer-btn photo-next" type="button" aria-label="下一张" title="下一张" onClick={() => step(1)}><ArrowRight size={20} aria-hidden="true"/></button>}
       </div>
       {showThumbs && multiple && <section className="photo-thumbs" id="photo-viewer-thumbs" aria-label="缩略图导航">
         <ul ref={thumbList} aria-label={`第 ${thumbStart + 1} 至 ${thumbEnd} 张照片`}>
@@ -416,7 +427,7 @@ function Viewer({ photos, initialId, onClose, historyScope }: PhotoViewerProps) 
             </button></li>
           })}
         </ul>
-        <div className="photo-thumb-controls">
+        {photos.length > THUMB_BATCH && <div className="photo-thumb-controls">
           <div className="photo-thumb-paging">
             <button type="button" className="photo-viewer-btn" aria-label="上一组缩略图" disabled={thumbStart === 0} onClick={() => changeThumbPage(thumbPage - 1)}><ArrowLeft size={17} aria-hidden="true"/></button>
             <span>{thumbStart + 1}–{thumbEnd} / {photos.length}</span>
@@ -426,10 +437,16 @@ function Viewer({ photos, initialId, onClose, historyScope }: PhotoViewerProps) 
             <input type="number" min="1" max={photos.length} inputMode="numeric" aria-label="照片序号" required value={jump} onChange={event => setJump(event.target.value)}/>
             <button type="submit">跳转</button>
           </form>
-        </div>
+        </div>}
       </section>}
       <div className="photo-viewer-footer">
-        <h2 title={photo.title}>{photo.title}</h2>
+        <div className="photo-credit">
+          {!info && <h2 title={photo.title}>
+            {linkToDetail ? <Link to={publicPhotoPath(photo.id)} replace={ownsCurrentEntry} onClick={closeForLink}
+              aria-label={'查看作品详情 · ' + photo.title}>{photo.title}<ArrowUpRight size={15} aria-hidden="true"/></Link> : photo.title}
+          </h2>}
+          {!info && archived && <span>{photo.takenAt.replaceAll('-', '.')}　{photographerName(photo)}</span>}
+        </div>
         <div className="photo-viewer-actions">
           {photo.video && <button type="button" className="photo-viewer-btn" aria-label={videoPlaying ? '查看照片' : '查看短片'} title={videoPlaying ? '查看照片' : '查看短片'} aria-pressed={videoPlaying} onClick={toggleVideo}><Film size={18} aria-hidden="true"/></button>}
           {multiple && <button type="button" className="photo-viewer-btn" aria-label={playing ? '暂停幻灯片' : '播放幻灯片'} title={playing ? '暂停幻灯片' : '播放幻灯片'}
@@ -439,25 +456,11 @@ function Viewer({ photos, initialId, onClose, historyScope }: PhotoViewerProps) 
           {multiple && <button type="button" className="photo-viewer-btn" aria-label={showThumbs ? '隐藏缩略图' : '显示缩略图'} title={showThumbs ? '隐藏缩略图' : '显示缩略图'}
             aria-controls="photo-viewer-thumbs" aria-expanded={showThumbs} onClick={toggleThumbs}><Images size={18} aria-hidden="true"/></button>}
           <button type="button" className="photo-viewer-btn" aria-label={info ? '收起照片信息' : '展开照片信息'} title={info ? '收起照片信息' : '展开照片信息'}
-            aria-controls="photo-viewer-info" aria-expanded={info} onClick={() => { setPlaying(false); setInfo(!info) }}><Info size={18} aria-hidden="true"/></button>
+            aria-controls="photo-viewer-info" aria-expanded={info} onClick={() => { setPlaying(false); setShowThumbs(false); setInfo(!info) }}><Info size={18} aria-hidden="true"/></button>
         </div>
       </div>
-      {info && <aside className="photo-viewer-details" id="photo-viewer-info" aria-label="照片信息" aria-live="polite">
-        {archived ? <div className="photo-viewer-meta"><Link to={archiveAlbumPath(photo.albumId)} replace={ownsCurrentEntry} onClick={closeForLink} aria-label={'查看 ' + photo.takenAt + ' 当天相册'}><time dateTime={photo.takenAt}>{photo.takenAt.replaceAll('-', '.')}</time><ArrowUpRight size={12} aria-hidden="true"/></Link><span>{photo.theme}</span></div> :
-          <div className="photo-viewer-meta">{photo.homeOnly ? '首页展览素材' : '展览素材 · 合成影像'}</div>}
-        <h3>{photo.title}</h3>
-        {photo.story && <p>{photo.story}</p>}
-        {archived && <dl className="photo-byline">
-          <div><dt>{photo.photographerType === 'child' ? '小摄影师' : '摄影者'}</dt><dd><Link to={photo.photographerType === 'child' ? '/young-photographers?photographer=' + encodeURIComponent(photo.photographerId) : '/teacher'} replace={ownsCurrentEntry} onClick={closeForLink}>{photographerName(photo)}</Link></dd></div>
-          {photo.activity && <div><dt>拍摄活动</dt><dd>{photo.activity}</dd></div>}
-          {creator && <div><dt>作品创作者</dt><dd>{creator.name}</dd></div>}
-          {subjects.length > 0 && <div><dt>镜头里</dt><dd>{subjects.map((child, position) => <span key={child.id}>{position > 0 && '、'}<Link to={archiveChildPath(child.id)} replace={ownsCurrentEntry} onClick={closeForLink}>{child.name}</Link></span>)}</dd></div>}
-        </dl>}
-        {archived && <div className="photo-info-actions">
-          <button type="button" onClick={copyShare}><Link2 size={15} aria-hidden="true"/>复制作品链接</button>
-          {photo.downloadAllowed === true && <a href={photo.downloadSrc || photo.originalSrc || photo.src} download><Download size={15} aria-hidden="true"/>下载照片</a>}
-        </div>}
-        {archived && showShare && <label className="photo-share-field">作品链接<input ref={shareField} type="url" readOnly value={shareUrl.href}/></label>}
+      {info && <aside key={photo.id} className="photo-viewer-details" id="photo-viewer-info" aria-label="照片信息" aria-live="polite">
+        <PhotoNotes photo={photo} replace={ownsCurrentEntry} onFollow={closeForLink}/>
       </aside>}
     </div>
   </dialog>

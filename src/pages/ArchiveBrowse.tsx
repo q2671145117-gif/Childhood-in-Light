@@ -1,6 +1,7 @@
-import { useId, useState, type FormEvent } from 'react'
+import { useId, useState, type ReactNode, type FormEvent } from 'react'
 import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react'
-import { Link, useLocation, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { revealAnchor } from '../components/MotionRoutes'
 import type { Album, Photo } from '../data'
 
 export type DateRow = { album: Album; cover?: Photo; count: number }
@@ -20,6 +21,28 @@ export function useArchiveQuery() {
       if (next.toString() !== current.toString()) setParams(next, { replace, preventScrollReset: true, state })
     },
   }
+}
+
+// Native fragment navigation drops the router entry index, including the referring collection.
+export function useArchiveJump() {
+  const { pathname, search, hash, state } = useLocation()
+  const navigate = useNavigate()
+  return (target: string) => {
+    if (hash === '#' + target) {
+      revealAnchor(target)
+      return
+    }
+    navigate({ pathname, search, hash: '#' + target }, { state })
+  }
+}
+
+export function ArchiveAnchor({ target, children }: { target: string; children: ReactNode }) {
+  const jump = useArchiveJump()
+  return <a href={'#' + target} onClick={event => {
+    if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || event.button) return
+    event.preventDefault()
+    jump(target)
+  }}>{children}</a>
 }
 
 export type ArchiveLinkState = { archiveFrom: string; archiveIndex?: number }
@@ -128,6 +151,8 @@ export function AlbumCalendar({ month, dates, allDates, path, selectMonth, linkS
           return <td key={column}>{row
             ? <Link className="archive-calendar-date" to={path(row.album)} state={linkState}
               aria-label={`${dayLabel(row.album.date)}，${row.album.title}，${row.count} 张照片`} title={row.album.title}>
+              {row.cover && <img src={row.cover.thumbSrc || row.cover.src} alt="" width={row.cover.width}
+                height={row.cover.height} loading="lazy"/>}
               <time dateTime={row.album.date}>{day}</time>
               <span>{row.count} 张</span>
             </Link>

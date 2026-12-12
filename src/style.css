@@ -2,6 +2,7 @@
   --paper:#f4f0e7; --ink:#191c19; --muted:#655f56; --line:#d2ccc0; --ochre:#9e452e;
   --night:#151715; --milk:#f7f3e9; --cinnabar:#d75b3d;
   --site-header-offset:74px;
+  --display-serif:"Songti SC","STSong","Noto Serif CJK SC","Source Han Serif SC","SimSun",serif;
   --sans:"Helvetica Neue","PingFang SC","Noto Sans CJK SC","Microsoft YaHei",Arial,sans-serif;
   --serif:var(--sans); --latin:var(--sans); --mono:ui-monospace,Consolas,"Liberation Mono",monospace;
   --motion-quick:160ms; --motion-page:350ms; --motion-photo:480ms; --motion-ease:cubic-bezier(.24,.68,.27,1);
@@ -150,4 +151,15 @@ h1,h2,h3,p,figure {margin:0}
 :root[data-config-bg] .memory-page:not(.memory-index):not(.growing-journal) {--mem-light:var(--paper)}
 :root[data-config-ink] .memory-page:not(.memory-index):not(.growing-journal) {
   --mem-ink:var(--ink);--mem-soft:var(--ink);--mem-line:color-mix(in srgb,var(--ink) 26%,transparent);
+}
+
+.quick-room-links {padding:8px 16px;left:-14px;background:#19221ff5;color:#fffdf6;box-shadow:0 14px 35px #0d181527}
+.quick-room-links a {min-height:44px}
+.quick-navigation .quick-rooms button[aria-expanded="true"] svg {transform:rotate(180deg)}
+.masthead:has(~ #main-content .projection) {text-shadow:0 1px 8px #18221e77}
+.masthead :is(.masthead-search,.directory-toggle) {letter-spacing:.06em}
+#main-nav a {font-family:var(--display-serif);letter-spacing:.08em}
+#main-content:focus {outline:0}
+@media (max-width:650px) {
+  .masthead .directory-toggle {min-width:44px;justify-content:flex-end}
 }

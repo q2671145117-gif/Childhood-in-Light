@@ -23,6 +23,7 @@ export function PagePrints({ page, cover = true }: { page: PageKey; cover?: bool
           className={cover && photo.id === config.coverId ? 'curated-cover' : undefined}
         >
           <img
+            data-photo-transition={photo.id}
             src={photo.thumbSrc || photo.src}
             srcSet={photo.srcSet}
             sizes="(max-width:640px) 78vw, 30vw"

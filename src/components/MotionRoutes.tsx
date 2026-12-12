@@ -61,6 +61,13 @@ export function MotionRoutes({ children }: { children: ReactNode }) {
       const image = event.target.closest<HTMLImageElement>('img[data-photo-transition]') ??
         link?.querySelector<HTMLImageElement>('img[data-photo-transition]')
       if (link && link.origin === window.location.origin && (!link.target || link.target === '_self')) {
+        // Clicking the logo or the current chapter again must be a real trip back to its start.
+        if (link.href === window.location.href) {
+          requestAnimationFrame(() => {
+            if (link.href !== window.location.href) return
+            if (!revealAnchor(link.hash.slice(1))) window.scrollTo({ top: 0, left: 0, behavior: allowsMotion() ? 'smooth' : 'instant' })
+          })
+        }
         clicked.current = { href: link.href, image, position: { left: window.scrollX, top: window.scrollY } }
       }
     }
@@ -84,16 +91,19 @@ export function MotionRoutes({ children }: { children: ReactNode }) {
     if (pathChanged && !canCaptureView() && allowsMotion() && !document.hidden) {
       const motion = getComputedStyle(document.documentElement)
       mobileExposure.current?.cancel()
-      const stage = document.querySelector<HTMLElement>('.exhibit-prologue, [data-memory-opening], .depth-journey[data-scroll-profile] .depth-copy, .memory-missing, .missing')
+      const stage = document.querySelector<HTMLElement>('.exhibit-prologue, [data-memory-opening], .photo-detail-spread, .lookup-inner, .memory-missing, .missing')
       mobileExposure.current = stage?.animate?.([
-        { opacity: .58, transform: 'scale(.989)' },
+        { opacity: .65, transform: arrival === 'POP' ? 'translateY(-6px)' : 'translateY(12px)' },
         { opacity: 1, transform: 'none' },
       ], {
-        duration: 290,
+        duration: 360,
         easing: motion.getPropertyValue('--motion-ease').trim() || 'ease-out',
       })
     }
 
+    if (pathChanged && arrival !== 'POP' && !current.hash && !document.querySelector('dialog[open]')) {
+      document.getElementById('main-content')?.focus({ preventScroll: true })
+    }
     const saved = arrival === 'POP' ? positions.current.get(entryKey(current)) : undefined
     if (saved) {
       window.scrollTo({ ...saved, behavior: 'instant' })
@@ -148,7 +158,7 @@ export function MotionRoutes({ children }: { children: ReactNode }) {
       flushSync(() => setDisplayed(next))
       const id = source?.dataset.photoTransition
       return id ? visiblePhoto(id) : null
-    })
+    }, action === 'POP' ? 'return-room' : 'room')
     return () => {
       current = false
       transition?.skipTransition()

@@ -22,6 +22,7 @@ export function usePhotoGestures(active: string | null, onSwipe: (direction: num
   const image = useRef<HTMLImageElement>(null)
   const points = useRef(new Map<number, Point>())
   const start = useRef<Point | null>(null)
+  const lastTap = useRef<{ point: Point; time: number } | null>(null)
   const pinch = useRef<Pinch | null>(null)
   const lens = useRef(FIT)
   const [view, setView] = useState(FIT)
@@ -50,6 +51,7 @@ export function usePhotoGestures(active: string | null, onSwipe: (direction: num
     lens.current = FIT
     setView(FIT)
     points.current.clear()
+    lastTap.current = null
     start.current = null
     pinch.current = null
     const box = viewport.current
@@ -81,15 +83,21 @@ export function usePhotoGestures(active: string | null, onSwipe: (direction: num
     else zoomAround(2.25, point)
   }
 
+  function zoomBy(factor: number) {
+    onGesture()
+    zoomAround(lens.current.scale * factor)
+  }
+
   function onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
-    if (!active || event.button !== 0 || (event.pointerType === 'mouse' && lens.current.scale === 1) || points.current.size >= 2) return
+    if (!active || event.button !== 0 || points.current.size >= 2 || !image.current) return
     const point = { x: event.clientX, y: event.clientY }
     points.current.set(event.pointerId, point)
     event.currentTarget.setPointerCapture(event.pointerId)
-    if (points.current.size === 1) start.current = event.pointerType !== 'mouse' && lens.current.scale === 1 ? point : null
+    if (points.current.size === 1) start.current = point
     const pair = measure(points.current)
     if (pair) {
       start.current = null
+      lastTap.current = null
       pinch.current = { ...pair, lens: lens.current }
       onGesture()
     }
@@ -106,6 +114,8 @@ export function usePhotoGestures(active: string | null, onSwipe: (direction: num
       return
     }
     if (lens.current.scale > 1) {
+      const began = start.current
+      if (began && Math.hypot(event.clientX - began.x, event.clientY - began.y) > 6) start.current = null
       setLens({ scale: lens.current.scale, x: lens.current.x + event.clientX - previous.x, y: lens.current.y + event.clientY - previous.y })
     }
   }
@@ -118,11 +128,24 @@ export function usePhotoGestures(active: string | null, onSwipe: (direction: num
     if (!began || event.type !== 'pointerup' || points.current.size) return
     const dx = event.clientX - began.x
     const dy = event.clientY - began.y
-    if (Math.abs(dx) > 56 && Math.abs(dx) > 1.5 * Math.abs(dy)) onSwipe(dx < 0 ? 1 : -1)
+    const now = performance.now()
+    const prior = lastTap.current
+    lastTap.current = null
+    if (Math.hypot(dx, dy) > 6) {
+      if (lens.current.scale === 1 && Math.abs(dx) > 56 && Math.abs(dx) > 1.5 * Math.abs(dy)) onSwipe(dx < 0 ? 1 : -1)
+      return
+    }
+
+    // Pointer capture targets the frame even when the tap was in its empty margin.
+    const bounds = image.current?.getBoundingClientRect()
+    if (!bounds || began.x < bounds.left || began.y < bounds.top || began.x > bounds.right || began.y > bounds.bottom) return
+    const twice = prior && now - prior.time < 320 && Math.hypot(began.x - prior.point.x, began.y - prior.point.y) < 28
+    if (!twice) lastTap.current = { point: began, time: now }
+    if (event.pointerType === 'mouse' ? !twice : twice) toggleZoom(began)
   }
 
   return {
-    image, viewport, view, toggleZoom,
+    image, viewport, view, toggleZoom, zoomBy,
     interaction: {
       onPointerDown, onPointerMove, onPointerUp: endPointer, onPointerCancel: endPointer,
       onLostPointerCapture: endPointer,

@@ -357,3 +357,14 @@ html[data-studio-chapter] .depth-copy-inner {animation:none}
 
 .depth-stop figure button {overflow:clip}
 .depth-stop figure img {transform:scale(var(--static-zoom,1));transform-origin:var(--static-focus,50% 50%)}
+
+/* Keep captions outside the camera text and the chapter progress line on short screens. */
+@media (max-width:850px) and (max-height:710px), (orientation:landscape) and (max-height:560px) {
+  .depth-print .depth-frame figcaption {visibility:hidden}
+}
+@media (min-width:851px) {
+  .depth-journey[data-active-beat="perspectives"] .depth-frame figcaption {
+    top:auto;bottom:0;padding:30px 14px 10px;pointer-events:none;
+    background:linear-gradient(transparent,#111b18a6);color:#fff;
+  }
+}
